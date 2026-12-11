@@ -10,6 +10,7 @@ All notable changes to this project are documented here. The format follows [Kee
 ### Docs
 - `references/data-formatting.md` has a de-DE profile for German number, currency and date formats, Berlin time, phone and VAT identifiers, and name sorting and search. Thanks @friedman-max (#41).
 - `references/data-formatting.md` has a zh-CN profile: CNY, chart axes in 万 and 亿, dates and times in `Asia/Shanghai`, and pinyin sorting and search. Thanks @felix-windsor (#42).
+- `references/data-formatting.md` has a pt-BR profile for Brazilian numbers, BRL, dates, São Paulo time, CPF and CNPJ, and accent-insensitive search (#43).
 - `references/data-formatting.md` has an en-GB profile beside the vi-VN one: numbers, GBP, dates and times in `Europe/London`, relative time, phone and VAT numbers, sorting and accent-insensitive search. Thanks @Sjehd (#27).
 - The GitHub Action example in `docs/audit.md` pins `@v0.7.1`.
 - The READMEs have a table of the agents the skill was tested on. Codex CLI 0.175 (gpt-6.1-sol) loaded the skill on its own for 20/20 management-screen prompts and 0/10 landing-page prompts, as Claude Code did. With the skill named, it built a list and reviewed a page, ran the audit and fixed what it reported. `docs/results.md` has the details, and Cursor and Copilot are still not measured.
