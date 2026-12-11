@@ -16,6 +16,7 @@ Read this when a screen shows numbers, money, percentages, dates, times, empty v
 - [en-GB profile](#en-gb-profile)
 - [de-DE profile](#de-de-profile)
 - [zh-CN profile](#zh-cn-profile)
+- [ko-KR profile](#ko-kr-profile)
 - [Code: formatters](#code-formatters)
 
 Every output below was produced by running Node 24 (`Intl` and the formatters in [Code: formatters](#code-formatters)); U+00A0 is shown as a normal space.
@@ -265,6 +266,26 @@ For a mainland Chinese project, set the locale to `zh-CN` and the tenant time zo
 | Unified social credit code (统一社会信用代码) | Store and display the 18-character identifier as text, preserving letters and leading zeros. |
 | Sorting | Reuse `new Intl.Collator('zh-u-co-pinyin').compare` to sort names: 陈杰, 李娜, 王芳, 张伟. |
 | Search | Match Chinese text directly. If users need `zhang` to find `张伟`, index a pinyin alias alongside the original name with a transliteration library. Allow a verified spelling for names with multiple pronunciations. |
+
+## ko-KR profile
+
+Set `locale: ko-KR` and `time zone: Asia/Seoul` in DESIGN.md. The examples use `Intl` in Node.js 24.14.0 (CLDR 48).
+
+| Item | Rule |
+|------|------|
+| Locale | `ko-KR`. |
+| Numbers | `1,234.5`; let the formatter group digits. Right-align numeric columns. |
+| Money | `₩1,250` for 1,250 won. Use `currency: 'KRW'` for whole won with zero fraction digits. |
+| Percent and change | Format the fraction `0.036` with `style: 'percent'`, one fraction digit and `signDisplay: 'exceptZero'` to get `+3.6%` for a positive change. |
+| Compact (chart axes only) | `1.2만` for 12,000, `150만` for 1,500,000 and `1.2억` for 120,000,000. Show the full value in tooltips. |
+| Date | Keep the locale's `2026. 06. 15.` with spaces and a final period. Use a numeric year and two-digit month and day. Store the calendar date as `2026-06-15`. |
+| Date-time | Set `hourCycle: 'h23'` for the 24-hour operations clock. Join the date and time as in the shared formatter to show `2026. 06. 15. 22:05` for `2026-06-15T13:05:00Z`. The default uses a 12-hour clock. Its day-period marker depends on the runtime's locale data, for example `PM 10:05` in Node.js 24.14.0. |
+| Time zone | `Asia/Seoul`. With `timeZoneName: 'short'`, the example time is `22:05 GMT+9`. Use the same zone for date boundaries and time display. |
+| Relative time | `어제`, `그저께` and `2시간 후` with `numeric: 'auto'`. Keep the absolute time visible in records. |
+| Phone | Store as text, preferably in E.164 with country code `+82`. Keep the trunk zero when rendering a domestic number, such as one beginning with `02` or `010`. |
+| Business registration number (사업자등록번호) | Store as text and display all ten digits in groups of three, two and five, as in `000-00-00000`. [Korean National Tax Service](https://www.nts.go.kr/nts/na/ntt/selectNttInfo.do?mi=2448&nttSn=1386) |
+| Sorting | Reuse `new Intl.Collator('ko-KR').compare` for Korean names. |
+| Search | Use NFC for both the query and the Korean search index so composed Hangul syllables match. The shared NFD accent fold decomposes each Hangul syllable into jamo. For names, support initial-consonant queries by indexing an extra key so `ㄱㅁㅈ` finds `김민준`. Keep the full name searchable and display it as entered. |
 
 ## Code: formatters
 
