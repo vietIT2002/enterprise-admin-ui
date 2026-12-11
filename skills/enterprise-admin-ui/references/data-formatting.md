@@ -240,7 +240,7 @@ For a German project. The formatting and collation examples were checked with No
 | Time zone | `Europe/Berlin`; `timeZoneName: 'short'` gives `MEZ` in winter and `MESZ` in summer |
 | Relative time | `gestern`, `vorgestern`, `in 2 Stunden` |
 | Phone | Fictional Berlin example: `030 23125 000` nationally or `+49 30 23125 000` internationally. Keep as text, preferably E.164 (without spaces) for storage ([Bundesnetzagentur](https://bundesnetzagentur.de/DE/Fachthemen/Telekommunikation/Nummerierung/DramaNumbers/artikel.html)) |
-| VAT registration | German VAT ID (USt-IdNr.): `DE` plus nine digits. Keep it as text rather than applying numeric separators ([EUIPO VAT formats](https://euipo.europa.eu/tunnel-web/secure/webdav/guest/document_library/Documents/COSME/VAT%20numbers%20EU.pdf)) |
+| VAT registration | German VAT ID (USt-IdNr.): `DE` plus nine digits. Keep it as text rather than applying numeric separators ([European Commission](https://taxation-customs.ec.europa.eu/taxation/vat/vat-directive/vat-identification-numbers_en)) |
 | Sorting | Default `Intl.Collator('de-DE')` puts `Muller` before `Müller`. For a people directory that wants phonebook ordering, use `Intl.Collator('de-DE-u-co-phonebk')`: `Mueller`, `Müller`, `Muller` |
 | Search | Basic accent folding gives `ä` → `a`, not `ae`, and leaves `ß` unchanged. For name lookup, match the basic folded form as well as the German variants `ä/ae`, `ö/oe`, `ü/ue` and `ß/ss`. Apply the same comparison rules on both sides and keep the original text for display |
 
