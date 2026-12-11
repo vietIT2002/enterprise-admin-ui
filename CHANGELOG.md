@@ -8,7 +8,7 @@ All notable changes to this project are documented here. The format follows [Kee
 - The Codex plugin marketplace listed no plugin. Codex installs a plugin from a subfolder of the marketplace and copies only that folder. The marketplace entry now points at `skills/`, and its manifest `skills/.codex-plugin/plugin.json` names the skill folder. `codex plugin marketplace add vietIT2002/enterprise-admin-ui`, then `codex plugin add enterprise-admin-ui@enterprise-admin-ui`, now installs the skill (tested with Codex CLI 0.175). A test checks the layout and the manifest's version.
 
 ### Docs
-- `references/data-formatting.md` has a de-DE profile for German number, currency and date formats, Berlin time, phone and VAT identifiers, and name sorting and search.
+- `references/data-formatting.md` has a de-DE profile for German number, currency and date formats, Berlin time, phone and VAT identifiers, and name sorting and search. Thanks @friedman-max (#41).
 - `references/data-formatting.md` has an en-GB profile beside the vi-VN one: numbers, GBP, dates and times in `Europe/London`, relative time, phone and VAT numbers, sorting and accent-insensitive search. Thanks @Sjehd (#27).
 - The GitHub Action example in `docs/audit.md` pins `@v0.7.1`.
 - The READMEs have a table of the agents the skill was tested on. Codex CLI 0.175 (gpt-6.1-sol) loaded the skill on its own for 20/20 management-screen prompts and 0/10 landing-page prompts, as Claude Code did. With the skill named, it built a list and reviewed a page, ran the audit and fixed what it reported. `docs/results.md` has the details, and Cursor and Copilot are still not measured.
