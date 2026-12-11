@@ -9,6 +9,7 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Docs
 - `references/data-formatting.md` has a de-DE profile for German number, currency and date formats, Berlin time, phone and VAT identifiers, and name sorting and search. Thanks @friedman-max (#41).
+- `references/data-formatting.md` has a fr-FR profile for French formatting, Paris time, SIREN and SIRET, and search for names with `œ` (#44).
 - `references/data-formatting.md` has a zh-CN profile: CNY, chart axes in 万 and 亿, dates and times in `Asia/Shanghai`, and pinyin sorting and search. Thanks @felix-windsor (#42).
 - `references/data-formatting.md` has an en-GB profile beside the vi-VN one: numbers, GBP, dates and times in `Europe/London`, relative time, phone and VAT numbers, sorting and accent-insensitive search. Thanks @Sjehd (#27).
 - The GitHub Action example in `docs/audit.md` pins `@v0.7.1`.
