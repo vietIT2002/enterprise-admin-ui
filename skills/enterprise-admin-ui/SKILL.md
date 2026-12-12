@@ -149,7 +149,7 @@ Design every state of every data region:
 | Partial failure | "48 updated, 2 failed" + the failed items |
 
 **Mock data:** when the page uses mock data, build every state in code and reach each one through the URL. In Next.js, read `?state=` in a client component under `<Suspense>` (`react-shadcn.md`); with `cacheComponents` on in `next.config`, a page that awaits `searchParams` needs `<Suspense>` above it (`loading.tsx` counts) or `next build` fails. Keep a server page that already builds.
-| `references/component-libraries.md` | Ant Design, MUI (Data Grid) or Vue with Element Plus: the props for tables, pagination, forms, states and confirmations |
+| `references/component-libraries.md` | Ant Design, MUI (Data Grid), Vue with Element Plus and Angular Material settings for tables, pagination, forms, states and confirmations |
 - no parameter: a skeleton on first load that resolves to data within about 500 ms; a filter that matches nothing shows the no-results state;
 - `?state=empty`: the empty state with its next action;
 - `?state=error`: the error state with Retry;
