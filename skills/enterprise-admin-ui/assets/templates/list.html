@@ -28,7 +28,7 @@
   - the Export label with its count, the confirmation dialog, the role="status" region and the print stylesheet.
   Set LOCALE and CURRENCY from DESIGN.md.
 -->
-<div class="flex min-h-screen">
+<div id="page-content" class="flex min-h-screen">
   <aside class="w-56 shrink-0 border-r border-slate-200 bg-slate-50">
     <div class="flex h-12 items-center px-4 font-semibold">Acme ERP</div>
     <nav aria-label="Main" class="px-2 pb-4">
@@ -44,7 +44,7 @@
 
   <main class="min-w-0 flex-1 px-6 py-4">
     <header class="flex items-center justify-between gap-4">
-      <h1 class="text-xl font-semibold">Orders</h1>
+      <h1 id="orders-heading" tabindex="-1" class="text-xl font-semibold">Orders</h1>
       <div class="flex items-center gap-2">
         <button type="button" id="btn-export" class="h-8 rounded border border-slate-300 bg-white px-3 hover:bg-slate-50">Export <span id="export-count" class="tnum">0</span> orders</button>
         <button type="button" id="btn-create" class="h-8 rounded bg-blue-700 px-3 font-medium text-white hover:bg-blue-800">Create order</button>
@@ -246,24 +246,33 @@
     $('select-page').indeterminate = onPage > 0 && onPage < ids.length;
   }
 
+  const rowMenuButton = (id) => [...$('rows').querySelectorAll('[data-menu]')].find((button) => button.dataset.menu === id);
+  let confirmedRow = null;
   function confirmDelete(id) {
+    confirmedRow = id;
     const o = orders.find((x) => x.id === id);
     $('confirm-title').textContent = `Delete order ${id}?`;
     $('confirm-text').textContent = `${id} for ${o.customer} is removed with its lines. You can undo this for a few seconds.`;
     $('confirm-ok').textContent = 'Delete order';
-    $('backdrop').hidden = $('confirm').hidden = false;
+    $('backdrop').hidden = $('confirm').hidden = false; $('page-content').inert = true;
     $('confirm-cancel').focus();
     $('confirm-ok').onclick = () => {
       const index = orders.indexOf(o);
       orders.splice(index, 1);
       ui.selected.delete(id);
-      closeConfirm();
       render();
+      closeConfirm();
       announce(`<span>Order ${id} deleted.</span><button type="button" id="undo" class="font-medium text-blue-700 underline">Undo</button>`);
       $('undo').onclick = () => { orders.splice(index, 0, o); render(); announce(`<span>Order ${id} restored.</span>`); };
     };
   }
-  function closeConfirm() { $('backdrop').hidden = $('confirm').hidden = true; }
+  function closeConfirm() {
+    if ($('confirm').hidden) return;
+    $('backdrop').hidden = $('confirm').hidden = true; $('page-content').inert = false;
+    const trigger = rowMenuButton(confirmedRow);
+    (trigger && !trigger.closest('[hidden]') ? trigger : $('orders-heading')).focus();
+    confirmedRow = null;
+  }
 
   // Events
   $('tabs').addEventListener('click', (e) => { const b = e.target.closest('[data-tab]'); if (b) { ui.tab = b.dataset.tab; ui.page = 1; render(); } });
@@ -313,8 +322,18 @@
     const a = e.target.closest('[data-act]');
     if (!a) return;
     $('menu').hidden = true;
+    rowMenuButton(menuFor)?.setAttribute('aria-expanded', 'false');
     if (a.dataset.act === 'delete') confirmDelete(menuFor);
     else location.hash = menuFor;
+  });
+  // The two demo actions form a single Tab cycle while the confirmation is open.
+  $('confirm').addEventListener('keydown', (e) => {
+    if (e.key !== 'Tab') return;
+    const first = $('confirm-cancel'), last = $('confirm-ok');
+    const from = e.shiftKey ? first : last;
+    if (document.activeElement !== from) return;
+    e.preventDefault();
+    (e.shiftKey ? last : first).focus();
   });
   $('confirm-cancel').addEventListener('click', closeConfirm);
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { closeConfirm(); $('menu').hidden = true; } });

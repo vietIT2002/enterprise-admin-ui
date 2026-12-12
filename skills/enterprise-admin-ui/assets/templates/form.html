@@ -23,7 +23,7 @@
   Save draft is optional: keep it only if the product stores drafts (a Draft status and an API that saves one) or the user asks. Otherwise delete the Save draft button, its click handler and the discard dialog's "Save a draft to keep them." Keep the #draft-status span, which also shows "Unsaved changes" (rename it, e.g. #save-status, if no drafts).
   The page scrolls the window, so the sticky bar sticks (no overflow-y-auto on the shell).
 -->
-<div class="flex min-h-screen">
+<div id="page-content" class="flex min-h-screen">
   <aside class="w-56 shrink-0 border-r border-slate-200 bg-slate-50">
     <div class="flex h-12 items-center px-4 font-semibold">Acme ERP</div>
     <nav aria-label="Main" class="px-2 pb-4">
@@ -232,8 +232,17 @@
   $('summary').addEventListener('click', (e) => { const a = e.target.closest('a'); if (a) { e.preventDefault(); $(a.getAttribute('href').slice(1)).focus(); } });
   $('save-draft').addEventListener('click', () => { dirty = false; $('draft-status').textContent = `Draft saved ${fmtTime(new Date())}`; announce('Draft saved. It stays in Draft until you save the order.'); });
 
-  const closeDiscard = () => { $('backdrop').hidden = $('discard').hidden = true; $('cancel').focus(); };
-  $('cancel').addEventListener('click', () => { if (!dirty) { history.back(); return; } $('backdrop').hidden = $('discard').hidden = false; $('discard-keep').focus(); });
+  const closeDiscard = () => { $('backdrop').hidden = $('discard').hidden = true; $('page-content').inert = false; $('cancel').focus(); };
+  $('cancel').addEventListener('click', () => { if (!dirty) { history.back(); return; } $('backdrop').hidden = $('discard').hidden = false; $('page-content').inert = true; $('discard-keep').focus(); });
+  // The two demo actions form a single Tab cycle while the confirmation is open.
+  $('discard').addEventListener('keydown', (e) => {
+    if (e.key !== 'Tab') return;
+    const first = $('discard-keep'), last = $('discard-ok');
+    const from = e.shiftKey ? first : last;
+    if (document.activeElement !== from) return;
+    e.preventDefault();
+    (e.shiftKey ? last : first).focus();
+  });
   $('discard-keep').addEventListener('click', closeDiscard);
   $('discard-ok').addEventListener('click', () => { dirty = false; closeDiscard(); history.back(); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('discard').hidden) closeDiscard(); });
