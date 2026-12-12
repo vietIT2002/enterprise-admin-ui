@@ -29,7 +29,7 @@
   - the confirmation dialog for destructive actions, the role="status" region and the print stylesheet.
   Breadcrumb ends with the record's number when records are known by number, otherwise with its name.
 -->
-<div class="flex min-h-screen">
+<div id="page-content" class="flex min-h-screen">
   <aside class="w-56 shrink-0 border-r border-slate-200 bg-slate-50">
     <div class="flex h-12 items-center px-4 font-semibold">Acme ERP</div>
     <nav aria-label="Main" class="px-2 pb-4">
@@ -210,10 +210,19 @@
     if (!a) return;
     $('menu').hidden = true;
     $('btn-more').setAttribute('aria-expanded', 'false');
-    if (a.dataset.act === 'cancel') { $('backdrop').hidden = $('confirm').hidden = false; $('confirm-cancel').focus(); }
+    if (a.dataset.act === 'cancel') { $('backdrop').hidden = $('confirm').hidden = false; $('page-content').inert = true; $('confirm-cancel').focus(); }
     else announce('Order duplicated as SO-1049.');
   });
-  const closeConfirm = () => { $('backdrop').hidden = $('confirm').hidden = true; $('btn-more').focus(); };
+  const closeConfirm = () => { $('backdrop').hidden = $('confirm').hidden = true; $('page-content').inert = false; $('btn-more').focus(); };
+  // The two demo actions form a single Tab cycle while the confirmation is open.
+  $('confirm').addEventListener('keydown', (e) => {
+    if (e.key !== 'Tab') return;
+    const first = $('confirm-cancel'), last = $('confirm-ok');
+    const from = e.shiftKey ? first : last;
+    if (document.activeElement !== from) return;
+    e.preventDefault();
+    (e.shiftKey ? last : first).focus();
+  });
   $('confirm-cancel').addEventListener('click', closeConfirm);
   $('confirm-ok').addEventListener('click', () => { $('status').textContent = 'Cancelled'; $('status').className = 'inline-flex h-6 items-center whitespace-nowrap rounded-full bg-red-50 px-2 text-xs font-medium text-red-800'; closeConfirm(); announce('Order SO-1043 cancelled.'); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { $('menu').hidden = true; if (!$('confirm').hidden) closeConfirm(); } });

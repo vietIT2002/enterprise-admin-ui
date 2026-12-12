@@ -58,3 +58,109 @@ for (const file of templateFiles()) {
     }
   });
 }
+
+async function tabTo(page, selector) {
+  for (let i = 0; i < 160; i++) {
+    if (await page.evaluate((s) => document.activeElement.matches(s), selector)) return;
+    await page.keyboard.press('Tab');
+  }
+  assert.fail(`Keyboard navigation did not reach ${selector}`);
+}
+
+const focusId = (page) => page.evaluate(() => document.activeElement.id);
+
+for (const [name, dialog, first, last] of [
+  ['list', 'confirm', 'confirm-cancel', 'confirm-ok'],
+  ['detail', 'confirm', 'confirm-cancel', 'confirm-ok'],
+  ['form', 'discard', 'discard-keep', 'discard-ok'],
+]) {
+  for (const width of [390, 1280]) {
+    test(`${name} confirmation keeps keyboard focus and restores its opener at ${width}px`, async () => {
+      const page = await browser.newPage({ viewport: { width, height: 820 } });
+      try {
+        await page.route('**/*', (route) => route.request().url().startsWith('file:')
+          ? route.continue() : route.abort('internetdisconnected'));
+        const file = templateFiles().find((path) => basename(path) === `${name}.html`);
+        await page.goto(pathToFileURL(file).href);
+
+        let row, previous, count;
+        if (name === 'form') {
+          await tabTo(page, '#email');
+          await page.keyboard.type('draft@example.invalid');
+          await tabTo(page, '#cancel');
+          await page.keyboard.press('Enter');
+        } else if (name === 'detail') {
+          await tabTo(page, '#btn-more');
+          await page.keyboard.press('Enter');
+          await tabTo(page, '#menu [data-act="cancel"]');
+          await page.keyboard.press('Enter');
+        } else {
+          await tabTo(page, '#rows [data-menu]');
+          row = await page.evaluate(() => document.activeElement.dataset.menu);
+          previous = await page.locator(`[data-menu="${row}"]`).elementHandle();
+          count = await page.locator('#rows [data-menu]').count();
+          await page.keyboard.press('Enter');
+          await tabTo(page, '#menu [data-act="delete"]');
+          await page.keyboard.press('Enter');
+          // Exercise a queued, no-op search redraw while the confirmation is open.
+          await page.locator('#q').dispatchEvent('input');
+          await page.waitForFunction((old) => !old.isConnected, previous);
+        }
+
+        assert.equal(await page.locator(`#${dialog}`).isVisible(), true);
+        assert.equal(await focusId(page), first);
+        await page.locator('aside a').first().evaluate(link => link.focus());
+        assert.equal(await focusId(page), first, 'background links cannot take focus');
+        for (const [key, expected] of [
+          ['Shift+Tab', last], ['Shift+Tab', first], ['Tab', last], ['Tab', first],
+        ]) {
+          await page.keyboard.press(key);
+          assert.equal(await focusId(page), expected, `${key} stays in the confirmation`);
+        }
+        await page.keyboard.press('Escape');
+        assert.equal(await page.locator(`#${dialog}`).isVisible(), false);
+        if (name === 'list') {
+          assert.equal(await page.evaluate(() => document.activeElement.dataset.menu), row);
+          assert.equal(await page.locator('#rows [data-menu]').count(), count);
+        } else {
+          assert.equal(await focusId(page), name === 'form' ? 'cancel' : 'btn-more');
+          if (name === 'form') assert.equal(await page.locator('#email').inputValue(), 'draft@example.invalid');
+        }
+      } finally {
+        await page.close();
+      }
+    });
+  }
+}
+
+test('list confirmation returns to the heading if its row is filtered out', async () => {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 820 } });
+  try {
+    await page.route('**/*', (route) => route.request().url().startsWith('file:')
+      ? route.continue() : route.abort('internetdisconnected'));
+    const file = templateFiles().find((path) => basename(path) === 'list.html');
+    await page.goto(pathToFileURL(file).href);
+    const before = await page.locator('#rows [data-menu]').count();
+    await tabTo(page, '#rows [data-menu]');
+    const row = await page.evaluate(() => document.activeElement.dataset.menu);
+    await page.keyboard.press('Enter');
+    await tabTo(page, '#menu [data-act="delete"]');
+    await page.keyboard.press('Enter');
+
+    // Simulate a search refresh that filters the original row out, without deleting it.
+    await page.locator('#q').evaluate(input => { input.value = 'no-order-matches-this'; });
+    await page.locator('#q').dispatchEvent('input');
+    await page.locator(`[data-menu="${row}"]`).waitFor({ state: 'hidden', timeout: 4000 });
+    assert.equal(await page.locator('#confirm').isVisible(), true);
+
+    await page.keyboard.press('Escape');
+    assert.equal(await page.locator('#confirm').isVisible(), false);
+    assert.equal(await focusId(page), 'orders-heading');
+    await page.locator('#q').evaluate(input => { input.value = ''; });
+    await page.locator('#q').dispatchEvent('input');
+    await page.locator(`[data-menu="${row}"]`).waitFor();
+    assert.equal(await page.locator('#rows [data-menu]').count(), before);
+  } finally {
+    await page.close();
+  }
+});
