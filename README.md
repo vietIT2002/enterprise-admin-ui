@@ -242,7 +242,7 @@ skills/enterprise-admin-ui/
 | `accessibility.md` | WCAG 2.2 AA checklist for admin screens |
 | `anti-patterns.md` | 23 "AI template" tells, each with its fix and a way to detect it |
 | `react-shadcn.md` | TanStack Table, react-hook-form + zod, URL state, shadcn Sidebar |
-| `component-libraries.md` | Ant Design, MUI Data Grid and Vue with Element Plus: props for tables, pagination, forms, states and confirmations |
+| `component-libraries.md` | Ant Design, MUI Data Grid, Vue with Element Plus and Angular Material settings for tables, pagination, forms, states and confirmations |
 | `reports-print.md` | reports (periods, comparisons, totals, export) and printable documents (invoices, payslips) |
 | `calendars.md` | leave, shift and booking calendars: week start, multi-day bars, coverage, keyboard grid |
 | `boards.md` | Kanban boards: columns and limits, moving cards without dragging, side-panel details |
@@ -291,7 +291,7 @@ The skills work together. Use an aesthetics skill for the marketing site and thi
 
 See [CHANGELOG.md](CHANGELOG.md) for what changed in each version.
 
-**Does it work without React?** Yes. The rules are stack-neutral, and the examples use React, Tailwind and shadcn/ui. `component-libraries.md` covers Ant Design, MUI and Vue with Element Plus, and single-file HTML with the Tailwind CDN is covered too.
+**Does it work without React?** Yes. The rules are stack-neutral. `component-libraries.md` covers Angular Material and Vue with Element Plus alongside the React libraries. The skill also covers single-file HTML with the Tailwind CDN.
 
 ## Contributing
 

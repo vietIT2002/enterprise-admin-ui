@@ -1,12 +1,13 @@
-# Component libraries: Ant Design, MUI and Vue
+# Component libraries: Ant Design, MUI, Vue and Angular Material
 
-Read this when the screens are built with Ant Design (antd 6), MUI (Material UI 9 with MUI X Data Grid 9) or Vue 3 with Element Plus 2. It names the props that carry the rules of `tables.md`, `filters-search.md`, `forms.md` and `feedback-states.md`; the rules and their reasons stay in those files. Values go through `@/lib/format` (`data-formatting.md`), and list state lives in the URL (`filters-search.md`; the React examples reuse `useOrderFilters` from `react-shadcn.md`). Props checked in 2026-12 against antd 6.7, @mui/material 9.6, @mui/x-data-grid 9.19 and element-plus 2.14.
+Read this when the screens are built with Ant Design (antd 6), MUI (Material UI 9 with MUI X Data Grid 9), Vue 3 with Element Plus 2 or Angular Material 22. It names the props that carry the rules of `tables.md`, `filters-search.md`, `forms.md` and `feedback-states.md`. Values go through the shared formatter in `data-formatting.md`. List state lives in the URL as described in `filters-search.md`. The React examples reuse `useOrderFilters` from `react-shadcn.md`. Props checked in 2026-12 against antd 6.7, @mui/material 9.6, @mui/x-data-grid 9.19, element-plus 2.14 and @angular/material 22.3.3.
 
 ## Contents
 - [What to keep and what to set](#what-to-keep-and-what-to-set)
 - [Ant Design](#ant-design)
 - [MUI](#mui)
 - [Vue with Element Plus](#vue-with-element-plus)
+- [Angular Material](#angular-material)
 - [Checklist](#checklist)
 
 ## What to keep and what to set
@@ -20,10 +21,13 @@ Read this when the screens are built with Ant Design (antd 6), MUI (Material UI 
 |---|---|---|
 | Ant `Table` `size="large"`: 55px rows | Rows 32–48px, 40px by default | `size="small"`: 39px |
 | MUI `Table`: 53px rows; Data Grid: 52px | The same | `<Table size="small">`: 33px; Data Grid `rowHeight={40} columnHeaderHeight={40}` |
+| Angular Material 3 `mat-table` at default density: 52px rows | The same | `mat.table-overrides((row-item-container-height: 40px))` in the shared table theme |
 | Page sizes 10 · 20 · 50 · 100 (Ant), 10 · 25 · 50 · 100 (MUI), 10 to 100 (Element Plus); Data Grid opens at 100 rows | DESIGN.md Shared patterns (25 · 50 · 100) | `pageSizeOptions`, `rowsPerPageOptions`, `page-sizes`, and the size from the URL |
 | Ant `Pagination` shows no range or total; Element Plus shows "Total 128" only | "1–25 of 128" | `showTotal`; Element Plus `layout` with `slot` |
+| Angular Material paginator defaults to a 50-row page and a single size option | Page sizes 25 · 50 · 100 with range and total | `[pageSizeOptions]="[25, 50, 100]"`, `MatPaginatorIntl`, and page and size from the URL |
 | Labels beside fields: Ant `Form` (`horizontal`), Element Plus `el-form` (`right`) | Labels above fields | `layout="vertical"`; `label-position="top"` |
 | MUI `TextField` puts the label inside the outline | Labels above fields | `FormLabel` above `OutlinedInput` in new forms; an app whose forms already use `TextField` keeps one style |
+| Angular Material `mat-label` floats inside the form field | Labels above fields | Use an external `<label for="…">` in new forms. Keep the floating label where it is the established style |
 | Confirm dialogs focus OK (Ant, Element Plus) | Focus never starts on the destructive button | Ant `focusable: { autoFocusButton: 'cancel' }`; Element Plus `autofocus: false` |
 
 - The audit flags two theme defaults. Name them in the reply and change them only in the theme, once:
@@ -277,6 +281,43 @@ const range = computed(() => `${fmt((page.value - 1) * size.value + 1)}–${fmt(
   </el-pagination>
 </template>
 ```
+
+## Angular Material
+
+### Table, pagination and states
+- Keep `<table mat-table>` and pass stable record IDs through `trackBy`. Give monetary and numeric headers and cells the same right alignment and use `font-variant-numeric: tabular-nums`. Format the value using the shared number or amount formatter.
+- For server paging, bind the server’s current page directly to `[dataSource]`. The paginator uses a zero-based `pageIndex`. Read the one-based page number and size from the URL, pass `[pageIndex]="page - 1"`, and update both through `(page)`. Reset to page 1 when the size changes or the filters change.
+- Supply `MatPaginatorIntl` with the page-size label and `getRangeLabel(pageIndex, pageSize, total)`. Localize the numbers and use `Math.min((pageIndex + 1) * pageSize, total)` for the last item. Use a separate empty-range label when the total is zero.
+
+```html
+<mat-paginator aria-label="Order pages" [length]="total" [pageIndex]="page - 1" [pageSize]="size"
+  [pageSizeOptions]="[25, 50, 100]" (page)="updatePage($event)"></mat-paginator>
+```
+
+- Use `*matNoDataRow` under the header for first load, first use, no matches, or an error with Retry. During a refresh, keep the existing rows and indicate progress over the table. Hide the pager when there are no results.
+
+### Forms and confirmations
+- In a new form, put a visible `<label for="supplier-name">Supplier name</label>` above the field. Give the `matInput` the matching `id` inside `<mat-form-field appearance="outline">`. Use `mat-error` for validation and keep submitted values visible after a server error. An existing app with floating `mat-label` stays consistent with its other forms.
+- Open `MatDialog` with `autoFocus: '#keep-order'` targeting the Cancel button or another safe action. Name the record and describe what changes if the user confirms.
+- When the user confirms, show that the request is pending and disable repeat confirmation. Keep the dialog open while the request runs. Close it on success. If it fails, show the error in the dialog and let the user retry or cancel.
+
+### Theme
+- Use the shared Material theme for density and colour. At Material 3 density 0 the data row is 52px. Put the 40px row override in the shared admin-table theme so it applies to every list using that class.
+
+```scss
+@use '@angular/material' as mat;
+
+.admin-table {
+  @include mat.table-overrides((row-item-container-height: 40px));
+}
+
+.admin-table .mat-column-total {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+```
+
+- Check the primary and on-primary colour pair at 4.5:1 for normal-size text. If the theme uses white text on the primary colour, check that exact pair in the rendered button. Apply any colour fix in the shared theme.
 
 ## Checklist
 
