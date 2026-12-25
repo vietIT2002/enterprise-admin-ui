@@ -20,6 +20,7 @@ Read this when a screen shows numbers, money, percentages, dates, times, empty v
 - [fr-FR profile](#fr-fr-profile)
 - [ko-KR profile](#ko-kr-profile)
 - [ja-JP profile](#ja-jp-profile)
+- [en-IN profile](#en-in-profile)
 - [Code: formatters](#code-formatters)
 
 Every output below was produced by running Node 24 (`Intl` and the formatters in [Code: formatters](#code-formatters)); U+00A0 is shown as a normal space.
@@ -351,6 +352,29 @@ Set `locale: ja-JP` and `time zone: Asia/Tokyo` in DESIGN.md. The examples use `
 | Qualified Invoice System registration number (適格請求書発行事業者の登録番号) | Store and display the uppercase `T` and all 13 digits as text. [Japan National Tax Agency](https://www.invoice-kohyo.nta.go.jp/about-toroku/) |
 | Sorting | Reuse `new Intl.Collator('ja-JP').compare`. For a directory ordered by reading, sort on the stored kana reading when one is available. |
 | Search | Normalize the query and search keys with `normalize('NFKC')` so `ＡＢＣ１２３` matches `ABC123` and `ｶﾀｶﾅ` matches `カタカナ`. For whole-value matches, `Intl.Collator('ja-JP', { usage: 'search', sensitivity: 'base' })` treats `かな` and `カナ` as equal. If kana-insensitive substring search is required, fold hiragana and katakana to a common script in the index and query. Keep the original spelling for display. |
+
+## en-IN profile
+
+Indian English: `en-IN`, time zone `Asia/Kolkata` (IST, UTC+05:30, no daylight saving).
+
+| Value | Display | Notes |
+| --- | --- | --- |
+| 123456.78 | `1,23,456.78` | Indian digit grouping: the first group has three digits, then groups of two (lakh/crore system), not groups of three |
+| 1250.4 (money) | `₹1,250.40` | INR, two decimals, rupee sign before the amount |
+| 0.036 | `3.6%` | percent, no space |
+| 12000 compact | `12K` | |
+| 1500000 compact | `15L` | L = lakh (100,000) |
+| 120000000 compact | `12Cr` | Cr = crore (10,000,000) |
+| 2026-06-15 | `15/06/2026` | day first |
+| 2026-06-15T13:05Z | `15/06/2026, 18:35` | Asia/Kolkata, 24-hour clock |
+| -1 day relative | `yesterday` | |
+| +2 hours relative | `in 2 hours` | |
+
+- The Indian grouping is the main trap: never hand-format with western groups of three. `new Intl.NumberFormat('en-IN')` already groups by lakh and crore, and compact notation switches to `L` and `Cr` instead of `M` and `B`.
+- Store phone numbers in E.164 (`+91` followed by 10 digits) and display mobile numbers as two groups of five digits, for example `98765 43210`. Use a fictional number in examples and screenshots.
+- GSTINs are 15 characters: a 2-digit state code, the 10-character PAN, an entity number, `Z`, and a check character. Store as text, display in full on invoices, and mask the PAN part in lists.
+- PIN codes are 6 digits; store as text so leading zeros survive.
+- Sorting: `new Intl.Collator('en-IN')`. Search: fold case and diacritics so `cafe` matches `café`, as in the other profiles.
 
 ## Code: formatters
 
