@@ -12,6 +12,7 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Fixed
 - The installed skill folder has the licence text. Before, only the repository root had it.
+- `audit.js` 0.9.0: recognise currency amounts from all shipped locale profiles in `isNumericText` — including `R$`, `₩`, full-width `￥`, `₺`, `₹`, `US$`, `원`/`円` suffixes, and ISO currency codes (`BRL`, `KRW`, `JPY`, `CNY`, `GBP`, `TRY`, `INR`) before or after the amount. Thanks @moaedsamer (#174).
 
 ### Docs
 - The READMEs show how to try the source scan without installing the skill, explain the risk notice of the installer, say how to remove the skill, list all nine locale profiles, and compare with other skills as of 2026-12-27.
