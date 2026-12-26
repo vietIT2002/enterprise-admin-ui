@@ -95,8 +95,9 @@ else slot.innerHTML = ${JSON.stringify(lines)};</script>`,
 // updates "3 orders"; Export with its count; print CSS that hides the shell; Delete that opens a dialog; a status
 // region. Each option breaks one part. native: Delete asks with the browser's confirm() instead of a dialog. api: a
 // delete also sends DELETE /api/orders/<id> to the test server, which records it in `mutations`. beacon: it also
-// sends GET /api/beacon?delete=<id>, which --disposable does not block; the server records it in `beacons`.
-function checksPage({ count = true, exportCount = true, confirmDelete = true, native = false, printCss = true, live = true, noResults = true, api = false, beacon = false } = {}) {
+// sends GET /api/beacon?delete=<id>, which --disposable does not block; the server records it in `beacons`. shell: what
+// stands before <main>, such as the app's header; bar: what follows the search box, before the table.
+function checksPage({ count = true, exportCount = true, confirmDelete = true, native = false, printCss = true, live = true, noResults = true, api = false, beacon = false, shell = '', bar = '' } = {}) {
   const data = JSON.stringify([{ id: 'SO-1', c: 'Minh Phat' }, { id: 'SO-2', c: 'Hoa Binh' }, { id: 'SO-3', c: 'An Khang' }]);
   const send = (api ? "fetch('/api/orders/' + id, { method: 'DELETE' });" : '') + (beacon ? "fetch('/api/beacon?delete=' + id);" : '');
   const onDelete = native
@@ -110,6 +111,7 @@ function checksPage({ count = true, exportCount = true, confirmDelete = true, na
 <button type="button">Print</button>
 <button type="button">${exportCount ? 'Export <span id="ec">3</span> orders' : 'Export'}</button>
 <input type="search" id="q" aria-label="Search orders">
+${bar}
 ${count ? '<p><span id="n">3</span> orders</p>' : ''}
 <table><thead><tr><th>Order</th><th>Customer</th><th>Actions</th></tr></thead><tbody id="rows"></tbody></table>
 <div id="none" hidden>${noResults ? '<p>No orders match this search</p><button type="button" id="clear">Clear search</button>' : ''}</div>
@@ -129,7 +131,8 @@ function render(list) {
 render(data);
 document.getElementById('q').addEventListener('input', function (e) { var q = e.target.value.toLowerCase(); render(data.filter(function (r) { return (r.id + r.c).toLowerCase().indexOf(q) >= 0; })); });
 </script>`,
-    `${printCss ? '@media print { nav, button, input { display: none !important } }' : ''} button,input{font:inherit;height:32px;padding:0 12px} table{border-collapse:collapse;margin-top:12px} th,td{height:40px;padding:0 12px;text-align:left;white-space:nowrap}`
+    `${printCss ? '@media print { nav, button, input { display: none !important } }' : ''} button,input{font:inherit;height:32px;padding:0 12px} table{border-collapse:collapse;margin-top:12px} th,td{height:40px;padding:0 12px;text-align:left;white-space:nowrap}`,
+    shell
   );
 }
 
@@ -156,6 +159,23 @@ const PAGES = {
   // Removing a form line or a filter chip is undone in place and needs no confirmation.
   '/checks-remove-line': () =>
     html('<h1>New order</h1><button type="button" aria-label="Remove line 1" onclick="this.remove()">×</button><button type="button" onclick="this.remove()">Remove filter: Online</button><div role="status"></div>'),
+  // Vietnamese words that hold "xuất" without exporting: sign out, production, a goods issue; and a nav link to exports.
+  '/checks-xuat': () =>
+    html('<h1>Kho Hà Nội</h1><button type="button">Xuất kho</button><button type="button">Phiếu xuất kho</button><div role="status"></div>', '', '<header><button type="button">Đăng xuất</button></header><nav aria-label="Menu"><a href="#sx">Sản xuất</a><a href="#ex">Export</a></nav>'),
+  '/checks-xuat-excel': () => html('<h1>Đơn hàng</h1><button type="button">Xuất Excel</button><div role="status"></div>', '', '<header><button type="button">Đăng xuất</button></header>'),
+  // A bulk Delete that waits for a selection, before the Delete of each row; and a page where every Delete is disabled.
+  '/checks-bulk-disabled': () =>
+    checksPage({ bar: '<button type="button" disabled>Delete selected</button><button type="button" aria-disabled="true">Remove selected</button><fieldset disabled><button type="button">Deactivate selected</button></fieldset>' }),
+  '/checks-all-disabled': () => html('<h1>Orders</h1><button type="button" disabled>Delete selected</button><fieldset disabled><button type="button">Remove customer</button></fieldset><div role="status"></div>'),
+  // A filter bar: what clears a filter, a chip or the search acts at once, and the Delete of each row asks first.
+  '/checks-filter-bar': () =>
+    checksPage({
+      bar: `<select aria-label="Status"><option>All</option></select>
+<button type="button" aria-pressed="false">Ngừng hoạt động</button>
+<div onclick="event.target.remove()"><button type="button" aria-label="Remove Status: Pending">Status: Pending ×</button><button type="button">Xóa tất cả</button><button type="button">Xóa tìm kiếm</button><button type="button">Xóa bộ lọc</button></div>`,
+    }),
+  // The same words beside the page title delete the records.
+  '/checks-delete-all': () => html('<div><h1>Thùng rác</h1><button type="button" onclick="this.remove()">Xóa tất cả</button></div><input type="search" aria-label="Tìm đơn hàng"><div role="status"></div>'),
   // A deep route whose script fetches /api/echo-cookie: the page shows the cookie the server received.
   '/deep/a/b': () => html('<h1>Deep</h1><p id="echo">pending</p><script>fetch("/api/echo-cookie").then(function (r) { return r.text(); }).then(function (t) { document.getElementById("echo").textContent = t; });</script>'),
   // Pages that show nothing: the app threw while it rendered, its script is gone, or only the shell around it is left.

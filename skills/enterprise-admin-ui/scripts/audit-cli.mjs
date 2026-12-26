@@ -332,15 +332,20 @@ export function checkState(state, base, snap) {
 export const CHECKS = Object.freeze(['search', 'export', 'print', 'confirm', 'live-region']);
 // No digits, so a "No orders match …" message that repeats the query does not look like a changed count.
 const NO_MATCH_QUERY = 'zzqxwv';
-// Passed to the page as strings. English, Vietnamese and Chinese names.
-const PATTERNS = Object.freeze({
+// Passed to the page as strings, read there with the flags i and u. English, Vietnamese and Chinese names.
+export const PATTERNS = Object.freeze({
   search:
     'input[type="search"], [role="searchbox"], input[aria-label*="search" i], input[placeholder*="search" i], input[aria-label*="tìm" i], input[placeholder*="tìm" i], input[aria-label*="搜索"], input[placeholder*="搜索"]',
-  exportRe: String.raw`\bexport\b|xuất|导出`,
+  // "Xuất" exports data only at the start of a name, before a number, a file format or what data is called: "Đăng xuất" is
+  // sign out, "Sản xuất" production, "Xuất kho" a goods issue. Another "Xuất …" is ambiguous, so it is not judged.
+  exportRe: String.raw`\bexport\b|导出|(?:^|[^\p{L}\s]\s*)(?:(?:kết|trích) )?xuất(?!\p{L}|[^\p{L}\p{N}]*(?:kho|khẩu|nhập|hàng|bản|xứ)(?!\p{L}))(?=[^\p{L}\p{N}]*$|.*\d|[^\p{L}\p{N}]*(?:ra|file|tệp|tập tin|dữ liệu|báo cáo|bảng|danh sách|đơn hàng|khách hàng|tất cả|excel|xlsx?|csv|pdf)(?!\p{L}))`,
   printRe: String.raw`\bprint\b|^in$|^in (phiếu|hóa đơn|hoá đơn|báo cáo|bảng|danh sách|trang)|打印`,
-  destructiveRe: String.raw`\b(delete|remove|deactivate|terminate)\b|xóa|xoá|vô hiệu|ngừng hoạt động|删除|移除|停用`,
-  // Removing a filter, a form line or a row before saving is undone in place and needs no confirmation.
-  notDestructiveRe: String.raw`\bremove (filter|line|row)|(xóa|xoá) (bộ lọc|dòng)|清除筛选`,
+  destructiveRe: String.raw`\b(delete|remove|deactivate|terminate)\b|(?<!đã )(xóa|xoá)|vô hiệu|ngừng hoạt động|(?<!已)删除|移除|停用`,
+  // Removing a filter, a search, a form line or a row before saving is undone in place and needs no confirmation.
+  notDestructiveRe: String.raw`\bremove (all )?(filter|line|row)|(xóa|xoá) (dòng|(\S+ ){0,3}(lọc|tìm kiếm))|(删除|移除|清除).{0,4}(筛选|搜索)`,
+  // The same in a filter bar, where "Xóa tất cả" is Clear all and "Remove Status: Pending" a chip; elsewhere they delete.
+  clearsRe: String.raw`^(remove|xóa|xoá|移除|删除) ?((all|tất cả|hết|全部)$|[^:：]+[:：])`,
+  filterRe: String.raw`\bfilters?\b|\bclear all\b|lọc|筛选`,
   noResultsRe: String.raw`\bno\b.{0,60}\b(match|matches|matching|results?|found)\b|nothing (matches|found)|không (có|tìm thấy)|没有.{0,20}(结果|匹配)|无结果|未找到`,
 });
 
@@ -421,11 +426,20 @@ export function judgePrint(printed) {
   });
 }
 
-// label: the first visible delete, remove or deactivate action, or null; clicked: false when it was left alone, as it
-// is without --disposable; dialog: a dialog showed after the click; native: the browser's confirm() opened; blocked:
-// the requests the click sent that confirmCheck stopped.
-export function judgeConfirm({ label, clicked = true, dialog = false, native = false, blocked = [] }) {
+// label: the first visible delete, remove or deactivate action that can be clicked, or null; disabled: there are some, but
+// every one is disabled (label names the first); clicked: false when it was left alone, as it is without --disposable;
+// dialog: a dialog showed after the click; native: the browser's confirm() opened; blocked: the requests the click sent
+// that confirmCheck stopped.
+export function judgeConfirm({ label, disabled = false, clicked = true, dialog = false, native = false, blocked = [] }) {
   if (!label) return outcome('confirm', { skipped: true, note: 'no visible delete, remove or deactivate action', evidence: absent('delete, remove or deactivate action') });
+  if (disabled) {
+    return outcome('confirm', {
+      skipped: true,
+      unverified: true,
+      evidence: evidence('dom', 'heuristic', `"${label}" was found by its name, and it is disabled`, 'whether it asks first is not established'),
+      note: `every delete, remove or deactivate action is disabled, such as "${label}", so none was clicked`,
+    });
+  }
   if (!clicked) {
     return outcome('confirm', {
       skipped: true,
@@ -493,7 +507,7 @@ function checkSummary(checks) {
   const lines = [`Checks: ${parts.join(' · ')}`];
   const reason = (c) => {
     if (statusOf(c) === 'error') return 'could not run';
-    if (c.check === 'confirm' && c.unverified) return 'not clicked: needs --disposable, on mock data or a test copy only';
+    if (c.unverified && /--disposable/.test(c.note)) return 'not clicked: needs --disposable, on mock data or a test copy only';
     if (statusOf(c) === 'fail') return c.problems.some((p) => p.startsWith('required ')) ? 'no matching control found' : 'failed';
     return c.note;
   };
@@ -1258,8 +1272,9 @@ function snapshotInPage() {
   return { text: clean(root.innerText), actions, rows, alerts, placeholders };
 }
 
-// Runs in the page: the controls --checks uses, outside open dialogs. A control's name is its aria-label or its text.
-// Marks the first destructive action data-eaui-confirm, so confirmTargetInPage can find it.
+// Runs in the page: the controls --checks uses, outside open dialogs. A control's name is its aria-label or its text. A
+// link in a nav opens another page, so it is no control of this one. Marks the first destructive action that can be
+// clicked data-eaui-confirm, so confirmTargetInPage can find it; disabled names one when every one is disabled.
 function controlsInPage(patterns) {
   const clean = (t) => String(t || '').replace(/\s+/g, ' ').trim();
   const visible = (el) => {
@@ -1268,17 +1283,42 @@ function controlsInPage(patterns) {
     return r.width > 0 && r.height > 0 && s.visibility !== 'hidden' && s.display !== 'none' && s.opacity !== '0';
   };
   const name = (el) => clean(el.getAttribute('aria-label') || el.innerText || el.getAttribute('title'));
-  const re = (source) => new RegExp(source, 'i');
+  const re = (source) => new RegExp(source, 'iu');
   const controls = [...document.querySelectorAll('button, a[href], [role="button"], [role="menuitem"]')].filter(
-    (el) => visible(el) && !el.closest('[role="dialog"], [role="alertdialog"], dialog')
+    (el) => visible(el) && !el.closest('[role="dialog"], [role="alertdialog"], dialog') && !(el.matches('a') && el.closest('nav, [role="navigation"]'))
   );
-  const destructive = controls.find((el) => re(patterns.destructiveRe).test(name(el)) && !re(patterns.notDestructiveRe).test(name(el)));
+  // Whether el stands in a filter bar: a search box, a select or a filter button in the same block, or in a block beside
+  // it, up to the page title or the records.
+  const inFilterBar = (el) => {
+    const beyond = 'h1, table, [role="table"], [role="grid"], [role="row"]';
+    const holds = (block, selector) => block.matches(selector) || block.querySelector(selector);
+    const filters = (block) =>
+      holds(block, `${patterns.search}, select, [role="combobox"]`) || controls.some((c) => c !== el && block.contains(c) && re(patterns.filterRe).test(name(c)));
+    if (el.closest(beyond)) return false;
+    let bar = el;
+    while (bar.parentElement && bar.parentElement !== document.body && !holds(bar.parentElement, beyond)) bar = bar.parentElement;
+    if (filters(bar)) return true;
+    for (const side of ['previousElementSibling', 'nextElementSibling']) {
+      for (let block = bar[side]; block && !holds(block, beyond); block = block[side]) if (filters(block)) return true;
+    }
+    return false;
+  };
+  // A tab or a pressed button such as "Ngừng hoạt động" (Inactive) filters by a status, and a reset button clears a form.
+  const deletes = (el) =>
+    re(patterns.destructiveRe).test(name(el)) &&
+    !re(patterns.notDestructiveRe).test(name(el)) &&
+    !el.matches('[role="tab"], [aria-pressed], [type="reset"]') &&
+    !(re(patterns.clearsRe).test(name(el)) && inFilterBar(el));
+  const enabled = (el) => !el.matches(':disabled') && !el.closest('[aria-disabled="true"], [inert]') && getComputedStyle(el).pointerEvents !== 'none';
+  const destructives = controls.filter(deletes);
+  const destructive = destructives.find(enabled);
   if (destructive) destructive.setAttribute('data-eaui-confirm', '');
   return {
     search: [...document.querySelectorAll(patterns.search)].some(visible),
     exports: controls.map(name).filter((n) => re(patterns.exportRe).test(n)),
     print: controls.some((el) => re(patterns.printRe).test(name(el))),
     destructive: destructive ? name(destructive) : null,
+    disabled: !destructive && destructives.length ? name(destructives[0]) : null,
     live: document.querySelectorAll('[role="status"], [role="alert"], [aria-live]').length,
   };
 }
@@ -2034,7 +2074,7 @@ async function behaviourChecks(limited, url, pageType, disposable, { require = [
     print: () => judgePrint(controls.printed),
     confirm: () =>
       !controls.destructive
-        ? judgeConfirm({ label: null })
+        ? judgeConfirm({ label: controls.disabled, disabled: true })
         : disposable
           ? attempt('confirm', (b) => confirmCheck(b, url, who))
           : judgeConfirm({ label: controls.destructive, clicked: false }),

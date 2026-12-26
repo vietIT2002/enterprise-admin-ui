@@ -53,6 +53,28 @@ test('--checks marks what a page does not have as not verified, and does not tak
   assert.equal(form.confirm.skipped, true, JSON.stringify(form.confirm));
 });
 
+test('--checks: sign out, a goods issue and a nav link are not Export controls; "Xuất Excel" is', async () => {
+  const none = await checksOf('/checks-xuat', 'list', []);
+  assert.deepEqual([none.export.status, none.export.note], ['not_verified', 'no Export control']);
+  const bare = await checksOf('/checks-xuat-excel', 'list', []);
+  assert.match(bare.export.problems.join(), /^"Xuất Excel" does not name what it exports/);
+});
+
+test('--checks skips a disabled Delete and tests the first one that can be clicked', async () => {
+  const c = await checksOf('/checks-bulk-disabled');
+  assert.deepEqual([c.confirm.status, c.confirm.note], ['pass', '"Delete" opens a dialog first']);
+  const r = await run([`${base}/checks-all-disabled`, '--checks', '--disposable', '--require', 'confirm']);
+  assert.match(r.stdout, /\n\? confirm \(required\): every delete, remove or deactivate action is disabled, such as "Delete selected", so none was clicked\n/);
+  assert.match(r.stdout, /Required but not shown to pass: confirm \(every delete[^\n]* is disabled/);
+});
+
+test('--checks does not take clearing a filter, a chip or the search for a delete, and goes on to the real one', async () => {
+  const bar = await checksOf('/checks-filter-bar');
+  assert.deepEqual([bar.confirm.status, bar.confirm.note], ['pass', '"Delete" opens a dialog first']);
+  const all = await checksOf('/checks-delete-all');
+  assert.match(all.confirm.problems.join(), /^"Xóa tất cả" acts at once/);
+});
+
 test('--checks does not click Delete unless the data is declared --disposable, so a page that deletes at once changes nothing', async () => {
   mutations.length = 0;
   const r = await run([`${base}/checks-api-now`, '--type', 'list', '--checks']);

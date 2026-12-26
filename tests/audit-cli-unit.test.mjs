@@ -8,6 +8,7 @@ import { pathToFileURL } from 'node:url';
 import {
   CHECKS,
   PAGE_TYPES,
+  PATTERNS,
   UsageError,
   browserArgs,
   checkState,
@@ -317,6 +318,22 @@ test('judgeExport: an Export control names what it exports, with a number', () =
   assert.match(bare.problems[0], /"Download" does not name/);
 });
 
+test('PATTERNS: "xuất" exports data only in a name such as "Xuất Excel", not in sign out, production or a goods issue', () => {
+  const exports = (name) => new RegExp(PATTERNS.exportRe, 'iu').test(name);
+  for (const name of ['Export 3 orders', 'Xuất', 'Xuất ▾', 'Xuất Excel', 'Xuất ra Excel', 'Xuất 245 đơn hàng', 'Xuất file', 'Xuất dữ liệu', 'Xuất nhân viên (48)', 'Xuất 3 phiếu xuất kho', 'Kết xuất dữ liệu', 'Nhập/Xuất', '导出 48 条']) assert.equal(exports(name), true, name);
+  for (const name of ['Đăng xuất', 'Sản xuất', 'Xuất kho', 'Xuất kho (3)', 'Phiếu xuất', 'Phiếu xuất kho', 'Đề xuất', 'Truy xuất nguồn gốc', 'Xuất nhập khẩu', 'Xuất hàng', 'Xuất vật tư', 'Xuất hóa đơn']) assert.equal(exports(name), false, name);
+});
+
+test('PATTERNS: a delete by name, and what only clears a filter, a search or a line', () => {
+  const re = (source) => new RegExp(source, 'iu');
+  const deletes = (name) => re(PATTERNS.destructiveRe).test(name) && !re(PATTERNS.notDestructiveRe).test(name);
+  for (const name of ['Xóa', 'Xoá', 'Xóa đơn hàng', 'Xóa 3 dòng đã chọn', 'Delete order DH-1', 'Remove member', '删除订单']) assert.equal(deletes(name), true, name);
+  for (const name of ['Xóa bộ lọc', 'Xoá tất cả bộ lọc', 'Xóa tìm kiếm', 'Xóa dòng', 'Remove all filters', 'Remove filter Status: Late', 'Đã xóa (3)', '已删除', '删除筛选条件']) assert.equal(deletes(name), false, name);
+  // These clear a filter only in a filter bar, which the page decides.
+  for (const name of ['Xóa tất cả', 'Remove all', 'Remove Status: Pending', '移除 状态：待处理']) assert.equal(re(PATTERNS.clearsRe).test(name), true, name);
+  for (const name of ['Xóa', 'Xóa đơn hàng', 'Delete order: DH-1', 'Remove selected']) assert.equal(re(PATTERNS.clearsRe).test(name), false, name);
+});
+
 test('judgePrint: printing keeps the title and hides navigation and buttons', () => {
   assert.equal(judgePrint(null).skipped, true);
   assert.equal(judgePrint({ h1: true, nav: 0, buttons: 0 }).ok, true);
@@ -346,6 +363,13 @@ test('judgeConfirm: a Delete that was not clicked is unverified, not passed, and
   // Without a Delete there is nothing to verify: skipped, but not unverified.
   assert.equal(judgeConfirm({ label: null }).unverified, false);
   assert.equal(judgeConfirm({ label: 'Delete SO-1', dialog: true }).unverified, false);
+});
+
+test('judgeConfirm: when every Delete is disabled, the check is not verified, even when it is required', () => {
+  const r = withRequirement(judgeConfirm({ label: 'Delete selected', disabled: true }), { required: true });
+  assert.equal(r.status, 'not_verified');
+  assert.match(r.note, /is disabled, such as "Delete selected"/);
+  assert.equal(judgeConfirm({ label: null, disabled: true }).unverified, false, 'no Delete at all is a missing control');
 });
 
 test('judgeConfirm: names the requests a click on Delete sent, which --checks blocked', () => {
