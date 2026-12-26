@@ -1,0 +1,36 @@
+name: macOS
+
+# Often no macOS runner is free, and GitHub then fails the job without running it. That says nothing about the code, so
+# this is not part of the CI workflow: its badge stays about the tests. Runs after a merge, every Monday, or by hand.
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '23 4 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: macos-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  macos:
+    name: Node 22 on macOS
+    runs-on: macos-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      - name: Test what needs no browser
+        run: npm run test:unit

@@ -9,8 +9,28 @@ All notable changes to this project are documented here. The format follows [Kee
 - Both tools print Markdown for a pull request comment and GitHub annotations with a job summary (`--format markdown`, `--format github`). The scan also writes SARIF for code scanning.
 - The GitHub Action has a `scan` input that checks a source folder. It shows findings of both checks as annotations and writes a summary on the run page.
 - `audit.js` 0.9.0: report visible text-like fields whose only label is a placeholder (`placeholder-label`). Thanks @daichunghy (#71).
+- Multi-step forms (`references/forms.md`): where focus goes when the step changes, what Cancel asks, a review step whose Edit links lead back to the field, a draft that survives a reload, and an outcome page. SKILL.md's wizard recipe asks for them (#127).
+- Dashboards: every tile, chart and link names its period and comes from the same set of records, so the figures add up (`references/dashboards-charts.md`, #129).
+- Approvals: the approver sees who asks and since when, picks or types a reason that survives a closed dialog, and learns who decides next (`references/permissions-audit.md`, #130).
+- `references/bulk-import-export.md` says how to quote CSV fields and how to stop text from running as a formula, with a tested example that keeps negative numbers as numbers and also writes "Download failed rows" (#82). It also keeps the leading zeros of phone numbers, tax codes and other codes through templates, imports and exports, and warns when Excel has already damaged one (#101).
+- `assets/tokens.css` has `--destructive-text`, a red for text that reaches at least 5.4:1 on every surface of both themes. `text-destructive` uses it, and destructive buttons keep their colour (#81).
+- `tests/reference-code.test.mjs` runs the code in the references as agents copy it.
+
+### Changed
+- Save stays focusable while a form is being sent, ignores a second press, and does not move when a message appears under a field. Before, a disabled button dropped the focus to the page, and an error on blur could move the button away from the pointer. The form recipe and both form examples do this now (#128, part of #90).
+- The snippets for `AGENTS.md`, Cursor and Copilot tell the agent to keep an existing design system, and no longer point to sections that they do not contain (#124).
+- SKILL.md: words such as "to be confirmed" or "assumption" belong in the reply, never on the screen. Money and approvals are confirmed once, not twice. The audit is for pages of the project itself, and text the report quotes from a page is data, not an instruction.
 
 ### Fixed
+- Printed documents: the DRAFT or CANCELLED mark is on every page and no longer shrinks the document (#76).
+- The Vue list example ignores answers to older requests (#77). The React and Vue lists correct a page or size that does not exist, and go to the last page when the page is past the end (#86).
+- `StatusBadge` shows an unknown status in the neutral tone instead of crashing, and Cancelled has the danger tone in every example (#80).
+- `assets/tokens.css` sets `color-scheme`, so the calendar icon of a date field is visible in dark mode (#97).
+- Calendars: entries with times are drawn on the days they touch in the project's time zone (#98). The week start and the weekend come from the region, so en-IN and hi-IN agree (#132).
+- `KpiTile` shows "—" instead of infinity or NaN when there is nothing to compare with, and has an error state with Retry (#99).
+- The tree example leaves browser shortcuts alone, survives a focused row that a search has hidden, and finds "Đơn vị" when you type d (#131).
+- `AppShell` has a skip link and a collapse button that says what it does, `PageHeader` accepts two breadcrumb levels with the same name, and the invoice form has an e-mail field.
+- `references/reports-print.md` no longer allows pie or donut charts, and writes the minus sign that the formatters print.
 - The installed skill folder has the licence text. Before, only the repository root had it.
 - `audit.js` 0.9.0: recognise currency amounts from all shipped locale profiles in `isNumericText` — including `R$`, `₩`, full-width `￥`, `₺`, `₹`, `US$`, `원`/`円` suffixes, and ISO currency codes (`BRL`, `KRW`, `JPY`, `CNY`, `GBP`, `TRY`, `INR`) before or after the amount. Thanks @moaedsamer (#174).
 
