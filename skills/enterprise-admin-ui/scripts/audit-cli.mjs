@@ -1471,22 +1471,31 @@ function patternsInPage(SEARCH) {
   const MORE = /^(?:load more|show more|view more|see more|more results|xem thêm|tải thêm|hiển thị thêm|thêm nữa)\b/i;
   const PAGE_SIZE_OPT = /^\s*\d{1,3}\s*(?:\/\s*(?:page|trang)|per page|rows|dòng|mục|items?|bản ghi)?\s*$/i;
   const PAGE_SIZE_NAME = /(per page|page size|rows per|items per|mỗi trang|số dòng|số bản ghi|số mục|hiển thị)/i;
+  // a total: "Total 128 items", "Tổng số 128 mục"; a page size written as text: "10 / page" (Ant Design)
+  const TOTAL = /^(?:total|tổng(?: số)?)\s*:?\s*\d[\d.,]*\s*(?:items?|records?|rows?|results?|mục|bản ghi|dòng|kết quả)?$/i;
+  const SIZE_TEXT = /^\d{1,3}\s*\/\s*(?:page|trang)$/i;
+  const COUNT = (s) => RANGE.test(s) || TOTAL.test(s);
   const isPageSize = (s) => {
     const opts = all(s, 'option').map((o) => text(o));
     const name = (s.labels && s.labels.length ? text(s.labels[0]) : '') + ' ' + (s.getAttribute('aria-label') || '') + ' ' + (s.getAttribute('title') || '');
     return (opts.length >= 2 && opts.every((o) => PAGE_SIZE_OPT.test(o))) || PAGE_SIZE_NAME.test(name);
   };
+  // a button that opens a listbox with a count (MUI's "10" beside "Rows per page") is a page-size control, not a page
+  const isPageSizeButton = (c) => (c.getAttribute('aria-haspopup') || '').toLowerCase() === 'listbox' && /^\d{1,3}$/.test(text(c));
   const stepName = (c) => {
     const name = stripMarks(accName(c));
     const raw = accName(c).trim();
-    return PREV.test(name) || NEXT.test(name) || /^[‹«<←❮◀]$/.test(raw) || /^[›»>→❯▶]$/.test(raw);
+    // an icon button inside a titled list item (<li title="Next Page"><button aria-label="right">)
+    const li = c.closest('li');
+    const item = li ? stripMarks(li.getAttribute('title') || '') : '';
+    return PREV.test(name) || NEXT.test(name) || PREV.test(item) || NEXT.test(item) || /^[‹«<←❮◀]$/.test(raw) || /^[›»>→❯▶]$/.test(raw);
   };
   // keep narrows what a scope offers (only what follows the table, when the scope is <main>).
   const detectPagination = (scope, keep = () => true) => {
     const kinds = new Set();
     const els = [];
     const ctrls = all(scope, 'button, a, [role="button"], [role="link"], [role="tab"]').filter((c) => !c.closest('thead, tbody') && !inRow(c) && vis(c) && keep(c));
-    const digits = ctrls.filter((c) => /^\d{1,4}$/.test(text(c)) || /^(?:page|trang)\s*\d+$/i.test(c.getAttribute('aria-label') || ''));
+    const digits = ctrls.filter((c) => !isPageSizeButton(c) && (/^\d{1,4}$/.test(text(c)) || /^(?:page|trang)\s*\d+$/i.test(c.getAttribute('aria-label') || '')));
     const stepped = ctrls.filter(stepName);
     // A single page number is a numbered pager when it is the current page or sits beside Previous or Next (in a
     // <ul><li><a> pager the current mark is on the li, and Previous and Next are in sibling li elements).
@@ -1505,6 +1514,9 @@ function patternsInPage(SEARCH) {
       } else if (MORE.test(stripMarks(accName(c)))) {
         kinds.add('load-more');
         els.push(c);
+      } else if (isPageSizeButton(c)) {
+        kinds.add('page-size-select');
+        els.push(c);
       }
     }
     for (const s of all(scope, 'select')) {
@@ -1514,7 +1526,12 @@ function patternsInPage(SEARCH) {
         els.push(s);
       }
     }
-    const holders = all(scope, '*').filter((e) => !inTable(e) && !e.closest('thead, tbody') && keep(e) && RANGE.test(text(e)) && !all(e, '*').some((k) => RANGE.test(text(k))));
+    const sizeText = all(scope, '*').filter((e) => !inTable(e) && !e.closest('thead, tbody, select, option') && keep(e) && vis(e) && SIZE_TEXT.test(text(e)) && !all(e, '*').some((k) => SIZE_TEXT.test(text(k))));
+    if (sizeText.length) {
+      kinds.add('page-size-select');
+      els.push(sizeText[0]);
+    }
+    const holders = all(scope, '*').filter((e) => !inTable(e) && !e.closest('thead, tbody') && keep(e) && COUNT(text(e)) && !all(e, '*').some((k) => COUNT(text(k))));
     if (holders.length) {
       kinds.add('range-text');
       els.push(holders[0]);
