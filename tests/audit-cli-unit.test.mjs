@@ -182,6 +182,23 @@ test('findBrowser: Playwright cache, newest revision', () => {
   assert.equal(findBrowser({ platform: 'linux', home: '/home/a', env: { PATH: '', PLAYWRIGHT_BROWSERS_PATH: custom }, ...fs2 }), `${custom}/chromium-1300/chrome-linux64/chrome`);
 });
 
+test('findBrowser: the Chromium that npx playwright install chromium puts in the cache, on each platform', () => {
+  const testing = 'Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing';
+  const older = 'Chromium.app/Contents/MacOS/Chromium';
+  const mac = '/Users/a/Library/Caches/ms-playwright';
+  const linux = '/home/a/.cache/ms-playwright';
+  const cases = [
+    ['darwin', '/Users/a', mac, [`chrome-mac-arm64/${testing}`, `chrome-mac-x64/${testing}`, `chrome-mac/${older}`, `chrome-mac-arm64/${older}`, `chrome-mac-x64/${older}`]],
+    ['linux', '/home/a', linux, ['chrome-linux64/chrome', 'chrome-linux-arm64/chrome', 'chrome-linux/chrome']],
+  ];
+  for (const [platform, home, cache, binaries] of cases) {
+    for (const binary of binaries) {
+      const path = `${cache}/chromium-1300/${binary}`;
+      assert.equal(findBrowser({ platform, home, env: {}, ...fakeFs([path], { [cache]: ['chromium-1300'] }) }), path);
+    }
+  }
+});
+
 test('toUrl: URLs unchanged, paths resolved against cwd and encoded, missing files rejected', () => {
   for (const url of ['http://localhost:3000/orders', 'https://example.com/a?b=1', 'file:///C:/a.html']) assert.equal(toUrl(url), url);
   assert.equal(toUrl('list-clean.html', FIXTURES), pathToFileURL(join(FIXTURES, 'list-clean.html')).href);
