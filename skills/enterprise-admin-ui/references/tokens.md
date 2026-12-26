@@ -10,7 +10,7 @@ Read this when you apply `assets/tokens.css` in a project (shadcn, Tailwind v3 o
 - [Contrast rules](#contrast-rules)
 - [Mapping to existing design systems](#mapping-to-existing-design-systems)
 - [Replacing a template theme](#replacing-a-template-theme)
-- [Code: Tailwind v3/CDN config and v4 imports](#code-tailwind-v3cdn-config-and-v4-imports)
+- [Code: Tailwind v3/CDN config](#code-tailwind-v3cdn-config)
 - [Single HTML file (Tailwind Play CDN)](#single-html-file-tailwind-play-cdn)
 
 ## What tokens.css defines
@@ -22,14 +22,14 @@ One file, three parts. The variable names follow shadcn/ui, so the file can repl
 | Type and shape | `--font-sans`, `--radius` (6px) | The system UI stack; 14px body text comes from the components |
 | Density | `--control-height` (32px), `--row-height` (40px), `--row-height-compact` (32px) | See [Density modes](#density-modes) |
 | Surfaces and text | `--background`, `--foreground`, `--card`, `--popover` (+ `-foreground`), `--secondary`, `--muted`, `--muted-foreground`, `--accent` | White and slate-50 surfaces; no tinted page backgrounds |
-| Actions | `--primary`, `--primary-foreground`, `--destructive`, `--ring` | One accent (blue `#1d4ed8`) for primary buttons, links, focus and selection |
+| Actions | `--primary`, `--primary-foreground`, `--destructive`, `--destructive-text`, `--ring` | One accent (blue `#1d4ed8`) for primary buttons, links, focus and selection; one red to fill buttons, one for text |
 | Lines | `--border` (`#e2e8f0`), `--input` (`#8592a6`) | Input borders are darker than card borders on purpose (see Contrast rules) |
 | Status, solid | `--success`, `--warning`, `--info` (+ `-foreground`), `--destructive` | Backgrounds with white text: buttons, solid badges, progress fills |
 | Status, subtle | `--neutral-subtle`, `--info-subtle`, `--success-subtle`, `--warning-subtle`, `--danger-subtle`, each with `-foreground` | Badges and inline messages: tinted background plus readable text |
 | Charts | `--chart-1` to `--chart-5` | `--chart-1` focus colour, `--chart-5` grey for context |
 | Sidebar | `--sidebar`, `--sidebar-foreground`, `--sidebar-primary`, `--sidebar-accent`, `--sidebar-border`, `--sidebar-ring` | Light neutral sidebar (slate-50) with a subtle active background |
 
-The `:root` block is the light theme; the `.dark` block redefines the same names for the dark theme. An `@theme inline` block at the end maps the variables to Tailwind v4 colour utilities (`bg-card`, `text-muted-foreground`, `bg-success-subtle` …) and sets the radius scale.
+The `:root` block is the light theme; the `.dark` block redefines the same names for the dark theme. An `@theme inline` block at the end maps the variables to Tailwind v4 colour utilities (`bg-card`, `text-muted-foreground`, `bg-success-subtle` …) and sets the radius scale. Both blocks set `color-scheme`, so the browser draws its own date pickers, selects and scrollbars for the theme in use; a project with its own tokens adds it too.
 
 Cards are border-only: `border border-border bg-card`, no `shadow-*`. Shadows belong to menus, popovers, dialogs and toasts.
 
@@ -54,7 +54,7 @@ Cards are border-only: `border border-border bg-card`, no `shadow-*`. Shadows be
 Things to know:
 - The font stack lives in `--font-sans`. Map it in the Tailwind v3 config or in v4's `@theme` with the literal stack, so `font-sans` resolves to the same fonts.
 - The `@theme inline` radius lines are literal values capped at 8px (`--radius-sm: 4px` … `--radius-4xl: 8px`). They replace shadcn's radius scale, which is derived from `--radius`; changing `--radius` alone does not move `rounded-*` [inferred].
-- Radius targets: 4px controls, 6px cards, 8px dialogs; fully rounded only for badges and chips. Carbon uses 0, Fluent 4px, Atlassian 6/8/12px, Primer and Ant 6px [digest §8].
+- Radius targets: 4px controls, 6px cards, 8px dialogs; fully rounded only for badges and chips.
 
 ## Density modes
 
@@ -85,6 +85,14 @@ Baseline without this skill: in 68% of generated pages muted text fell below 4.5
 
 - **Muted text.** Light theme `--muted-foreground` is `#475569` (slate-600): 7.6:1 on white and `--card`, 7.2:1 on `--muted`, 6.9:1 on `--secondary` [WCAG ratios computed with the formula below; inferred]. Slate-500 is acceptable only on white or slate-50; slate-400 and lighter never carry text. Dark theme `#a5b4c8` gives 8.5:1 on `--background` and 6.9:1 on `--muted` [inferred].
 - **Solid status colours are backgrounds.** `--success`, `--warning`, `--info` and `--destructive` are tuned for a solid fill with white (foreground) text. As text or icons on the dark page background they reach only about 3.6:1, below 4.5:1. For status text or icons on page surfaces use the `-subtle-foreground` tokens on their `-subtle` backgrounds: `bg-success-subtle text-success-subtle-foreground` (6.8:1 in light, 12.3:1 in dark) [inferred].
+- **Red text** (error messages, Delete in a menu) is `text-destructive`, and that class reads `--destructive-text`: a red dark enough to carry white button text is too dark to be text on a dark page. Measured:
+
+  | `--destructive-text` | Page | Cards, popovers | `--muted` | Hover (`--accent`) |
+  |---|---|---|---|---|
+  | Light `#b91c1c` | 6.47:1 | 6.47:1 | 6.18:1 | 5.95:1 |
+  | Dark `#fca5a5` | 9.41:1 | 9.35:1 | 7.71:1 | 5.46:1 |
+
+  A project that keeps its own shadcn theme adds the variable to both blocks and one mapping line: `--text-color-destructive` in `@theme inline` (Tailwind v4) or `textColor` in the v3 config below. The generated form messages and menu items then use it too.
 - **Subtle badge pairs.** Always use a `-subtle` background with its own `-subtle-foreground`; do not mix pairs, and keep the text label in the badge [Carbon: status needs a text label].
 - **Input borders.** `--input` is `#8592a6`, about 3.15:1 on white, which meets the 3:1 needed to see the edge of a field [WCAG 1.4.11]. `--border` (`#e2e8f0`) is for cards and dividers, not for inputs.
 - **Focus ring.** `--ring` equals the accent; keep a 2px ring visible on every focusable element.
@@ -107,6 +115,7 @@ When the project already uses a design system, keep its tokens and map these rol
 | `--input` | `colorBorder` | `grey[500]` on the outlined input | `border-strong-01` |
 | `--success` / `--warning` | `colorSuccess` / `colorWarning` | `success.main` / `warning.main` | `support-success` / `support-warning` |
 | `--destructive` | `colorError` | `error.main` | `support-error` |
+| `--destructive-text` | `colorErrorText` | `error.main` | `text-error` |
 | `--info` | `colorInfo` | `info.main` | `support-info` |
 | `--ring` | `colorPrimary` (focus outline) | `primary.main` | `focus` |
 | `--radius` | `borderRadius` (6) | `shape.borderRadius` (6) | none (0px) |
@@ -131,7 +140,7 @@ The accent stays: `--primary` and its pair (`--primary-foreground`, `--ring`, `-
 
 Do this once in the theme. Never fix it as page-level overrides (`!important`, per-page classes) that leave the theme as it was.
 
-## Code: Tailwind v3/CDN config and v4 imports
+## Code: Tailwind v3/CDN config
 
 Tailwind v3 and the Play CDN (`tailwind.config`; load `tokens.css` as a stylesheet):
 
@@ -158,6 +167,7 @@ tailwind.config = {
         border: 'var(--border)', input: 'var(--input)', ring: 'var(--ring)',
         chart: { 1: 'var(--chart-1)', 2: 'var(--chart-2)', 3: 'var(--chart-3)', 4: 'var(--chart-4)', 5: 'var(--chart-5)' },
       },
+      textColor: { destructive: { DEFAULT: 'var(--destructive-text)' } },
       borderRadius: { sm: '4px', DEFAULT: '4px', md: '6px', lg: '6px', xl: '8px', '2xl': '8px' },
       fontFamily: { sans: ['system-ui', '"Segoe UI"', '-apple-system', '"SF Pro Text"', 'Roboto', '"Helvetica Neue"', 'Arial', 'sans-serif'] },
     },
@@ -166,14 +176,6 @@ tailwind.config = {
 ```
 
 Opacity modifiers such as `bg-primary/90` do not work on `var()` hex colours in v3; use a plain class or a hover colour token instead. `rounded` is 4px (controls); use `rounded-md` for cards.
-
-Tailwind v4 (`globals.css`):
-
-```css
-@import "tailwindcss";
-@import "./tokens.css";
-@custom-variant dark (&:is(.dark *));
-```
 
 ### Single HTML file (Tailwind Play CDN)
 

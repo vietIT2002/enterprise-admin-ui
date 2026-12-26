@@ -11,6 +11,7 @@ Read this when you build a create/edit form, a settings section, a line-item edi
 - [Read vs edit mode](#read-vs-edit-mode)
 - [Line-item editor](#line-item-editor)
 - [Lookups](#lookups)
+- [Multi-step forms](#multi-step-forms)
 - [Container choice](#container-choice)
 - [Code: form with error summary and leave guard](#code-form-with-error-summary-and-leave-guard)
 
@@ -37,11 +38,13 @@ Baseline without this skill: 0 of 2 reviewed forms had a blur-plus-submit flow w
 2. **On blur:** validate that field, including a required field left empty, and show its message under it. In react-hook-form this is `mode: 'onTouched'` [Primer, NN/g].
 3. **Once a field is invalid,** re-check on every keystroke so the message disappears the moment the value is fixed. `onTouched` does this by itself; with other libraries set the re-validate mode to `onChange`.
 4. **On submit** validate every field, even untouched ones.
-5. **Three or more errors:** show a summary at the top of the form, above the title of the first section: "3 fields need attention" and a list of links, one per field, each focusing its input. Fewer than three: no summary. In both cases focus moves to the first invalid field. The summary is never the only signal; each field also shows its own message [Primer, NN/g].
+5. **Three or more errors:** show a summary at the top of the form, above the title of the first section: "3 fields need attention" and a list of links, one per field, each focusing its input. Fewer than three: no summary. In both cases focus moves to the first invalid field. The list stays as it is until the next submit; a box that shrinks while people fix fields moves the page under their pointer. The summary is never the only signal; each field also shows its own message [Primer, NN/g].
 6. Wire every invalid field with `aria-invalid="true"` and `aria-describedby` pointing at its message (and its help text). The message is a plain `<p id=…>`; a screen reader reads it when the field gets focus.
 7. Write messages as a fix, not a verdict: "Enter an email like name@company.com", not "Invalid input". Name the field in the summary entries ("Email: Enter an email…") because the link text is read out of context.
 8. Error colour is `text-destructive` on the message and `border-destructive` on the input, plus a 16px alert icon so colour is never the only signal [WCAG 1.4.1].
-9. Cross-field rules (end date after start date, discount at most subtotal) are checked on submit and on blur of the second field; the message goes under the field the user must change.
+9. Cross-field rules (end date after start date, discount at most subtotal) are checked on submit and on blur of the second field; the message goes under the field the user must change. Give date fields a `min` and `max`: a typed year 26 is stored as 0026.
+10. **A blur error must not eat the next click.** Blur fires on mousedown. When the message pushes the page down before mouseup, the click misses its button and nothing happens. Keep a line free under each field (`min-h-5`, as in the code below). Where there is no room, as in a table row, show the message on `pointerup`.
+11. Never rebuild a field while people use it. Redrawing the form on each change drops focus, loses clicks and stops typing "Net 60" to choose in a select.
 
 ## Save model
 
@@ -49,10 +52,11 @@ Baseline without this skill: Save was disabled until the form was valid in the r
 
 - **Explicit save is the default.** One Save button per form, one edit mode at a time, one save model per form: never mix an autosaving toggle with a Save button in the same section [Primer].
 - **Save is never disabled before submit.** An empty or invalid form can still be submitted; the validation then explains what is wrong [Primer, Atlassian].
-- **While the request runs** Save is disabled, shows a 16px spinner and the label stays ("Save"); the rest of the form stays editable only if the server tolerates it, otherwise set `fieldset disabled` [Carbon, Primer].
+- **While the request runs** Save has `aria-disabled="true"`, shows a 16px spinner and keeps its label ("Save"), and the submit handler ignores a second press or Enter. Do not use `disabled`: the browser then moves keyboard focus to the page body. The rest of the form stays editable only if the server tolerates it, otherwise set `fieldset disabled` [Carbon, Primer].
 - **Autosave only for toggles and segmented controls** that take effect alone (notifications on/off). Each shows "Saved" beside it for 2 seconds, in a `role="status"` region. A failed autosave reverts the control and shows the error beside it.
 - **Save draft, only when the product stores drafts or the user asks.** Offer it when the product stores drafts (it has a Draft status and an API that saves one), typically on a form with three or more sections, or when the user asks. Otherwise leave it out, and say what is missing if a long form would benefit. "Save draft" (secondary) goes between Cancel and Save. A draft is stored with Draft status and skips required-field checks; Save runs every check. Show "Draft saved 15:58" beside the buttons, and list drafts in the index with a Draft badge so they can be resumed `[inferred]`.
 - Button order in a full-page form: in the sticky bottom bar, Cancel (secondary) then Save (primary) at the right. Dialogs and side panels use the same order, Save at the far right [Carbon].
+- **A form that sends money or starts an approval** (expense claim, payment, purchase request) asks once before it is sent: a review step, or a dialog that states the number of lines and the total ("Submit 4 expenses, 1.250.000 ₫, to Trần Minh Quân?"). Enter in a field opens that question; it never sends.
 - Button labels are verbs with the object: "Save invoice", "Create customer". Plain "Save" is fine in a settings section.
 - After a successful save of a new record, go to its detail page. After editing, return to where the user came from with a toast naming the record ("Invoice INV-1043 saved").
 
@@ -99,7 +103,7 @@ For invoices, orders, quotes. It is a table, so `tables.md` rules apply (single-
 - Numeric inputs use `inputMode="decimal"`, accept the project locale's separators, and format on blur through `@/lib/format`: `formatNumber` for quantities, `formatAmount` for prices in a column whose header names the currency. Reject negatives for quantity.
 - **Totals:** subtotal, tax (grouped by rate when rates differ) and total sit below the table in a right block (`ml-auto w-72`), labels left, figures right with `tabular-nums`, total in `font-semibold` with a top border. They are computed from the rows on every change, never typed [Polaris].
 - Rounding happens once per line and the total is the sum of rounded lines, so the screen matches the printed invoice. Currency totals carry the ISO code when currencies are mixed (`currencyDisplay: 'code'`: "1.250.000 VND · 54,20 USD").
-- Validate each row on blur and report rows together in the summary ("Line 2: Enter a quantity"). A form with no lines cannot be submitted: message "Add at least one line".
+- Validate each row on blur and report rows together in the summary ("Line 2: Enter a quantity"). A form with no lines cannot be submitted: "Add at least one line" appears next to the Add line button in a `role="alert"` element, and focus moves to that button.
 - Use one save model: the lines save with the document, not row by row.
 
 ## Lookups
@@ -112,6 +116,19 @@ For invoices, orders, quotes. It is a table, so `tables.md` rules apply (single-
 - Combobox keyboard: Down opens, Enter selects, Esc closes and returns focus to the input. A selected value can be cleared with an accessible "Clear" button.
 - Required lookups show the same `*` and error handling as other fields; the error goes on the combobox button with `aria-invalid`.
 
+## Multi-step forms
+
+For flows with a real order (onboarding, a claim, an import): 3–5 named steps [Ant, Carbon]. A long form without that order stays on one page.
+
+- **Step change:** render the new step, scroll it to the top and focus its heading (`<h2 tabindex="-1">Step 2 of 5: Bank details</h2>`), so keyboard and screen-reader users land where the work is. Next checks only the current step. Back never checks and never loses input.
+- **Stepper:** completed steps are buttons, the current one has `aria-current="step"`, and a step with an error says so in text.
+- **Review:** the last step lists every value under its step's name, with sensitive values masked ("•••• 6819"). Edit opens the step, whose main button becomes "Back to review".
+- **Drafts:** Save draft keeps the entries and the step. Cancel, a sidebar link and the breadcrumb leave a saved draft alone and ask only about changes made since. "Discard draft" is a separate action with its own confirmation.
+- **Without a draft API,** `sessionStorage` can bring entries back after a reload. Leave out bank, card and ID numbers. A file cannot be restored: show its step as unfinished and ask for the file again, never list it as attached.
+- **Sending:** one request, however often the button is pressed. A failure stays on the review with the input kept, the reason in a banner and Retry.
+- **Outcome:** its own URL (`/supplier-requests/SR-2026-0147`) with the reference, the status, who acts next and a link back to the list. A reload shows the same page, not an empty form.
+- Tables inside a step fit the step's width. Remove and Download must not end up outside the window.
+
 ## Container choice
 
 | Input count and context | Container |
@@ -122,13 +139,13 @@ For invoices, orders, quotes. It is a table, so `tables.md` rules apply (single-
 
 - No tabs or accordions inside a dialog, and a dialog never opens another dialog [Carbon]. A "Create new" lookup from inside a panel opens a nested panel only on a full page; inside a dialog it switches the dialog's content.
 - Dialogs and panels use the same validation rules; Save sits at the far right, focus starts on the first field, Esc asks before discarding a dirty form.
-- Wizards are for flows with real order dependency (import, onboarding): 3–5 named steps, completed steps clickable [Ant, Carbon].
 
 ## Code: form with error summary and leave guard
 
-`ErrorSummary` is generic and exported, so every form passes its own `errors` and `[name, label]` pairs (`react-shadcn.md` calls it the same way). Save it as `components/error-summary.tsx`. Its `role="status"` container is always rendered; the summary inside appears at 3 or more errors.
+`ErrorSummary` is generic and exported, so every form passes its own `errors` and `[name, label]` pairs (`react-shadcn.md` calls it the same way). Save it as `components/error-summary.tsx`. It takes its list when it mounts, so `key={submitCount}` gives a new list on each submit and a steady one in between. The `role="status"` element around it is always rendered.
 
 ```tsx
+import { useState } from 'react'
 import { get, type FieldError, type FieldErrors, type FieldValues, type Path } from 'react-hook-form'
 
 export function ErrorSummary<T extends FieldValues>({ errors, fields, onJump }: {
@@ -136,22 +153,22 @@ export function ErrorSummary<T extends FieldValues>({ errors, fields, onJump }: 
   fields: readonly (readonly [Path<T>, string])[] // [name, visible label], in form order
   onJump: (name: Path<T>) => void // usually the form's setFocus
 }) {
-  const items = fields.flatMap(([name, label]) => {
+  const [items] = useState(() => fields.flatMap(([name, label]) => {
     const message = get<FieldErrors<T>, FieldError | undefined>(errors, name)?.message // works for nested names too
     return message ? [{ name, label, message }] : []
-  })
+  }))
+  if (items.length < 3) return null
   return (
-    <div role="status">{items.length >= 3 && (
-      <div className="rounded-md border border-border bg-danger-subtle p-4 text-danger-subtle-foreground">
-        <p className="font-medium">{items.length} fields need attention</p>
-        <ul className="mt-2 list-disc pl-5">{items.map(({ name, label, message }) => (
-          <li key={name}><a href={`#${name}`} className="inline-flex min-h-6 items-center underline"
-            onClick={(e) => { e.preventDefault(); onJump(name) }}>{label}: {message}</a></li>))}</ul>
-      </div>)}</div>)
+    <div className="rounded-md border border-border bg-danger-subtle p-4 text-danger-subtle-foreground">
+      <p className="font-medium">{items.length} fields need attention</p>
+      <ul className="mt-2 list-disc pl-5">{items.map(({ name, label, message }) => (
+        <li key={name}><a href={`#${name}`} className="inline-flex min-h-6 items-center underline"
+          onClick={(e) => { e.preventDefault(); onJump(name) }}>{label}: {message}</a></li>))}</ul>
+    </div>)
 }
 ```
 
-react-hook-form with zod. `mode: 'onTouched'` validates on blur and then on every keystroke; Save is disabled only while `isSubmitting`; the dirty indicator and `beforeunload` guard share `isDirty`; a save that throws keeps the input and fills the always-rendered `role="alert"` banner. Add the in-app blocker from your router next to the `useEffect`.
+react-hook-form with zod. `mode: 'onTouched'` validates on blur and then on every keystroke; Save ignores presses while `isSubmitting` and keeps focus; each field keeps a line free for its message, so an error never moves the page; the dirty indicator and `beforeunload` guard share `isDirty`; a save that throws keeps the input and fills the always-rendered `role="alert"` banner. Add the in-app blocker from your router next to the `useEffect`.
 
 ```tsx
 import { useEffect } from 'react'
@@ -173,7 +190,7 @@ type Values = z.infer<typeof schema>
 const fields = [['name', 'Name'], ['email', 'Email'], ['taxCode', 'Tax code']] as const
 
 export function CustomerForm({ onSave }: { onSave: (v: Values) => Promise<void> }) {
-  const { register, handleSubmit, setFocus, setError, reset, formState: { errors, isDirty, isSubmitting } } =
+  const { register, handleSubmit, setFocus, setError, reset, formState: { errors, isDirty, isSubmitting, submitCount } } =
     useForm<Values>({ resolver: zodResolver(schema), mode: 'onTouched', defaultValues: { name: '', email: '', taxCode: '' } })
   useEffect(() => {
     if (!isDirty) return
@@ -182,26 +199,26 @@ export function CustomerForm({ onSave }: { onSave: (v: Values) => Promise<void> 
     return () => window.removeEventListener('beforeunload', guard)
   }, [isDirty])
   // Field errors from the server: setError(name, { type: 'server', message }), then setFocus on the first one.
-  const submit = handleSubmit(async (v) => {
+  const save = handleSubmit(async (v) => {
     try { await onSave(v); reset(v) }
     catch { setError('root.server', { message: "Couldn't save the customer. Your changes are kept; try again." }) }
   })
   return (
-    <form onSubmit={submit} noValidate className="space-y-6">
+    <form noValidate className="space-y-2" onSubmit={(e) => { if (isSubmitting) e.preventDefault(); else void save(e) }}>
       <p className="text-sm text-muted-foreground">* Required</p>
       <div role="alert">{errors.root?.server && (
         <p className="rounded-md bg-danger-subtle p-3 text-sm text-danger-subtle-foreground">{errors.root.server.message}</p>)}</div>
-      <ErrorSummary errors={errors} fields={fields} onJump={setFocus} />
+      <div role="status"><ErrorSummary key={submitCount} errors={errors} fields={fields} onJump={setFocus} /></div>
       {fields.map(([k, label]) => (
         <div key={k} className="max-w-xl space-y-1">
           <Label htmlFor={k}>{label} <span aria-hidden="true">*</span></Label>
-          <Input id={k} className="h-8" aria-required="true" aria-invalid={!!errors[k]} aria-describedby={errors[k] ? `${k}-error` : undefined} {...register(k)} />
-          {errors[k] && <p id={`${k}-error`} className="flex items-center gap-1 text-sm text-destructive"><CircleAlert className="size-4" aria-hidden="true" />{errors[k]?.message}</p>}
+          <Input id={k} type={k === 'email' ? 'email' : 'text'} className="h-8" aria-required="true" aria-invalid={!!errors[k]} aria-describedby={errors[k] ? `${k}-error` : undefined} {...register(k)} />
+          <p id={`${k}-error`} className="flex min-h-5 items-center gap-1 text-sm text-destructive">{errors[k] && <><CircleAlert className="size-4" aria-hidden="true" />{errors[k]?.message}</>}</p>
         </div>))}
       <div className="sticky bottom-0 flex items-center justify-end gap-3 border-t border-border bg-card py-3">
         <span role="status" className="text-sm text-muted-foreground">{isDirty && (<><span aria-hidden="true" className="mr-1.5 inline-block size-1.5 rounded-full bg-warning" />Unsaved changes</>)}</span>
         <Button type="button" variant="outline">Cancel</Button>
-        <Button type="submit" disabled={isSubmitting}>{isSubmitting && <LoaderCircle className="size-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />}Save</Button>
+        <Button type="submit" aria-disabled={isSubmitting} className="aria-disabled:opacity-70">{isSubmitting && <LoaderCircle className="size-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />}Save</Button>
       </div>
     </form>)
 }

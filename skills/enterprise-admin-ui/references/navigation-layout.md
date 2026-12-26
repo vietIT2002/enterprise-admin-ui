@@ -147,9 +147,10 @@ export function AppShell({ groups, activeHref, children }: {
   activeHref: string
   children: ReactNode
 }) {
-  const [collapsed, setCollapsed] = useState(false)
+  const [collapsed, setCollapsed] = useState(false), toggle = collapsed ? 'Expand sidebar' : 'Collapse sidebar'
   return (
     <div className="flex min-h-screen bg-background text-foreground">
+      <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-2 focus:z-50 focus:rounded focus:bg-background focus:px-3 focus:py-2 focus:text-sm">Skip to main content</a>
       <aside className={cn('shrink-0 border-r border-sidebar-border bg-sidebar text-sidebar-foreground', collapsed ? 'w-14' : 'w-60')}>
         <nav aria-label="Main" className="flex flex-col gap-4 p-2">
           {groups.map((group) => (
@@ -174,11 +175,11 @@ export function AppShell({ groups, activeHref, children }: {
       </aside>
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="flex h-12 items-center border-b border-border px-4">
-          <Button variant="ghost" size="icon" aria-label="Collapse sidebar" aria-expanded={!collapsed} onClick={() => setCollapsed((c) => !c)}>
+          <Button variant="ghost" size="icon" aria-label={toggle} title={toggle} aria-expanded={!collapsed} onClick={() => setCollapsed((c) => !c)}>
             <PanelLeft className="size-4" />
           </Button>
         </header>
-        <main className="min-w-0 flex-1 p-6">{children}</main>
+        <main id="main" tabIndex={-1} className="min-w-0 flex-1 p-6 focus:outline-none">{children}</main>
       </div>
     </div>
   )
@@ -214,7 +215,7 @@ export function PageHeader({ variant = 'list', crumbs, title, meta, primary, sec
       <nav aria-label="Breadcrumb">
         <ol className="flex flex-wrap items-center gap-1 text-sm text-muted-foreground">
           {crumbs.map((c, i) => (
-            <Fragment key={c.label}>
+            <Fragment key={i}>
               {i > 0 && <li aria-hidden="true">/</li>}
               <li>
                 {c.href ? (
