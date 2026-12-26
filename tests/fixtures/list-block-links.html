@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- Clickable rows: the cells have no padding, and a padded block link fills each one. Header and numbers end at the same
+     edge, 12px from the cell border. The other columns line up on the right too: badges, numbers with an icon after them,
+     and numbers in a box narrower than the cell. The audit must find nothing. -->
+<meta name="audit-page-type" content="list">
+<meta name="audit-expect" content="">
+<title>Orders</title>
+<style>
+  html { font: 14px/20px system-ui, sans-serif; color: #0f172a; background: #fff; }
+  body { margin: 0; }
+  main { padding: 16px 24px; }
+  h1 { font-size: 20px; line-height: 28px; font-weight: 600; margin: 0 0 16px; }
+  table { border-collapse: collapse; width: 100%; }
+  th, td { height: 40px; padding: 0; text-align: left; border-bottom: 1px solid #e2e8f0; white-space: nowrap; }
+  th { font-weight: 500; }
+  .cell { display: block; padding: 10px 12px; color: inherit; text-decoration: none; }
+  .num { text-align: right; font-variant-numeric: tabular-nums; }
+  .badge { display: inline-block; padding: 0 8px; border-radius: 9999px; background: #eff6ff; color: #1e40af; }
+  .pad { padding: 0 12px; }
+  .narrow { display: inline-block; width: 80px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Orders</h1>
+  <table>
+    <thead><tr><th><span class="cell">Order</span></th><th><span class="cell num">Total</span></th><th class="num pad">Stock</th><th class="num pad">Change</th><th class="pad"><span class="num narrow">Weight</span></th></tr></thead>
+    <tbody>
+      <tr><td><a class="cell" href="#1043">DH-1043</a></td><td><a class="cell num" href="#1043">1,200.00</a></td><td class="num pad"><span class="badge">7</span></td><td class="num pad">+12.4% <svg width="16" height="16" aria-hidden="true"><path d="M3 11l5-6 5 6" fill="none" stroke="#166534"></path></svg></td><td class="pad"><span class="num narrow">8.5</span></td></tr>
+      <tr><td><a class="cell" href="#1042">DH-1042</a></td><td><a class="cell num" href="#1042">1,210.00</a></td><td class="num pad"><span class="badge">120</span></td><td class="num pad">−13.1% <svg width="16" height="16" aria-hidden="true"><path d="M3 5l5 6 5-6" fill="none" stroke="#b91c1c"></path></svg></td><td class="pad"><span class="num narrow">120.0</span></td></tr>
+      <tr><td><a class="cell" href="#1041">DH-1041</a></td><td><a class="cell num" href="#1041">1,220.00</a></td><td class="num pad"><span class="badge">45</span></td><td class="num pad">+10.9% <svg width="16" height="16" aria-hidden="true"><path d="M3 11l5-6 5 6" fill="none" stroke="#166534"></path></svg></td><td class="pad"><span class="num narrow">1,240.5</span></td></tr>
+    </tbody>
+  </table>
+</main>
+</body>
+</html>

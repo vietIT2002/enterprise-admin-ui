@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- A pager that names the records it counts: "Showing 25 of 128 orders". The audit must find nothing. -->
+<meta name="audit-page-type" content="list">
+<meta name="audit-expect" content="">
+<title>Orders</title>
+<style>
+  html { font: 14px/20px system-ui, sans-serif; color: #0f172a; background: #fff; }
+  body { margin: 0; }
+  main { padding: 16px 24px; }
+  h1 { font-size: 20px; line-height: 28px; font-weight: 600; margin: 0 0 16px; }
+  table { border-collapse: collapse; width: 100%; }
+  th, td { height: 40px; padding: 0 12px; text-align: left; border-bottom: 1px solid #e2e8f0; white-space: nowrap; }
+  th { font-weight: 500; }
+  .pager { margin-top: 12px; }
+  button, select { font: inherit; height: 32px; padding: 0 12px; border: 1px solid #8592a6; border-radius: 4px; background: #fff; color: #0f172a; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Orders</h1>
+  <table>
+    <thead><tr><th>Order</th><th>Customer</th><th>Date</th></tr></thead>
+    <tbody>
+      <tr><td>DH-1043</td><td>Minh Phat</td><td>04/11/2026</td></tr>
+      <tr><td>DH-1042</td><td>An Binh</td><td>03/11/2026</td></tr>
+    </tbody>
+  </table>
+  <div class="pager">
+    <label>Rows per page <select><option>25</option><option>50</option></select></label>
+    <span>Showing 25 of 128 orders</span>
+    <button type="button" disabled>Previous</button> <button type="button">Next</button>
+  </div>
+</main>
+</body>
+</html>

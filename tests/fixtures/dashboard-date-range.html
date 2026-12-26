@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- A dashboard header with a segmented date range, a view switch and one primary action. The selected segments are filled
+     too, but they are not actions. The audit must find nothing. -->
+<meta name="audit-page-type" content="dashboard">
+<meta name="audit-expect" content="">
+<title>Sales overview</title>
+<style>
+  html { font: 14px/20px system-ui, sans-serif; color: #0f172a; background: #fff; }
+  body { margin: 0; }
+  main { padding: 16px 24px; }
+  h1 { font-size: 20px; line-height: 28px; font-weight: 600; margin: 0; }
+  header { display: flex; align-items: center; gap: 16px; margin-bottom: 16px; }
+  .segments { display: flex; margin-left: auto; }
+  .segments + .segments { margin-left: 0; }
+  button { font: inherit; height: 32px; padding: 0 12px; border: 1px solid #cbd5e1; border-radius: 4px; background: #fff; color: #0f172a; }
+  .primary, [aria-pressed="true"], [aria-checked="true"] { background: #1d4ed8; border-color: #1d4ed8; color: #fff; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Sales overview</h1>
+    <div class="segments" role="group" aria-label="Period">
+      <button type="button" aria-pressed="false">Today</button><button type="button" aria-pressed="true">7 days</button><button type="button" aria-pressed="false">30 days</button>
+    </div>
+    <div class="segments" role="radiogroup" aria-label="View">
+      <button type="button" role="radio" aria-checked="true">Chart</button><button type="button" role="radio" aria-checked="false">Table</button>
+    </div>
+    <button class="primary" type="button">Create report</button>
+  </header>
+  <p>1,284 orders · $596,722 in the last 7 days</p>
+</main>
+</body>
+</html>

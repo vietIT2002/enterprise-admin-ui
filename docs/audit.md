@@ -22,6 +22,42 @@ Run it with `--help` for every flag, including `--strict`, `--expect-text`, `--t
 
 To find mistakes in the source without opening a page, use [the source scan](scan.md).
 
+## Read a report
+
+This is the whole report for [a customer form with the usual mistakes](../tests/fixtures/form-mistakes.html):
+
+```text
+$ node skills/enterprise-admin-ui/scripts/audit-cli.mjs tests/fixtures/form-mistakes.html --type form
+tests/fixtures/form-mistakes.html  (pageType: form)
+Score 44/100 — 8 rule(s) violated:
+✗ target-size ×2: Pointer targets are at least 24×24px, or have 24px of clear space (WCAG 2.5.8) — e.g. main > form > div.field:nth-of-type(4) > button.tiny:nth-of-type(1): 16×16px (expected ≥24×24px)
+✗ icon-button-name ×1: Icon-only controls need an accessible name that names the object (aria-label="Edit invoice 1043") — e.g. div.shell > main > form > button.btn.icon: no accessible name (expected aria-label)
+✗ hidden-overridden ×1: An element with the hidden attribute is still shown: toggle the `hidden` class, or add [hidden] { display: none !important } — e.g. div.shell > main > form > div.flex.notice:nth-of-type(6): display: flex (expected display: none)
+✗ sticky-inert ×1: A sticky element only sticks inside a container that scrolls. Its overflow wrapper grows with the content, so the page scrolls instead and the element scrolls away: let the page scroll (no overflow on the wrapper) or give the wrapper a fixed height — e.g. div.shell > main > form > div.bar:nth-of-type(8): body > div.shell > main does not scroll (expected its scroll container scrolls)
+! label-beside-field ×1: Form labels sit above their field: an inline <label> ends up beside short fields. Give it `block`, or wrap label and field in `grid gap-1.5` — e.g. input#dob: label to the left (expected label above)
+! placeholder-label ×1: A placeholder alone disappears when the field has a value. Give the field a label, or an accessible name for a search control — e.g. input#reference: placeholder only (expected label or accessible name)
+! input-type ×1: Email and phone fields use type="email" and type="tel": they give autofill and the right keyboard on phones — e.g. input#email: type="text" (expected type="email")
+! contact-link ×1: Email addresses and phone numbers are links: `mailto:` and `tel:` (the tel: href in international form) — e.g. main > form > p > span: email as plain text (expected a mailto: link)
+```
+
+- **✗ is an error and ! is a warning.** An error makes the run exit with 1. A warning does so only with `--strict`.
+- **×2** says how many places break the rule. After "e.g." comes the first of them: where it is, what was measured, and what the rule expects. Look up the name of a rule [below](#rules).
+- **The score counts rules, not places.** It starts at 100. A broken ✗ rule takes off 10 points and a broken ! rule 4, however many places break it. Here four of each are broken: 4 × 10 + 4 × 4 = 56, so the score is 44. One tiny button and fifty tiny buttons cost the same, so read the counts too.
+- **Fix the ✗ rules first.** They are listed first, and among them the ones about names, contrast, target size and hidden elements decide whether people can use the page at all.
+- **100 is not "done".** It means that no rule a browser can measure is broken. Whether the screen does its job is for `--checks`, the checklist in `SKILL.md` and your review.
+
+With `--json`, the CLI prints an array with one object per page:
+
+| Field | What it holds |
+|---|---|
+| `target`, `url` | the page as you named it, and the address that was opened |
+| `error` | why the page could not be audited, or `null` |
+| `result.score` | 0 to 100 |
+| `result.violations` | one entry per broken rule: `rule`, `severity` (`error` or `warn`), `count`, `message`, and up to five `examples`, each with `selector`, `actual` and `expected` |
+| `result.summary` | the report above as one text |
+| `result.metrics` | the measured values, such as `fontSizes`, `radii` and `rows`. `applicable` says for each rule how many things it looked at: 0 means the page gave it nothing to judge |
+| `states`, `checks` | the results of `--states` and `--checks`, or `null` |
+
 ## Pages behind a sign-in
 
 Give the audit a session cookie, and the text a signed-in page shows, so a redirect to the sign-in page fails setup instead of being graded. A change of the hash route, such as `#/orders` to `#/login`, counts as a redirect too:
@@ -124,6 +160,7 @@ Inject `scripts/audit.js` and run `enterpriseAdminAudit({ pageType: 'list' })`. 
 
 The skill asks your agent to run `audit-cli.mjs` before it hands a page back. Here is what that does.
 
+- **The source scan.** `scan.mjs` only reads the files and folders you name and prints what it finds. It starts no browser, opens no connection and changes no file, and it skips `node_modules` and build folders.
 - **The browser.** It starts your installed Chrome, Edge or Chromium in headless mode, with a new empty profile in the temp folder. The profile is deleted when the run ends. A profile left by a run that was killed is deleted by a later run after a day. Your own browser profile, cookies and extensions are never used.
 - **The network.** `audit.js` and `audit-cli.mjs` send nothing to any address of their own: no telemetry and no update check, and the browser's background traffic (updates, sync, translation) is turned off. The page you audit loads whatever it loads, as it would in your browser.
 - **Your data.** Results go to the terminal, or to stdout with `--json`. Nothing is uploaded and no other file is written.
@@ -131,24 +168,101 @@ The skill asks your agent to run `audit-cli.mjs` before it hands a page back. He
 - **The sandbox.** Chrome's sandbox stays on. On Linux the audit turns it off only where it cannot start: as root, in a container or on CI. `--no-sandbox` turns it off by hand.
 - **The page templates.** `assets/templates/*.html` are prototypes to start from. They link `templates.css` from their folder, which styles them without Internet access, and also load Tailwind from `cdn.tailwindcss.com`, so a copy opened elsewhere keeps its styles. Opening one online contacts that CDN. Your project's own build replaces both.
 
-## What it measures
+## Rules
 
-- type size and scale;
-- radius;
-- row height and stacked rows;
-- numeric alignment and tabular figures;
-- a table pushed below the first screen on list pages;
-- list pagination: a pager that lacks the range or total, or lacks a page-size select, or "Load more" below a record list;
-- control names and target size;
-- a field whose only label is its placeholder;
-- text contrast;
-- gradients, glass and card shadows;
-- ALL-CAPS labels;
-- emoji icons;
-- primary actions per header;
-- hidden elements that a `flex` or `grid` class keeps visible;
-- sticky bars and headers that never stick, because their overflow wrapper grows with the content instead of scrolling;
-- form labels beside their field instead of above it, and email or phone fields without `type="email"` or `type="tel"`;
-- email addresses and phone numbers shown as plain text instead of `mailto:` and `tel:` links;
-- label–value tables, such as payslip lines, whose labels are `<td>` instead of `<th scope="row">`;
-- free slots in a calendar or booking grid that all read "Free" without their date or time.
+The audit has 27 rules. ✗ marks an error and ! a warning. A rule applies to every page type unless its entry says otherwise. All of them look only at what is rendered: a closed dialog, a hidden tab or a menu that is not open is not judged, so audit an address that opens it.
+
+A rule can be wrong about your page. If so, please [report it](https://github.com/vietIT2002/enterprise-admin-ui/issues/new?template=false-positive.yml).
+
+### Text
+
+#### font-size-base
+✗ The size that most text on the page has, and the size that most text in table cells has, is 13 or 14 px. People read these screens all day: 12 px is tiring, and 16 px shows fewer records. Set 14 px on the page (`text-sm`) and keep 12 px for labels and captions. Badges and the second line of a cell do not count, and a few words in another size are not reported.
+
+#### type-scale
+! At most 6 font sizes and 2 font families, not counting monospace. With more, size no longer tells what matters. Merge sizes that are 1 or 2 px apart. A size that less than 0.5% of the text uses is ignored.
+
+#### text-contrast
+✗ Text has a contrast of at least 4.5:1 with its background, or 3:1 from 24 px (18.66 px bold). Below that, many people cannot read it, above all grey text on grey. Use a darker shade: `slate-600` instead of `slate-400`. Disabled controls are left out. Over a picture or a gradient the colour cannot be known, so that text is not judged: `metrics.contrast.unknown` counts it.
+
+#### uppercase-text
+! Labels, column headers and buttons are in sentence case, not set in capitals by CSS. Capitals are slower to read and look like a template. Remove `uppercase` and `tracking-wide`. Abbreviations that are typed in capitals, such as VAT, are fine.
+
+### Tables
+
+#### table-row-height
+✗ A row with one line of text is 32 to 48 px high, and a row with two lines at most 64 px. Lower rows are hard to click and to follow, and higher ones show too few records. Set the height once for the table: 40 px, or 32 px for a compact view. A row without a record, such as "No orders match" or the spacer of a virtual list, is left out.
+
+#### table-row-two-line
+! At least half of the rows stack two or more lines in a cell, so the screen shows about half as many records. Move the second line into its own column or to the detail page. A few rows with two lines are fine.
+
+#### numeric-align
+✗ Numbers in a table end at the right edge of their column, and so does the column's header. Then the digits line up, and a large amount looks large. Put `text-right` on the cell and on its header. Years, dates, phone numbers and codes such as `1043` are not treated as numbers. A column whose numbers share another right edge, because of a badge, a link's padding or an icon, passes too.
+
+#### tabular-nums
+✗ Numbers in a table use digits of equal width, so that they line up. Put `tabular-nums` on the table.
+
+#### table-above-fold
+✗ On a list page, the first table starts within the first 900 px. People open a list for its records, and KPI cards or a greeting push them away. Move the figures into the status tabs or one line of text. With `--type list` this is an error, without a type a warning, and other page types are not checked.
+
+#### pagination
+! On a list page, the pager shows the range and the total ("1–25 of 128") and lets people choose the rows per page, and records do not end in "Load more". People need to know how much there is and to get back to where they were. Only `--type list` is checked. A list without a pager is not reported, since everything may fit on one page. If your API can only page by cursor, keep your pager and write the reason in `DESIGN.md`.
+
+#### row-header
+! In a table of labels and values, such as the lines of a payslip, each label is a `<th scope="row">`. Then a screen reader reads the label with its value. Tables with column headers or with form controls are left out.
+
+### Controls and fields
+
+#### icon-button-name
+✗ Every button, link, menu item and tab has a name. An icon alone is read as "button". Add an `aria-label` that names the object: "Edit invoice 1043", not "Edit". The rule checks that there is a name, not that it is a good one.
+
+#### field-name
+✗ Every checkbox, switch, select and field has a name, from a `<label>` or an `aria-label`. Without one, a screen reader says "checkbox, not checked" on every row. For the checkbox of a row, name the record: "Select order SO-1043". Fields with a placeholder belong to the next rule.
+
+#### placeholder-label
+! A field has more than a placeholder. The placeholder disappears as soon as someone types, and then nobody can check what the field was for. Add a label, or an `aria-label` for a search box.
+
+#### slot-name
+! Free slots in a calendar or a booking grid say which slot they are: "Book Tue 11/11/2026, 09:00". Forty buttons that all say "Free" cannot be told apart. Only two or more slots with the same words are checked.
+
+#### target-size
+✗ Buttons, links and fields are at least 24 × 24 px, or have that much clear space around them ([WCAG 2.5.8](https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html)). A smaller one next to another gets the wrong click. Give icon buttons 32 px (`size-8`). Links inside a sentence are left out, and a label counts as part of its field.
+
+#### input-type
+! A field for an e-mail address has `type="email"`, and one for a phone number `type="tel"`. Then the browser can fill it in, and a phone shows the right keyboard. The rule reads the label, `aria-label`, `autocomplete`, `name` and `id`. "Email subject" and "Email or phone" are left alone.
+
+#### contact-link
+! An e-mail address or a phone number in the content is a `mailto:` or `tel:` link, so that one click writes or calls. Only text that is nothing but one address or number is checked, and navigation and menus are left out.
+
+#### label-beside-field
+! Labels stand above their fields. A `<label>` without `block` ends up beside a short field, and the form loses its left edge. Checked with `--type form`, `settings` and `wizard`, and inside a `<form>` when no type is given. Toolbars, search boxes and tables are left out.
+
+### Layout
+
+#### single-primary-action
+✗ The page header has one filled button at most. Two of them compete, and people stop to think which one is meant. Make the others secondary, or put them in an overflow menu. A selected segment, such as "7 days", is not counted. When the audit picks the wrong part of the page as header, mark yours with `data-page-header`.
+
+#### hidden-overridden
+✗ An element with the `hidden` attribute is not visible. A class such as `flex` or `grid` wins over the attribute, and then an empty state or a dialog shows on every page load. Toggle a `hidden` class instead, or add `[hidden] { display: none !important; }`.
+
+#### sticky-inert
+✗ or ! A sticky header or bar really sticks. When a wrapper around it has `overflow-auto` but grows with its content, the page scrolls instead, and the bar scrolls away. Let the page scroll, or give the wrapper a fixed height. It is an error for a bar at the bottom that holds buttons, because Save is then out of sight, and a warning otherwise. Only vertical sticking is checked.
+
+#### radius-scale
+✗ or ! No corner is rounder than 8 px (error), and the page uses at most 3 different radii (warning). Use 4 px for controls, 6 px for cards and 8 px for dialogs. Pills and circles are not counted.
+
+### Template look
+
+These make a screen look generated. Each one also costs something in daily work: contrast, calm or space.
+
+#### no-gradient
+✗ Surfaces and text have flat colours. Text over a gradient has a different contrast at each end. Charts and progress bars that are drawn with hard colour stops are fine.
+
+#### no-backdrop-blur
+✗ No frosted glass. What moves behind it makes the text on it harder to read. Use an opaque surface with a 1 px border.
+
+#### surface-shadow
+! Cards and panels have a 1 px border instead of a drop shadow. A shadow says "this floats above the page", so keep it for menus, dialogs and toasts, which are left out here.
+
+#### emoji-icon
+✗ Navigation, buttons and headings have icons from one set, not emoji. Emoji look different on every system, and a screen reader reads their name aloud.
