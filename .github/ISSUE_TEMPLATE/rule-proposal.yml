@@ -28,7 +28,8 @@ body:
     attributes:
       label: How can it be checked?
       options:
-        - audit.js rule
+        - A rule of the browser audit (audit.js)
+        - A rule of the source scan (scan.mjs)
         - Acceptance-checklist item
         - Not sure yet
     validations:

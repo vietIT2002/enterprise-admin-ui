@@ -10,7 +10,14 @@ All notable changes to this project are documented here. The format follows [Kee
 - The GitHub Action has a `scan` input that checks a source folder. It shows findings of both checks as annotations and writes a summary on the run page.
 - `audit.js` 0.9.0: report visible text-like fields whose only label is a placeholder (`placeholder-label`). Thanks @daichunghy (#71).
 
+### Fixed
+- The installed skill folder has the licence text. Before, only the repository root had it.
+
 ### Docs
+- The READMEs show how to try the source scan without installing the skill, explain the risk notice of the installer, say how to remove the skill, list all nine locale profiles, and compare with other skills as of 2026-12-27.
+- [Troubleshooting](docs/troubleshooting.md): one page for problems with installing, loading, the scan and the audit (#126). [SUPPORT.md](SUPPORT.md) says where to go with what.
+- [Technical design](docs/technical-design.en.md), in English and [Vietnamese](docs/technical-design.vi.md): requirements, architecture, testing, release and operation, with diagrams.
+- The issue forms ask for the skill version and the environment, and point to the troubleshooting page and the discussions.
 - `references/data-formatting.md` has a tr-TR profile: TRY, compact chart axes in `B` and `Mn`, `Europe/Istanbul` (UTC+3 all year), VKN and TCKN identifiers, Turkish dotted/dotless `İ`/`ı` casing, and sorting/search notes. Thanks @k1yr5 (#69).
 - The GitHub Action example in `docs/audit.md` pins `@v0.8.0`.
 
