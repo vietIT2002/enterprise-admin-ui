@@ -62,7 +62,6 @@ Baseline without this skill (and with only the general rules):
   - one row per person, one column per day;
   - entries as bars across their days;
   - a footer row with the daily count.
-  It answers "can I approve this?" faster than the month grid.
 
 ## Details and actions
 
@@ -85,41 +84,44 @@ Opening an entry (click, Enter or Space) opens a side panel or popover with:
   - Tab moves through the entries of the focused day.
 - **Free slots:** a slot that can be booked is a `<button>` whose name says which slot it is: the visible "Free" followed by the date and time, "Free, Tue 11/11/2026, 09:00–09:30". A row of buttons that all read "Free" or "Available" cannot be told apart by a screen reader or speech input (audit `slot-name`).
 - **Changing range** moves focus to the range heading and announces it ("December 2026").
-- **The list view** is plain table navigation, so it is the simplest accessible route. Link to it from the toolbar.
 
 ## Code: week start, working days, spanning bars
 
 ```ts
-// First day of the week for a locale: 1 = Monday … 7 = Sunday. Intl.Locale weekInfo where supported, else a short table.
-export function firstDayOfWeek(locale: string): number {
-  const info = (new Intl.Locale(locale) as any).getWeekInfo?.() ?? (new Intl.Locale(locale) as any).weekInfo
-  if (info?.firstDay) return info.firstDay
-  return /^(en-US|en-CA|ja|ko|zh-TW|pt-BR|he|ar-SA)/.test(locale) ? 7 : 1
+// First day of the week and weekend of a locale, 1 = Monday … 7 = Sunday. The region decides, so en-IN and hi-IN agree.
+// Where Intl has no week data (Firefox before 153), these lists hold the regions that differ from Monday and Saturday–Sunday (CLDR 47).
+const SUNDAY = 'AG AS BD BR BS BT BW BZ CA CO DM DO ET GT GU HK HN ID IL IN JM JP KE KH KR LA MH MM MO MT MX MZ NI NP PA PE PH PK PR PT PY SA SG SV TH TT TW UM US VE VI WS YE ZA ZW'
+const SATURDAY = 'AF BH DJ DZ EG IQ IR JO KW LY OM QA SD SY', FRI_SAT = 'BH DZ EG IL IQ JO KW LY OM QA SA SD SY YE'
+export function weekInfo(locale: string): { firstDay: number; weekend: number[] } {
+  const l = new Intl.Locale(locale).maximize() as any, info = l.getWeekInfo?.() ?? l.weekInfo, has = (list: string) => list.includes(l.region)
+  if (info?.firstDay) return info
+  return { firstDay: has(SUNDAY) ? 7 : has(SATURDAY) ? 6 : has('MV') ? 5 : 1, weekend: has(FRI_SAT) ? [5, 6] : has('IN UG') ? [7] : has('IR') ? [5] : has('AF') ? [4, 5] : [6, 7] }
 }
 
-// Working days between two ISO dates inclusive, excluding weekends and public holidays.
-export function workingDays(start: string, end: string, holidays: Set<string>, weekend = [6, 0]): number {
+// Working days between two ISO dates inclusive, without public holidays and the locale's weekend; pass [7] for a company that works on Saturdays.
+export function workingDays(start: string, end: string, holidays: Set<string>, locale: string, weekend = weekInfo(locale).weekend): number {
   let n = 0
   for (let d = new Date(start + 'T00:00:00'); d <= new Date(end + 'T00:00:00'); d.setDate(d.getDate() + 1)) {
     // Local date parts: toISOString() is UTC and gives the previous day east of Greenwich.
     const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-    if (!weekend.includes(d.getDay()) && !holidays.has(iso)) n++
+    if (!weekend.includes(d.getDay() || 7) && !holidays.has(iso)) n++
   }
   return n
 }
 
 // Split an entry into one bar per visible week row: [{ row, startCol, span, continuesLeft, continuesRight }].
-// `weeks` is the number of rows in the grid (5 or 6 for a month); an entry that runs past the grid stops at its last row.
-export function weekSegments(start: Date, end: Date, gridStart: Date, weeks = 6) {
-  const day = 86400000
-  const s = Math.max(0, Math.round((+start - +gridStart) / day))
-  const endDay = Math.round((+end - +gridStart) / day)
-  const e = Math.min(endDay, weeks * 7 - 1)
+// start and end are days ('2026-11-10', the end included) or instants ('2026-11-10T07:00:00Z'), which cover the days they touch in `timeZone`.
+// `gridStart` is the first day of the grid and `weeks` its rows (5 or 6 for a month); an entry that runs past the grid stops at its last row.
+export function weekSegments(start: string, end: string, gridStart: string, timeZone: string, weeks = 6) {
+  const dayOf = (iso: string, ms = 0) => (iso.length === 10 ? iso : new Date(Date.parse(iso) - ms).toLocaleDateString('sv', { timeZone })) // 'sv' writes 2026-11-10
+  const column = (day: string) => (Date.parse(day) - Date.parse(gridStart)) / 86400000
+  const startDay = column(dayOf(start)), endDay = Math.max(startDay, column(dayOf(end, 1))) // 1 ms back: ending at 00:00 leaves out the day that starts then
+  const s = Math.max(0, startDay), e = Math.min(endDay, weeks * 7 - 1)
   const segs = []
   for (let i = s; i <= e; i = (Math.floor(i / 7) + 1) * 7) {
     const row = Math.floor(i / 7)
     const last = Math.min(e, row * 7 + 6)
-    segs.push({ row, startCol: i % 7, span: last - i + 1, continuesLeft: i > s || +start < +gridStart, continuesRight: last < endDay })
+    segs.push({ row, startCol: i % 7, span: last - i + 1, continuesLeft: i > startDay, continuesRight: last < endDay })
   }
   return segs
 }

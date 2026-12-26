@@ -4,16 +4,19 @@
 
 For admin panels, back-office, ERP, CRM, HRM, accounting, inventory and B2B SaaS screens behind a login, load the `enterprise-admin-ui` skill and follow its page recipes. Where the skill is not installed, build with these defaults.
 
+If the project already has a design system or a customised component library (shadcn theme, Ant Design, MUI, an internal kit), keep its components and tokens and apply the layout, state and behaviour rules below. Change theme values only when the request covers the whole app, and keep the accent and brand colours.
+
 Every screen ships with:
 
-- **States:** every list and section that shows data has an empty state with its next action, a skeleton while loading, and an inline error with Retry, reachable through `?state=` (States).
+- **States:** every list and section that shows data has an empty state with its next action, a skeleton while loading, and an inline error with Retry, reachable through `?state=`.
 - **One primary action** in the header, for the main task: "Renew contract" on a contract, "Create order" on orders.
-- **Icons:** the project's own icon set. Header, toolbar and row-menu actions carry an icon and a label, form and dialog buttons stay text only, icon-only buttons are named, and empty and not-found states show one muted icon. A task on some screens follows how the app's other screens use icons instead (`references/icons.md`).
+- **Icons:** the project's own icon set. Header, toolbar and row-menu actions carry an icon and a label, form and dialog buttons stay text only, icon-only buttons are named, and empty and not-found states show one muted icon. A task on some screens follows how the app's other screens use icons instead.
 - **Confirmation** for delete, terminate and cancel. The dialog names the record and the consequence, and focus starts on Cancel.
 - **Single-line rows:** name and code go in separate columns, never stacked in one cell.
 - **Dates that matter** show the absolute date and the time left in words ("Expires 28/02/2027 · in 56 days"). Overdue and due-soon items come first.
 - **Forms:** labels above fields, an error summary that moves focus to the first invalid field, a sticky Save/Cancel bar and an unsaved-changes warning. Uploads state the accepted types and size limit.
 - **Announcements:** success toasts name the record, and status and error messages use `role="status"` or `role="alert"`.
+- **Steady under the hand:** redrawing part of the page (attaching a file, removing a row, paging, the next step) keeps focus on the control or moves it to the nearest one, never to the page body. A field that has focus is never replaced, and an error that appears on blur does not push away the button being clicked.
 
 Foundations:
 
@@ -26,7 +29,7 @@ Foundations:
 - **Surfaces:** Page and cards white or slate-50; cards have a 1px border and no shadow; shadows belong to menus, popovers, dialogs and toasts
 - **Shell:** Light neutral sidebar with a subtle active background; the single accent colour marks primary buttons, links, focus and selection: DESIGN.md's accent, or `#1d4ed8` (blue-700) when DESIGN.md has none
 - **Status:** One vocabulary for the whole app, five tones, always with text: neutral (Draft, Archived), info (Pending, In progress), success (Completed, Paid), warning (Due soon, Needs attention), danger (Failed, Rejected, Overdue). Map every entity status to a tone in DESIGN.md.
-- **Icons:** The project's icon set (`references/icons.md`); lucide when it has none. 16px beside text, 32–40px above an empty or not-found message
+- **Icons:** The project's icon set; lucide when it has none. 16px beside text, 32–40px above an empty or not-found message
 
 Replace these template tells:
 
