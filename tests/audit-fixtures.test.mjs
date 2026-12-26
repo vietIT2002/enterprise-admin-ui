@@ -4,6 +4,7 @@
 // Uses Playwright's Chromium (`npx playwright install chromium`), or an installed Google Chrome when that is missing.
 import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { chromium } from 'playwright';
 import { AUDIT, RULES, loadFixtures } from './fixture-pages.mjs';
@@ -269,4 +270,17 @@ test('input-type asks for email or tel only where the field holds one', async ()
     <label for="h">Email</label><input id="h" type="email">`, 'form');
   assert.deepEqual(found(result, 'input-type'), ['input#a', 'input#b', 'input#c', 'input#d', 'input#e']);
   assert.equal(result.metrics.applicable['input-type'], 6);
+});
+
+test('the sample report in docs/audit.md is what the audit says about that page', async () => {
+  const doc = readFileSync(fileURLToPath(new URL('../docs/audit.md', import.meta.url)), 'utf8').replace(/\r\n?/g, '\n');
+  const [, name, sample] = doc.match(/```text\n\$ node \S+audit-cli\.mjs \S+ --type form\n(\S+)  \(pageType: form\)\n([\s\S]*?)\n```/);
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  try {
+    await page.goto(new URL(`../${name}`, import.meta.url).href);
+    await page.addScriptTag({ path: AUDIT });
+    assert.equal(await page.evaluate(() => enterpriseAdminAudit({ pageType: 'form' }).summary), sample);
+  } finally {
+    await page.close();
+  }
 });
