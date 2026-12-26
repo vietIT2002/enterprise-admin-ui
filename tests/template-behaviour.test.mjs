@@ -493,7 +493,28 @@ test('form: quantities keep what was typed, and messages name the line', async (
   });
 });
 
-test('form: the status beside the buttons follows every change, and Save keeps its label and focus', async () => {
+test('form: Save keeps focus while the order is sent, and pressing it again sends nothing', async () => {
+  await open('form', { clock: true }, async (page) => {
+    await fillOrder(page);
+    await page.evaluate(() => {
+      window.saved = 0;
+      new MutationObserver(() => window.saved++).observe(document.getElementById('toast'), { childList: true });
+    });
+    const save = await page.locator('#save').boundingBox();
+    await page.locator('#save').press('Enter');
+    await page.clock.runFor(300);
+    assert.equal(await focused(page), 'save');
+    assert.equal(await page.getAttribute('#save', 'aria-disabled'), 'true');
+    await press(page, 'Enter');
+    await page.mouse.click(save.x + 20, save.y + 10);
+    await page.clock.runFor(2000);
+    assert.equal(await page.evaluate(() => window.saved), 1, 'one order for three presses');
+    assert.equal(await focused(page), 'save');
+    assert.equal(await page.getAttribute('#save', 'aria-disabled'), 'false');
+  });
+});
+
+test('form: the status beside the buttons follows every change, and Save shows a spinner beside its label', async () => {
   await open('form', {}, async (page) => {
     const status = () => text(page, '#draft-status[role=status]');
     const draft = async () => { await page.click('#save-draft'); assert.match(await status(), /^Draft saved/); };
@@ -508,8 +529,7 @@ test('form: the status beside the buttons follows every change, and Save keeps i
     await page.locator('#save').press('Enter');
     assert.equal(await text(page, '#save'), 'Save order');
     assert.equal(await page.locator('#save svg').evaluate((el) => getComputedStyle(el).animationName), 'none');
-    assert.equal(await focused(page), 'save');
-    await press(page, 'Enter');
+    assert.equal(await status(), 'Saving…');
     await page.getByText('Order SO-1049 created for Minh Phat Co.').waitFor();
     assert.equal(await status(), '');
   });
