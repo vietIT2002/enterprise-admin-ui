@@ -489,6 +489,7 @@ export function judgeLive(count) {
 }
 
 // PageResult: { target, url, error: string|null, loadingPlaceholders: number, result: audit result|null,
+//               missingStyles: [{ url, reason }], the stylesheets the page was judged without,
 //               states: null | [{ state, url, ok, problems, details, error }], checks: null | [CheckResult] }
 // A result from behaviourChecks may have no status yet: read it as undeclared.
 const statusOf = (c) => c.status ?? withRequirement(c).status;
@@ -500,6 +501,9 @@ export function exitCode(pages, strict) {
   const fails = (v) => strict || v.severity === 'error';
   return pages.some((p) => (p.result && p.result.violations.some(fails)) || states(p).some((s) => !s.ok) || checks(p).some((c) => !c.ok || statusOf(c) === 'fail' || (c.required && statusOf(c) === 'not_verified'))) ? 1 : 0;
 }
+
+// 'Stylesheet did not load: https://… (HTTP 404)'
+const notLoaded = (styles) => `Stylesheet${styles.length === 1 ? '' : 's'} did not load: ${styles.map((s) => `${s.url} (${s.reason})`).join(', ')}`;
 
 function checkLine(c) {
   const name = c.required ? `${c.check} (required)` : c.check;
@@ -545,6 +549,7 @@ export function formatText(pages, pageType = null) {
       if (p.loadingPlaceholders > 0) {
         lines.push(`! Still loading after 8 s: ${p.loadingPlaceholders} loading placeholder(s) on the page, so the audit saw a loading state.`);
       }
+      if (p.missingStyles?.length) lines.push(`! ${notLoaded(p.missingStyles)}. The page was judged without it.`);
       if (p.states) lines.push('States (?state=):', ...p.states.map(stateLine));
       if (p.checks) lines.push('Checks:', ...p.checks.map(checkLine), ...(p.checks.length ? checkSummary(p.checks) : []));
       return lines.join('\n');
@@ -562,6 +567,7 @@ function problemsOf(page) {
     const example = ex ? `${ex.selector || 'page'}: ${ex.actual} (expected ${ex.expected})` : '';
     return { severity: v.severity, rule: v.count > 1 ? `${v.rule} ×${v.count}` : v.rule, message: v.message, example };
   });
+  if (page.missingStyles?.length) list.push({ severity: 'warn', rule: 'missing stylesheet', message: `${notLoaded(page.missingStyles)}. The page was judged without it`, example: '' });
   for (const s of page.states || []) {
     if (s.error || !s.ok) list.push({ severity: 'error', rule: `state ${s.state}`, message: s.error ? `could not audit: ${s.error}` : s.problems.join('; '), example: '' });
   }
@@ -796,6 +802,7 @@ export function formatConsistency(report) {
   for (const p of pages) {
     if (p.error) lines.push(`✗ ${label.get(p.target)}: could not read: ${p.error}`);
     else if (p.loadingPlaceholders > 0) lines.push(`! ${label.get(p.target)}: still loading after 8 s (${p.loadingPlaceholders} loading placeholder(s)), so its patterns were read from a loading state.`);
+    if (p.missingStyles?.length) lines.push(`! ${label.get(p.target)}: ${notLoaded(p.missingStyles)}.`);
   }
   for (const pattern of CONSISTENCY_PATTERNS) {
     const r = patterns[pattern];
@@ -1198,7 +1205,8 @@ async function settleInPage({ quietMs, capMs, waitForPlaceholders = true }) {
     };
     tick();
   });
-  await document.fonts.ready;
+  // A font host that never answers must not hold the page.
+  await Promise.race([document.fonts.ready, new Promise((resolve) => setTimeout(resolve, 3000))]);
   for (const animation of document.getAnimations()) {
     try {
       animation.finish();
@@ -1215,16 +1223,47 @@ async function settleInPage({ quietMs, capMs, waitForPlaceholders = true }) {
   return left;
 }
 
-// Runs in the page: whether it loads the Tailwind Play CDN, whether that script ran, and whether Tailwind's base
-// styles arrived another way (a prebuilt stylesheet, as the skill's page templates link): its custom properties on
-// every element.
+// Runs in the page: the address of its Tailwind script (the v3 Play CDN or the v4 browser build) when the page has no
+// Tailwind styles, else null. It has them when the script ran (v3 sets window.tailwind, v4 writes a style element), or
+// when the base styles arrived another way, as in the prebuilt stylesheet that the skill's page templates link: v3 sets
+// custom properties on every element, v4 theme variables on the root.
 function tailwindInPage() {
   const vars = getComputedStyle(document.body || document.documentElement);
-  return {
-    uses: [...document.scripts].some((s) => /cdn\.tailwindcss\.com/.test(s.src)),
-    loaded: typeof window.tailwind !== 'undefined',
-    styled: ['--tw-ring-offset-width', '--tw-border-spacing-x'].some((name) => vars.getPropertyValue(name).trim() !== ''),
+  const script = [...document.scripts].find((s) => /cdn\.tailwindcss\.com|@tailwindcss\/browser/.test(s.src));
+  const ran = typeof window.tailwind !== 'undefined' || [...document.querySelectorAll('style')].some((s) => /^\/\*! tailwindcss v/.test(s.textContent));
+  const styled = ran || ['--tw-ring-offset-width', '--tw-border-spacing-x', '--default-font-family'].some((name) => vars.getPropertyValue(name).trim() !== '');
+  return script && !styled ? script.src : null;
+}
+
+// Runs in the page, with the addresses of the stylesheets that did not load. missing: those this screen asks for, so not
+// one for print, an alternate one or one that a fallback replaced. needed: whether the page cannot be judged without
+// them, because one comes from its own site or because most of the page's classes have no styles left. A font or widget
+// stylesheet from another site leaves the page's own classes styled; a CSS framework from a CDN does not.
+function missingStylesInPage(failed) {
+  const missing = new Set();
+  let css = '';
+  let hidden = false; // a stylesheet of another site loaded, and its rules cannot be read
+  const read = (sheet) => {
+    if (sheet.disabled || !matchMedia(sheet.media.mediaText || 'all').matches) return;
+    let rules = null;
+    try {
+      rules = [...sheet.cssRules];
+    } catch {
+      // another site's
+    }
+    if (failed.includes(sheet.href) && !(rules && rules.length)) return void missing.add(sheet.href);
+    if (!rules) hidden = true;
+    for (const rule of rules || []) {
+      if (rule.styleSheet) read(rule.styleSheet);
+      else css += rule.cssText;
+    }
   };
+  [...document.styleSheets, ...document.adoptedStyleSheets].forEach(read);
+  const styled = new Set(css.match(/\.(?:\\[\da-f]{1,6} ?|\\.|[\w-]|[^\x00-\x7f])+/gi));
+  const classes = [...new Set([...document.querySelectorAll('body [class]')].flatMap((el) => [...el.classList]))];
+  const bare = classes.filter((c) => !styled.has(`.${CSS.escape(c)}`)).length;
+  const own = [...missing].some((href) => new URL(href).hostname === location.hostname);
+  return { missing: [...missing], needed: missing.size > 0 && (own || (!hidden && bare * 2 > classes.length)) };
 }
 
 // Runs in the page: whether it shows anything the audit can measure (visible text, a form control or a canvas) where its
@@ -1903,6 +1942,8 @@ async function withPage(browser, url, { waitForPlaceholders = true, cookies = []
       } else if (method === 'Network.responseReceived') {
         if (params.type === 'Document' && params.frameId === targetId) response = params.response; // the main frame's id is the target's id
         else if (params.response.status >= 400) broke(params, `HTTP ${params.response.status}`);
+        // A server that answers every address with the app's own page: the browser does not apply that as a stylesheet.
+        else if (params.type === 'Stylesheet' && params.response.mimeType !== 'text/css') broke(params, params.response.mimeType);
       }
     });
     const loaded = browser.waitFor((message) => navigating && ours(message) && message.method === 'Page.loadEventFired', LOAD_TIMEOUT_MS);
@@ -1970,8 +2011,9 @@ async function withPage(browser, url, { waitForPlaceholders = true, cookies = []
   }
 }
 
-// Throws when the page cannot be judged: it shows nothing, as after a crash, or it has none of its styles. An empty page
-// breaks no rule, so it would score 100.
+// Throws when the page cannot be judged: it shows nothing, as after a crash, or it lacks its styles. An empty page breaks
+// no rule, so it would score 100. Returns the stylesheets that did not load and that the page can do without, as
+// [{ url, reason }].
 async function assertJudgeable(send, { loadingPlaceholders, faults }) {
   const content = await evaluate(send, `(${contentInPage})()`);
   if (!content.shows) {
@@ -1988,20 +2030,24 @@ async function assertJudgeable(send, { loadingPlaceholders, faults }) {
     throw new Error(`The page is empty: no visible text, form control or canvas${content.main ? ' in its main region' : ''}${why}`);
   }
   const tailwind = await evaluate(send, `(${tailwindInPage})()`);
-  if (tailwind.uses && !tailwind.loaded && !tailwind.styled) {
-    throw new Error('Tailwind CDN did not load, so the page has none of its styles. Check the network and run again');
-  }
+  if (tailwind) throw new Error(`Tailwind CDN did not load, so the page has none of its styles (${tailwind}). Check the network and run again`);
+  const failed = [...faults.broken.values()].filter((b) => b.type === 'Stylesheet');
+  if (!failed.length) return [];
+  const { missing, needed } = await evaluate(send, `(${missingStylesInPage})(${JSON.stringify(failed.map((b) => b.url))})`);
+  const lost = missing.map((url) => ({ url, reason: failed.find((b) => b.url === url).reason }));
+  if (needed) throw new Error(`${notLoaded(lost)}, so the page lacks its styles. Fix the address or the network and run again`);
+  return lost;
 }
 
 // The page's audit; with snapshot, also the page's own snapshot that checkState compares each state with.
 function auditPage(browser, url, pageType, auditSource, { snapshot = false, ...who } = {}) {
   return withPage(browser, url, who, async (send, page) => {
     const { loadingPlaceholders } = page;
-    await assertJudgeable(send, page);
+    const missingStyles = await assertJudgeable(send, page);
     await evaluate(send, auditSource);
     const result = await evaluate(send, `enterpriseAdminAudit(${JSON.stringify({ pageType })})`, false, AUDIT_TIMEOUT_MS);
     const base = snapshot ? await evaluate(send, `(${snapshotInPage})()`) : null;
-    return { url: result.url, loadingPlaceholders, result, base };
+    return { url: result.url, loadingPlaceholders, missingStyles, result, base };
   });
 }
 
@@ -2151,9 +2197,9 @@ async function behaviourChecks(limited, url, pageType, disposable, { require = [
 // The page's --consistency signatures (patternsInPage), after it loads and settles as for the audit.
 function readPatterns(browser, url, who = {}) {
   return withPage(browser, url, who, async (send, page) => {
-    await assertJudgeable(send, page);
+    const missingStyles = await assertJudgeable(send, page);
     const signatures = await evaluate(send, `(${patternsInPage})(${JSON.stringify(PATTERNS.search)})`, false, AUDIT_TIMEOUT_MS);
-    return { loadingPlaceholders: page.loadingPlaceholders, signatures };
+    return { loadingPlaceholders: page.loadingPlaceholders, missingStyles, signatures };
   });
 }
 
@@ -2198,9 +2244,9 @@ async function browserRunner(executable, timeoutS, sandbox = true) {
 const pagesFor = (targets, fields) =>
   targets.map((target) => {
     try {
-      return { target, url: toUrl(target), error: null, loadingPlaceholders: 0, ...fields };
+      return { target, url: toUrl(target), error: null, loadingPlaceholders: 0, missingStyles: [], ...fields };
     } catch (err) {
-      return { target, url: null, error: err.message, loadingPlaceholders: 0, ...fields };
+      return { target, url: null, error: err.message, loadingPlaceholders: 0, missingStyles: [], ...fields };
     }
   });
 

@@ -610,6 +610,14 @@ test('samePath compares the hash route when the requested URL has one; a plain a
   assert.equal(samePath('http://h/app#section-2', 'http://h/app#section-3'), true);
 });
 
+test('every report names a stylesheet that the page was judged without', () => {
+  const p = { ...page([]), target: 'p.html', result: { score: 100, violations: [], summary: 'Score 100' }, missingStyles: [{ url: 'https://fonts.test/inter.css', reason: 'HTTP 503' }] };
+  assert.match(formatText([p]), /\n! Stylesheet did not load: https:\/\/fonts\.test\/inter\.css \(HTTP 503\)\. The page was judged without it\.$/);
+  assert.match(formatMarkdown([p]), /\| ⚠️ \| `p\.html` \| 100 \| 0 \| 1 \|[\s\S]*\| ⚠️ \| missing stylesheet \| Stylesheet did not load: https:\/\/fonts\.test\/inter\.css/);
+  assert.match(formatGithub([p]), /^::warning file=p\.html,title=missing stylesheet on p\.html::Stylesheet did not load/);
+  assert.equal(exitCode([p], true), 0, 'it is not a violation of the page, even with --strict');
+});
+
 test('parseCli: --format names an output; --json is short for --format json', () => {
   assert.equal(parseCli(['a', '--format', 'markdown']).format, 'markdown');
   assert.equal(parseCli(['a', '--json']).format, 'json');

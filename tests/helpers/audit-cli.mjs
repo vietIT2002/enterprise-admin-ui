@@ -53,6 +53,9 @@ const BASE_STYLE = `[hidden]{display:none!important} html{font:14px/20px system-
 // shell: what stands outside <main>, such as the app's header.
 export const html = (body, style = '', shell = '') => `<!doctype html><html lang="vi-VN"><head><meta charset="utf-8"><title>t</title><style>${BASE_STYLE}${style}</style></head><body>${shell}<main>${body}</main></body></html>`;
 
+// A small page with a head of its own, for the tests of stylesheets.
+const withHead = (head, body = '<h1>Orders</h1><p>48 orders</p>') => html(body).replace('</head>', `${head}</head>`);
+
 function statePage(withStates) {
   const rows = ['Công ty Minh Phát', 'Cửa hàng An Bình', 'Nhà thuốc Hoà Hảo']
     .map((name, i) => `<tr><td><a href="#DH-104${i}">DH-104${i}</a></td><td>${name}</td><td>0${i + 2}/11/2026</td></tr>`)
@@ -252,6 +255,27 @@ const PAGES = {
   // The same failed CDN, with Tailwind's base styles from a prebuilt stylesheet (as the page templates link templates.css).
   '/tailwind-prebuilt': () =>
     html('<h1>Tổng quan</h1><p>Mọi chỉ số đều bình thường.</p><script src="/cdn.tailwindcss.com/3.4.17" async></script>', '*,:after,:before{--tw-border-spacing-x:0;--tw-ring-offset-width:0px}'),
+  // The same two pages with the Tailwind v4 browser build.
+  '/tailwind4': () => html('<h1>Tổng quan</h1><p>Mọi chỉ số đều bình thường.</p><script src="/npm/@tailwindcss/browser@4"></script>'),
+  '/tailwind4-prebuilt': () => html('<h1>Tổng quan</h1><p>Mọi chỉ số đều bình thường.</p><script src="/npm/@tailwindcss/browser@4"></script>', ':root{--default-font-family:system-ui}'),
+  // Stylesheets that do not load: the page's own (a 404, also through @import, and the app's page with status 200), and
+  // a CSS framework from a CDN, which leaves the classes of the page without styles.
+  '/css-missing': () => withHead('<link rel="stylesheet" href="/missing.css">'),
+  '/css-import': () => withHead('<style>@import url("/missing-tokens.css");</style>'),
+  '/css-fallback': () => withHead('<link rel="stylesheet" href="/clean">'),
+  '/css-framework': () => withHead('<link rel="stylesheet" href="https://cdn.example.invalid/framework.min.css"><style>.note{margin:0}</style>', '<h1 class="h4">Orders</h1><p class="note text-muted">48 orders</p><button class="btn btn-primary">Create order</button>'),
+  // What a page can do without: a font stylesheet of another site, a font, an image, an analytics script and request, a
+  // print stylesheet, and a stylesheet that its fallback replaced.
+  '/css-spare': () =>
+    withHead(
+      `<link rel="stylesheet" href="https://fonts.example.invalid/inter.css"><link rel="stylesheet" media="print" href="/missing-print.css">
+<link rel="stylesheet" href="/missing-theme.css" onerror="this.onerror=null;this.href='/theme.css'">
+<style>@font-face{font-family:Inter;src:url(/missing.woff2)} body{font-family:Inter,sans-serif} .title{color:#0f172a} .note{margin:0}</style>`,
+      '<h1 class="title">Orders</h1><p class="note">48 orders</p><img src="/missing.png" alt="" width="1" height="1"><script src="https://analytics.example.invalid/a.js"></script><script>fetch("https://analytics.example.invalid/collect").catch(function () {});</script>'
+    ),
+  // A font whose server never answers, asked for once the page has loaded.
+  '/slow-font': () =>
+    withHead('<style>@font-face{font-family:Slow;src:url(/hang)} .late{font-family:Slow,sans-serif}</style>', '<h1>Orders</h1><p>48 orders</p><script>addEventListener("load", function () { document.querySelector("p").className = "late"; });</script>'),
   // Mock data with every state reachable through ?state=, as SKILL.md asks; and the same page without them.
   // An image that never loads, so the load event never fires.
   '/slow-load': () => html('<h1>Tổng quan</h1><p>Mọi chỉ số đều bình thường.</p><img src="/hang" alt="" width="1" height="1">'),
@@ -287,6 +311,7 @@ before(async () => {
       return res.writeHead(204).end();
     }
     if (path === '/old') return res.writeHead(302, { location: '/new' }).end();
+    if (path === '/theme.css') return res.writeHead(200, { 'content-type': 'text/css' }).end('.title{font-weight:600}');
     if (path === '/unauthorized.json') return res.writeHead(200, { 'content-type': 'application/json' }).end('{"error":"unauthorized"}');
     if (path === '/orders.csv') return res.writeHead(200, { 'content-type': 'text/csv' }).end('Order,Customer\n');
     if (path === '/xhtml') return res.writeHead(200, { 'content-type': 'application/xhtml+xml' }).end('<html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><title>t</title></head><body><main><h1>Orders</h1></main></body></html>');

@@ -186,6 +186,37 @@ test('a failed Tailwind CDN is fine when a prebuilt stylesheet brings the Tailwi
   assert.equal(JSON.parse(r.stdout)[0].error, null, r.output);
 });
 
+test('the Tailwind v4 browser script is handled like the v3 CDN', async () => {
+  const [failed, prebuilt] = JSON.parse((await run([`${base}/tailwind4`, `${base}/tailwind4-prebuilt`, '--json'])).stdout);
+  assert.equal(failed.error, `Tailwind CDN did not load, so the page has none of its styles (${base}/npm/@tailwindcss/browser@4). Check the network and run again`);
+  assert.equal(prebuilt.error, null);
+});
+
+test('a page that lacks its stylesheet exits 2 and names it: its own file, an @import, the app page in its place, a CSS framework', async () => {
+  const r = await run([`${base}/css-missing`, `${base}/css-import`, `${base}/css-fallback`, `${base}/css-framework`, '--json']);
+  assert.equal(r.code, 2, r.output);
+  const lost = (url, reason) => `Stylesheet did not load: ${url} (${reason}), so the page lacks its styles. Fix the address or the network and run again`;
+  const [missing, imported, fallback, framework] = JSON.parse(r.stdout).map((p) => p.error);
+  assert.equal(missing, lost(`${base}/missing.css`, 'HTTP 404'));
+  assert.equal(imported, lost(`${base}/missing-tokens.css`, 'HTTP 404'));
+  assert.equal(fallback, lost(`${base}/clean`, 'text/html'));
+  assert.match(String(framework), /^Stylesheet did not load: https:\/\/cdn\.example\.invalid\/framework\.min\.css \(net::ERR_[A-Z_]+\), so the page lacks its styles/);
+});
+
+test('a failed font, image, analytics request, print stylesheet or font stylesheet of another site does not stop the audit', async () => {
+  const r = await run([`${base}/css-spare`, '--json']);
+  const [spare] = JSON.parse(r.stdout);
+  assert.equal(spare.error, null, r.output);
+  assert.equal(r.code, 0, r.output);
+  assert.deepEqual(spare.missingStyles.map((s) => s.url), ['https://fonts.example.invalid/inter.css']);
+});
+
+test('a font whose server never answers does not stop the audit', async () => {
+  const r = await run([`${base}/slow-font`, '--json']);
+  assert.equal(JSON.parse(r.stdout)[0].error, null, r.output);
+  assert.ok(r.ms < 40000, `took ${r.ms} ms`);
+});
+
 test('a browser path that does not exist exits 2', async () => {
   const r = await run([CLEAN, '--browser', join(tmpdir(), 'nope', 'chrome')]);
   assert.equal(r.code, 2);
