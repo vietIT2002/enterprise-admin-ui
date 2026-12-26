@@ -50,7 +50,8 @@ export function run(args, { cwd = ROOT, timeout = 180000, cli = CLI, env = {} } 
 }
 
 const BASE_STYLE = `[hidden]{display:none!important} html{font:14px/20px system-ui,sans-serif;color:#0f172a;background:#fff} body{margin:0} main{padding:16px 24px} h1{font-size:20px;line-height:28px;font-weight:600;margin:0 0 16px}`;
-export const html = (body, style = '') => `<!doctype html><html lang="vi-VN"><head><meta charset="utf-8"><title>t</title><style>${BASE_STYLE}${style}</style></head><body><main>${body}</main></body></html>`;
+// shell: what stands outside <main>, such as the app's header.
+export const html = (body, style = '', shell = '') => `<!doctype html><html lang="vi-VN"><head><meta charset="utf-8"><title>t</title><style>${BASE_STYLE}${style}</style></head><body>${shell}<main>${body}</main></body></html>`;
 
 function statePage(withStates) {
   const rows = ['Công ty Minh Phát', 'Cửa hàng An Bình', 'Nhà thuốc Hoà Hảo']
@@ -157,6 +158,13 @@ const PAGES = {
     html('<h1>New order</h1><button type="button" aria-label="Remove line 1" onclick="this.remove()">×</button><button type="button" onclick="this.remove()">Remove filter: Online</button><div role="status"></div>'),
   // A deep route whose script fetches /api/echo-cookie: the page shows the cookie the server received.
   '/deep/a/b': () => html('<h1>Deep</h1><p id="echo">pending</p><script>fetch("/api/echo-cookie").then(function (r) { return r.text(); }).then(function (t) { document.getElementById("echo").textContent = t; });</script>'),
+  // Pages that show nothing: the app threw while it rendered, its script is gone, or only the shell around it is left.
+  '/blank-crash': () => '<!doctype html><html lang="en"><head><title>t</title></head><body><a href="#root" style="position:absolute;left:-9999px">Skip to content</a><main id="root"></main><script>throw new Error("render failed")</script></body></html>',
+  '/blank-no-script': () => '<!doctype html><html lang="en"><head><title>t</title></head><body><noscript>Turn on JavaScript.</noscript><div id="root"></div><script type="module" src="/assets/gone.js"></script></body></html>',
+  '/blank-main': () => html('', '', '<nav aria-label="Main"><a href="/orders">Orders</a></nav><script>Promise.reject(new TypeError("orders is undefined"))</script>'),
+  // Pages that show little but are complete: an empty state whose script logs an unrelated error, and a drawing.
+  '/empty-state': () => html('<p>No orders yet.</p><script>throw new Error("analytics blocked")</script>'),
+  '/canvas': () => html('<canvas width="600" height="400"></canvas>'),
   '/clean': () => readFileSync(CLEAN, 'utf8'),
   '/new': () => readFileSync(CLEAN, 'utf8'),
   '/login-page': () => readFileSync(CLEAN, 'utf8'),

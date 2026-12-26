@@ -82,6 +82,29 @@ test('a source file, a data file or an API answer is not a page: exit 2, not a s
   assert.equal(xhtml.error, null);
 });
 
+test('a page that shows nothing, as after a crash, is not audited: exit 2, with its first error', async () => {
+  const blank = await run([`${base}/blank-crash`, `${base}/blank-no-script`, `${base}/blank-main`, '--type', 'list', '--json']);
+  assert.equal(blank.code, 2, blank.output);
+  assert.deepEqual(JSON.parse(blank.stdout).map((p) => [p.error, p.result]), [
+    ['The page is empty: no visible text, form control or canvas in its main region. It threw "Error: render failed"', null],
+    [`The page is empty: no visible text, form control or canvas. Its script ${base}/assets/gone.js did not load (HTTP 404)`, null],
+    ['The page is empty: no visible text, form control or canvas in its main region. It threw "TypeError: orders is undefined"', null],
+  ]);
+  const text = await run([`${base}/blank-crash`]);
+  assert.match(text.stdout, /✗ Could not audit: The page is empty: [^\n]*render failed/);
+});
+
+test('a page that shows little is audited: an empty state with an unrelated error, and a canvas', async () => {
+  const pages = JSON.parse((await run([`${base}/empty-state`, `${base}/canvas`, '--json'])).stdout);
+  assert.deepEqual(pages.map((p) => [p.error, p.result.score]), [[null, 100], [null, 100]]);
+});
+
+test('--consistency does not read a page that shows nothing', async () => {
+  const r = await run(['--consistency', `${base}/checks`, `${base}/blank-main`]);
+  assert.equal(r.code, 2, r.output);
+  assert.match(r.stdout, /✗ blank-main: could not read: The page is empty/);
+});
+
 test('a refused connection exits 2', async () => {
   const closed = createServer();
   await new Promise((resolve) => closed.listen(0, '127.0.0.1', resolve));

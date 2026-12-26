@@ -1200,6 +1200,25 @@ function tailwindInPage() {
   };
 }
 
+// Runs in the page: whether it shows anything the audit can measure (visible text, a form control or a canvas) where its
+// content belongs: the main region, since a sidebar still shows when the page inside it crashed, or else the body. Text
+// kept for screen readers does not count. frame: the address of a frame that fills an otherwise empty page.
+function contentInPage() {
+  const shown = (el) => {
+    const r = el.getBoundingClientRect();
+    return r.width > 1 && r.height > 1 && r.right > 0 && r.bottom > 0 && el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true });
+  };
+  const shows = (root) => {
+    if ([...root.querySelectorAll('input, select, textarea, button, canvas')].some(shown)) return true;
+    const texts = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    while (texts.nextNode()) if (texts.currentNode.nodeValue.trim() && shown(texts.currentNode.parentElement)) return true;
+    return false;
+  };
+  const mains = [...document.querySelectorAll('main, [role="main"]')];
+  const frame = [...document.querySelectorAll('iframe[src], frame[src]')].find(shown);
+  return { shows: (mains.length ? mains : [document.body]).some((root) => root && shows(root)), main: mains.length > 0, frame: frame ? frame.src : null };
+}
+
 // Runs in the page: what checkState compares. Main-content text; visible actions (buttons and links outside navigation)
 // by name with their count; data rows (two or more filled cells, so a "No orders yet" row spanning the table and
 // skeleton rows do not count, and neither do label–value rows such as "Customer | Minh Phat"); visible role="alert"
@@ -1761,11 +1780,13 @@ export function samePath(requested, final) {
 }
 
 // Opens url in a new tab of its own browser context (no storage or cookies from other targets), waits for it to load
-// and settle, and returns work(send, { loadingPlaceholders, dialogs, on }); dialogs() counts the alert(), confirm() and
-// prompt() dialogs the page has opened (each is dismissed); on(fn) calls fn(method, params) for each later event of the
-// tab. The tab and its context close afterwards. With cookies (name=value), each is set for url before navigating. With
-// cookies or expectText, the page must stay on url's path (else a Setup error: it redirected, e.g. to a login page) and
-// show every expectText once settled (else a Setup error: wrong user, role or page); nothing is graded then.
+// and settle, and returns work(send, { loadingPlaceholders, dialogs, on, faults }); dialogs() counts the alert(), confirm()
+// and prompt() dialogs the page has opened (each is dismissed); on(fn) calls fn(method, params) for each later event of
+// the tab; faults: { thrown: the page's first uncaught error or null, broken: Map(request id → { type, url, reason }) of
+// the scripts and stylesheets that did not load }. The tab and its context close afterwards. With cookies (name=value),
+// each is set for url before navigating. With cookies or expectText, the page must stay on url's path (else a Setup error:
+// it redirected, e.g. to a login page) and show every expectText once settled (else a Setup error: wrong user, role or
+// page); nothing is graded then.
 async function withPage(browser, url, { waitForPlaceholders = true, cookies = [], expectText = [] } = {}, work) {
   const { browserContextId } = await browser.send('Target.createBrowserContext');
   try {
@@ -1777,6 +1798,11 @@ async function withPage(browser, url, { waitForPlaceholders = true, cookies = []
     let navigating = false;
     let response = null;
     let dialogs = 0;
+    const faults = { thrown: null, broken: new Map() };
+    const requested = new Map(); // request id → the address first asked for, before any redirect
+    const broke = ({ requestId, type }, reason) => {
+      if (/^(?:Script|Stylesheet)$/.test(type) && !faults.broken.has(requestId)) faults.broken.set(requestId, { type, url: requested.get(requestId), reason });
+    };
     const inflight = new Set();
     const listeners = new Set();
     const offEvents = browser.on((message) => {
@@ -1786,18 +1812,25 @@ async function withPage(browser, url, { waitForPlaceholders = true, cookies = []
       if (method === 'Page.javascriptDialogOpening') {
         dialogs++;
         send('Page.handleJavaScriptDialog', { accept: false }).catch(() => {}); // as Playwright does with no dialog handler
+      } else if (method === 'Runtime.exceptionThrown') {
+        const { exception, text } = params.exceptionDetails;
+        faults.thrown ??= String(exception?.description ?? exception?.value ?? text).split('\n')[0].slice(0, 200);
       } else if (method === 'Network.requestWillBeSent') {
         inflight.add(params.requestId);
+        if (!requested.has(params.requestId)) requested.set(params.requestId, params.request.url);
       } else if (method === 'Network.loadingFinished' || method === 'Network.loadingFailed') {
         inflight.delete(params.requestId);
-      } else if (method === 'Network.responseReceived' && params.type === 'Document' && params.frameId === targetId) {
-        response = params.response; // the main frame's id is the target's id
+        if (params.errorText && !params.canceled) broke(params, params.blockedReason || params.errorText);
+      } else if (method === 'Network.responseReceived') {
+        if (params.type === 'Document' && params.frameId === targetId) response = params.response; // the main frame's id is the target's id
+        else if (params.response.status >= 400) broke(params, `HTTP ${params.response.status}`);
       }
     });
     const loaded = browser.waitFor((message) => navigating && ours(message) && message.method === 'Page.loadEventFired', LOAD_TIMEOUT_MS);
     try {
       await send('Page.enable');
       await send('Network.enable');
+      await send('Runtime.enable');
       await send('Emulation.setDeviceMetricsOverride', { ...VIEWPORT, deviceScaleFactor: 1, mobile: false, screenWidth: VIEWPORT.width, screenHeight: VIEWPORT.height });
       await send('Emulation.setEmulatedMedia', { media: '', features: MEDIA_FEATURES });
       await send('Emulation.setFocusEmulationEnabled', { enabled: true });
@@ -1848,7 +1881,7 @@ async function withPage(browser, url, { waitForPlaceholders = true, cookies = []
         const missing = expectText.find((text) => !shown.includes(text));
         if (missing !== undefined) throw new Error(`Setup: "${missing}" not found on ${new URL(landedUrl).pathname} — wrong user, role or page`);
       }
-      return await work(send, { loadingPlaceholders, dialogs: () => dialogs, on: (fn) => listeners.add(fn) });
+      return await work(send, { loadingPlaceholders, dialogs: () => dialogs, on: (fn) => listeners.add(fn), faults });
     } finally {
       loaded.cancel();
       offEvents();
@@ -1859,13 +1892,34 @@ async function withPage(browser, url, { waitForPlaceholders = true, cookies = []
   }
 }
 
+// Throws when the page cannot be judged: it shows nothing, as after a crash, or it has none of its styles. An empty page
+// breaks no rule, so it would score 100.
+async function assertJudgeable(send, { loadingPlaceholders, faults }) {
+  const content = await evaluate(send, `(${contentInPage})()`);
+  if (!content.shows) {
+    const script = [...faults.broken.values()].find((b) => b.type === 'Script');
+    const why = faults.thrown
+      ? `. It threw "${faults.thrown}"`
+      : script
+        ? `. Its script ${script.url} did not load (${script.reason})`
+        : content.frame
+          ? `. Its content is in a frame: audit ${content.frame}`
+          : loadingPlaceholders
+            ? '. It was still loading after 8 s'
+            : '';
+    throw new Error(`The page is empty: no visible text, form control or canvas${content.main ? ' in its main region' : ''}${why}`);
+  }
+  const tailwind = await evaluate(send, `(${tailwindInPage})()`);
+  if (tailwind.uses && !tailwind.loaded && !tailwind.styled) {
+    throw new Error('Tailwind CDN did not load, so the page has none of its styles. Check the network and run again');
+  }
+}
+
 // The page's audit; with snapshot, also the page's own snapshot that checkState compares each state with.
 function auditPage(browser, url, pageType, auditSource, { snapshot = false, ...who } = {}) {
-  return withPage(browser, url, who, async (send, { loadingPlaceholders }) => {
-    const tailwind = await evaluate(send, `(${tailwindInPage})()`);
-    if (tailwind.uses && !tailwind.loaded && !tailwind.styled) {
-      throw new Error('Tailwind CDN did not load, so the page has none of its styles. Check the network and run the audit again');
-    }
+  return withPage(browser, url, who, async (send, page) => {
+    const { loadingPlaceholders } = page;
+    await assertJudgeable(send, page);
     await evaluate(send, auditSource);
     const result = await evaluate(send, `enterpriseAdminAudit(${JSON.stringify({ pageType })})`, false, AUDIT_TIMEOUT_MS);
     const base = snapshot ? await evaluate(send, `(${snapshotInPage})()`) : null;
@@ -1993,13 +2047,10 @@ async function behaviourChecks(limited, url, pageType, disposable, { require = [
 
 // The page's --consistency signatures (patternsInPage), after it loads and settles as for the audit.
 function readPatterns(browser, url, who = {}) {
-  return withPage(browser, url, who, async (send, { loadingPlaceholders }) => {
-    const tailwind = await evaluate(send, `(${tailwindInPage})()`);
-    if (tailwind.uses && !tailwind.loaded && !tailwind.styled) {
-      throw new Error('Tailwind CDN did not load, so the page has none of its styles. Check the network and run again');
-    }
+  return withPage(browser, url, who, async (send, page) => {
+    await assertJudgeable(send, page);
     const signatures = await evaluate(send, `(${patternsInPage})(${JSON.stringify(PATTERNS.search)})`, false, AUDIT_TIMEOUT_MS);
-    return { loadingPlaceholders, signatures };
+    return { loadingPlaceholders: page.loadingPlaceholders, signatures };
   });
 }
 
