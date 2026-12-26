@@ -27,14 +27,19 @@ test('a change to SKILL.md makes every adapter stale', () => {
   }
 });
 
-test('the body copies the four SKILL.md parts', () => {
+test('the body copies the five SKILL.md parts', () => {
   const body = buildBody(skill);
+  assert.match(body, /^If the project already has a design system.+keep its components and tokens.+Change theme values only when the request covers the whole app/m, 'the rule about an existing design system');
   assert.match(body, /^- \*\*One primary action\*\* in the header/m, '"Every screen ships with" item');
   assert.match(body, /^- \*\*Radius:\*\* 4px controls, 6px cards, 8px dialogs/m, 'Foundations row');
   assert.match(body, /^- Dark navy sidebar with an indigo accent → Light neutral sidebar/m, 'template tell');
   assert.match(body, /^- Destructive actions name the object and the impact$/m, 'checklist item');
   assert.doesNotMatch(body, /\r/, 'LF line endings');
   assert.ok(body.endsWith('\n'));
+});
+
+test('a snippet stands on its own: it points at no file or section that only the skill has', () => {
+  for (const [path, text] of Object.entries(buildAdapters(skill))) assert.doesNotMatch(text, /`(?:references|assets|scripts)\/|\(States\)/, path);
 });
 
 test('CRLF and LF copies of SKILL.md give the same snippets', () => {

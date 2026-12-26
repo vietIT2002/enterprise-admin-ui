@@ -5,6 +5,7 @@
  * Change the accent in DESIGN.md, then update --primary, --ring and --sidebar-primary together and re-check their contrast (references/tokens.md).
  */
 :root {
+  color-scheme: light;
   --font-sans: system-ui, "Segoe UI", -apple-system, "SF Pro Text", Roboto, "Helvetica Neue", Arial, sans-serif;
   --radius: 6px;
   --control-height: 32px;
@@ -27,6 +28,7 @@
   --accent-foreground: #1e3a8a;
   --destructive: #b91c1c;
   --destructive-foreground: #ffffff;
+  --destructive-text: #b91c1c;
   --border: #e2e8f0;
   --input: #8592a6;
   --ring: #1d4ed8;
@@ -65,6 +67,7 @@
 }
 
 .dark {
+  color-scheme: dark;
   --background: #0f172a;
   --foreground: #f1f5f9;
   --card: #111827;
@@ -81,6 +84,7 @@
   --accent-foreground: #eff6ff;
   --destructive: #dc2626;
   --destructive-foreground: #ffffff;
+  --destructive-text: #fca5a5;
   --border: #334155;
   --input: #64748b;
   --ring: #60a5fa;
@@ -136,6 +140,7 @@
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
+  --text-color-destructive: var(--destructive-text); /* text-destructive; bg- and border-destructive keep --destructive */
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);

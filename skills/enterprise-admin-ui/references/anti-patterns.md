@@ -21,6 +21,7 @@ Read this when a screen looks generic or AI-built, before you hand a screen over
   - **Why it reads as a template:** what the user loses.
   - **Build instead:** the replacement, with the token classes of `assets/tokens.css` (`bg-card`, `border-border`, `text-muted-foreground` …) or the Tailwind palette classes SKILL.md names.
   - **Detect:** an audit rule from `scripts/audit.js` (run in a browser, see SKILL.md Verify), an `rg` command for the source, or both.
+- `scripts/scan.mjs` (SKILL.md Verify) looks for most of these tells in one run. Use the `rg` commands for the rest, or to look closer.
 - In each `rg` command, replace `src` with the screen's source folder or file. Most single-line patterns also work with `grep -rnE`; `rg -U` patterns span lines.
 - A pattern finds candidates. Open each hit and confirm it before you report it: a shadow on a menu or dialog, or initials for an employee, is correct.
 - In a project with its own theme, fix a tell where the theme defines it (a CSS variable, the Tailwind config, a shared component's classes), once, not on each page; SKILL.md Scope and precedence says when.

@@ -1,26 +1,45 @@
-name: Audit false positive or wrong rule
-description: audit.js flags something that is correct, or a rule gives bad advice
-labels: [bug]
+name: Wrong finding from the scan or the audit
+description: A rule flags something that is correct, misses a mistake, or gives bad advice
+labels: [bug, audit]
 body:
+  - type: dropdown
+    id: tool
+    attributes:
+      label: Which tool
+      options:
+        - Source scan (scan.mjs)
+        - Browser audit (audit.js or audit-cli.mjs)
+        - --states or --checks
+        - --consistency
+    validations:
+      required: true
   - type: input
     id: rule
     attributes:
-      label: Rule name
-      description: For example numeric-align or text-contrast.
+      label: Rule or check
+      description: For example numeric-align, missing-state or confirm.
     validations:
       required: true
   - type: textarea
-    id: audit
+    id: output
     attributes:
-      label: Audit output
-      description: Paste the violation from the audit JSON (selector, actual, expected).
-      render: json
+      label: What it reported
+      description: Paste the line of the report, or the violation from the JSON output (selector, actual, expected).
+      render: text
     validations:
       required: true
   - type: textarea
     id: why
     attributes:
-      label: Why it is correct
-      description: Include the markup or a screenshot of the element.
+      label: The markup, and why it is right or wrong
+      description: The smallest piece of HTML, JSX or a template that shows it. A public page or a screenshot also helps. Please leave out customer data.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Skill version
+      description: A release such as 0.8.0, or the commit. `scripts/audit.js` in the installed skill folder names it as VERSION.
+      placeholder: "0.8.0"
     validations:
       required: true
