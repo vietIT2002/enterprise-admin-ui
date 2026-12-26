@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" class="scroll-py-24">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -10,7 +10,10 @@
 <script src="https://cdn.tailwindcss.com" async></script>
 <style>
   [hidden] { display: none !important; }
+  :focus-visible { outline: 2px solid #1d4ed8; outline-offset: 2px; }
+  main:focus { outline: none; } /* the skip link's target, not a control */
   .tnum { font-variant-numeric: tabular-nums; }
+  #form [aria-invalid="true"] { border-color: #dc2626; }
 </style>
 </head>
 <body class="bg-white text-sm text-slate-900 antialiased">
@@ -21,19 +24,27 @@
   <symbol id="i-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M12 5v14"/></symbol>
   <symbol id="i-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol>
   <symbol id="i-circle-exclamation-point" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/></symbol>
+  <symbol id="i-menu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16"/><path d="M4 12h16"/><path d="M4 19h16"/></symbol>
+  <symbol id="i-loader-circle" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></symbol>
 </svg>
 <!--
   Template: create/edit form. Copy it, then replace the sections, fields and line items.
   Keep:
   - one field per row with the label above it, and the input type that matches the value;
-  - the error summary that takes focus, inline errors linked with aria-describedby;
-  - the sticky Cancel · Save bar, the unsaved-changes guard and the role="status" region.
+  - the messages on blur and on Save, linked with aria-describedby, and the summary for three or more;
+  - the states: ?state=empty (no lines), loading, error, and save-error (Save fails with a server error);
+  - the sticky Cancel · Save bar, the unsaved-changes guard and the role="status" regions.
   Save draft is optional: keep it only if the product stores drafts (a Draft status and an API that saves one) or the user asks. Otherwise delete the Save draft button, its click handler and the discard dialog's "Save a draft to keep them." Keep the #draft-status span, which also shows "Unsaved changes" (rename it, e.g. #save-status, if no drafts).
   The page scrolls the window, so the sticky bar sticks (no overflow-y-auto on the shell).
 -->
-<div id="page-content" class="flex min-h-screen">
-  <aside class="w-56 shrink-0 border-r border-slate-200 bg-slate-50">
-    <div class="flex h-12 items-center px-4 font-semibold">Acme ERP</div>
+<div id="page-content" class="min-h-screen md:flex">
+  <a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-2 focus:z-50 focus:rounded focus:bg-white focus:px-3 focus:py-2 print:hidden">Skip to main content</a>
+  <div class="flex h-12 items-center gap-2 border-b border-slate-200 px-2 md:hidden">
+    <button type="button" popovertarget="sidebar" aria-label="Main menu" title="Main menu" class="inline-flex size-8 items-center justify-center rounded hover:bg-slate-100"><svg class="size-4 shrink-0" aria-hidden="true"><use href="#i-menu"/></svg></button>
+    <span class="font-semibold">Acme ERP</span>
+  </div>
+  <aside id="sidebar" popover class="m-0 w-56 shrink-0 border-r border-slate-200 bg-slate-50 p-0 text-slate-900 backdrop:bg-slate-900/40 max-md:top-12 max-md:h-[calc(100%-3rem)] md:static md:block md:h-auto">
+    <div class="hidden h-12 items-center px-4 font-semibold md:flex">Acme ERP</div>
     <nav aria-label="Main" class="px-2 pb-4">
       <p class="px-2 pb-1 pt-3 text-xs font-medium text-slate-600">Sales</p>
       <a href="#" aria-current="page" class="flex h-8 items-center gap-2 rounded bg-slate-200 px-2 font-medium"><svg class="size-4 shrink-0" aria-hidden="true"><use href="#i-shopping-cart"/></svg>Orders</a>
@@ -41,35 +52,32 @@
     </nav>
   </aside>
 
-  <main class="min-w-0 flex-1">
-    <form id="form" novalidate class="px-6 pt-4">
+  <main id="main" tabindex="-1" class="min-w-0 flex-1">
+    <form id="form" novalidate class="px-4 pt-4 md:px-6">
       <nav aria-label="Breadcrumb" class="text-slate-600"><a href="#" class="hover:underline">Orders</a> <span aria-hidden="true">/</span> <span aria-current="page">New order</span></nav>
-      <h1 class="mt-2 text-xl font-semibold">New order</h1>
+      <h1 tabindex="-1" class="mt-2 text-xl font-semibold">New order</h1>
+      <p data-state="ready" class="mt-1 text-slate-600">* Required</p>
+      <div id="summary" role="status"></div>
 
-      <div id="summary" role="alert" tabindex="-1" hidden class="mt-4 max-w-2xl rounded-md border border-red-200 bg-red-50 px-4 py-3 text-red-800">
-        <p class="flex items-center gap-2 font-medium"><svg class="size-4 shrink-0" aria-hidden="true"><use href="#i-circle-exclamation-point"/></svg><span>Fix <span id="summary-count"></span> before saving:</span></p>
-        <ul id="summary-list" class="mt-1 list-disc pl-5"></ul>
-      </div>
-
-      <div class="max-w-2xl space-y-8 py-6">
+      <div data-state="ready" class="max-w-2xl space-y-8 pb-6 pt-4">
         <section aria-labelledby="h-customer" class="space-y-4">
           <h2 id="h-customer" class="text-base font-semibold">Customer</h2>
           <div>
             <label class="block font-medium" for="customer">Customer <span class="text-red-700" aria-hidden="true">*</span></label>
-            <select id="customer" name="customer" required aria-describedby="customer-error" class="mt-1 h-8 w-80 rounded border border-slate-300 bg-white px-2">
+            <select id="customer" name="customer" required aria-describedby="customer-error" class="mt-1 h-8 w-80 max-w-full rounded border border-slate-300 bg-white px-2">
               <option value="">Choose a customer</option><option>Minh Phat Co.</option><option>Hoa Binh Trading</option><option>An Khang Pharmacy</option>
             </select>
-            <p id="customer-error" class="mt-1 text-red-700" hidden></p>
+            <p id="customer-error" class="mt-1 flex items-center gap-1 text-red-700" hidden></p>
           </div>
           <div>
             <label class="block font-medium" for="email">Contact email <span class="text-red-700" aria-hidden="true">*</span></label>
-            <input id="email" name="email" type="email" autocomplete="email" required aria-describedby="email-help email-error" class="mt-1 h-8 w-80 rounded border border-slate-300 px-2">
+            <input id="email" name="email" type="email" autocomplete="off" required aria-describedby="email-help email-error" class="mt-1 h-8 w-80 max-w-full rounded border border-slate-300 px-2">
             <p id="email-help" class="mt-1 text-slate-600">The order confirmation goes to this address.</p>
-            <p id="email-error" class="mt-1 text-red-700" hidden></p>
+            <p id="email-error" class="mt-1 flex items-center gap-1 text-red-700" hidden></p>
           </div>
           <div>
             <label class="block font-medium" for="phone">Contact phone</label>
-            <input id="phone" name="phone" type="tel" autocomplete="tel" class="mt-1 h-8 w-56 rounded border border-slate-300 px-2">
+            <input id="phone" name="phone" type="tel" autocomplete="off" class="mt-1 h-8 w-56 rounded border border-slate-300 px-2">
           </div>
         </section>
 
@@ -77,35 +85,35 @@
           <h2 id="h-delivery" class="text-base font-semibold">Delivery</h2>
           <div>
             <label class="block font-medium" for="address">Street address <span class="text-red-700" aria-hidden="true">*</span></label>
-            <input id="address" name="address" required aria-describedby="address-error" class="mt-1 h-8 w-full rounded border border-slate-300 px-2">
-            <p id="address-error" class="mt-1 text-red-700" hidden></p>
+            <input id="address" name="address" autocomplete="off" required aria-describedby="address-error" class="mt-1 h-8 w-full rounded border border-slate-300 px-2">
+            <p id="address-error" class="mt-1 flex items-center gap-1 text-red-700" hidden></p>
           </div>
-          <div class="flex gap-4">
+          <div class="flex flex-wrap gap-4">
             <div>
               <label class="block font-medium" for="city">City</label>
-              <input id="city" name="city" autocomplete="address-level2" class="mt-1 h-8 w-56 rounded border border-slate-300 px-2">
+              <input id="city" name="city" autocomplete="off" class="mt-1 h-8 w-56 rounded border border-slate-300 px-2">
             </div>
             <div>
               <label class="block font-medium" for="postal">Postal code</label>
-              <input id="postal" name="postal" autocomplete="postal-code" inputmode="numeric" class="mt-1 h-8 w-28 rounded border border-slate-300 px-2">
+              <input id="postal" name="postal" autocomplete="off" inputmode="numeric" class="mt-1 h-8 w-28 rounded border border-slate-300 px-2">
             </div>
           </div>
           <div>
             <label class="block font-medium" for="deliver">Delivery date <span class="text-red-700" aria-hidden="true">*</span></label>
             <input id="deliver" name="deliver" type="date" required aria-describedby="deliver-error" class="mt-1 h-8 w-44 rounded border border-slate-300 px-2">
-            <p id="deliver-error" class="mt-1 text-red-700" hidden></p>
+            <p id="deliver-error" class="mt-1 flex items-center gap-1 text-red-700" hidden></p>
           </div>
         </section>
 
         <section aria-labelledby="h-lines" class="space-y-3">
           <h2 id="h-lines" class="text-base font-semibold">Lines</h2>
-          <div class="overflow-x-auto rounded-md border border-slate-200">
-            <table class="w-full border-collapse">
+          <div class="relative overflow-x-auto rounded-md border border-slate-200">
+            <table class="w-full min-w-[36rem] border-collapse">
               <caption class="sr-only">Order lines</caption>
               <thead class="bg-slate-50 text-slate-700">
                 <tr class="h-10 border-b border-slate-200">
-                  <th scope="col" class="px-3 text-left font-medium">Product</th>
-                  <th scope="col" class="w-24 px-3 text-right font-medium">Qty</th>
+                  <th scope="col" class="px-3 text-left font-medium">Product <span class="text-red-700" aria-hidden="true">*</span></th>
+                  <th scope="col" class="w-24 px-3 text-right font-medium">Qty <span class="text-red-700" aria-hidden="true">*</span></th>
                   <th scope="col" class="w-32 px-3 text-right font-medium">Unit price (<span class="cur"></span>)</th>
                   <th scope="col" class="w-32 px-3 text-right font-medium">Amount (<span class="cur"></span>)</th>
                   <th scope="col" class="w-12 px-3"><span class="sr-only">Remove</span></th>
@@ -114,8 +122,10 @@
               <tbody id="lines"></tbody>
             </table>
           </div>
-          <button type="button" id="add-line" class="inline-flex h-8 items-center gap-1.5 rounded border border-slate-300 bg-white px-3 hover:bg-slate-50"><svg class="size-4 shrink-0" aria-hidden="true"><use href="#i-plus"/></svg>Add line</button>
-          <p id="lines-error" class="text-red-700" hidden></p>
+          <div class="flex flex-wrap items-center gap-3">
+            <button type="button" id="add-line" data-add-line class="inline-flex h-8 items-center gap-1.5 rounded border border-slate-300 bg-white px-3 hover:bg-slate-50"><svg class="size-4 shrink-0" aria-hidden="true"><use href="#i-plus"/></svg>Add line</button>
+            <p id="lines-error" role="alert" class="flex items-center gap-1 text-red-700"></p>
+          </div>
           <table class="ml-auto w-72">
             <tbody id="totals"></tbody>
           </table>
@@ -130,135 +140,235 @@
         </section>
       </div>
 
-      <div class="sticky bottom-0 -mx-6 flex items-center justify-end gap-2 border-t border-slate-200 bg-white px-6 py-3">
-        <span id="draft-status" class="mr-auto text-slate-600"></span>
+      <div data-state="loading" hidden aria-busy="true" aria-label="Loading order" id="skeleton" class="max-w-2xl py-6"></div>
+      <div data-state="error" hidden role="alert" class="mt-4 max-w-2xl rounded-md border border-red-200 bg-red-50 px-4 py-3 text-red-800">
+        <p class="flex items-center gap-2 font-medium"><svg class="size-4 shrink-0" aria-hidden="true"><use href="#i-circle-exclamation-point"/></svg>The order could not be loaded.</p>
+        <p class="mt-1 pl-6">Check your connection, then try again.</p>
+        <button type="button" id="retry" class="ml-6 mt-2 h-8 rounded border border-red-300 bg-white px-3 hover:bg-red-100">Retry</button>
+        <a href="#" class="ml-3 underline">Back to orders</a>
+      </div>
+
+      <div data-state="ready" class="sticky bottom-0 -mx-4 flex flex-wrap items-center justify-end gap-2 border-t border-slate-200 bg-white px-4 py-3 md:-mx-6 md:px-6">
+        <span id="draft-status" role="status" class="mr-1 text-slate-600"></span>
         <button type="button" id="cancel" class="h-8 rounded border border-slate-300 bg-white px-3 hover:bg-slate-50">Cancel</button>
         <button type="button" id="save-draft" class="h-8 rounded border border-slate-300 bg-white px-3 hover:bg-slate-50">Save draft</button>
-        <button type="submit" id="save" class="h-8 rounded bg-blue-700 px-3 font-medium text-white hover:bg-blue-800">Save order</button>
+        <button type="submit" id="save" class="inline-flex h-8 items-center gap-1.5 rounded bg-blue-700 px-3 font-medium text-white hover:bg-blue-800 aria-disabled:cursor-default aria-disabled:opacity-70">Save order</button>
       </div>
     </form>
   </main>
 </div>
 
 <div id="backdrop" hidden class="fixed inset-0 z-30 bg-slate-900/40"></div>
-<div id="discard" role="alertdialog" aria-modal="true" aria-labelledby="discard-title" aria-describedby="discard-text" hidden class="fixed left-1/2 top-24 z-40 w-[420px] -translate-x-1/2 rounded-lg border border-slate-200 bg-white p-5 shadow-lg">
+<div id="discard" role="alertdialog" aria-modal="true" aria-labelledby="discard-title" aria-describedby="discard-text" hidden class="fixed inset-x-4 top-4 z-40 mx-auto max-h-[calc(100%-2rem)] max-w-[420px] overflow-y-auto rounded-lg border border-slate-200 bg-white p-5 shadow-lg sm:top-24">
   <h2 id="discard-title" class="text-base font-semibold">Discard this order?</h2>
   <p id="discard-text" class="mt-2 text-slate-700">The changes you made are not saved. Save a draft to keep them.</p>
-  <div class="mt-4 flex justify-end gap-2">
+  <div class="mt-4 flex flex-wrap justify-end gap-2">
     <button type="button" id="discard-keep" class="h-8 rounded border border-slate-300 bg-white px-3 hover:bg-slate-50">Keep editing</button>
     <button type="button" id="discard-ok" class="h-8 rounded bg-red-700 px-3 font-medium text-white hover:bg-red-800">Discard</button>
   </div>
 </div>
 
-<div id="toast" role="status" aria-live="polite" class="fixed bottom-20 right-4 z-50"></div>
+<div id="toast" role="status" aria-live="polite" class="fixed right-4 top-20 z-50 max-w-[calc(100%-2rem)]"></div>
 
 <script>
   const LOCALE = 'en-US';
   const CURRENCY = 'USD';
   const VAT_RATE = 0.1;
   const decimals = new Intl.NumberFormat(LOCALE, { style: 'currency', currency: CURRENCY }).resolvedOptions().maximumFractionDigits;
+  const round = (n) => Math.round(n * 10 ** decimals) / 10 ** decimals;
   const fmtAmount = (n) => new Intl.NumberFormat(LOCALE, { minimumFractionDigits: decimals, maximumFractionDigits: decimals }).format(n);
+  const fmtPercent = (n) => new Intl.NumberFormat(LOCALE, { style: 'percent', maximumFractionDigits: 2 }).format(n);
   const fmtTime = (d) => new Intl.DateTimeFormat(LOCALE, { hour: '2-digit', minute: '2-digit', hour12: false }).format(d);
   document.querySelectorAll('.cur').forEach((e) => (e.textContent = CURRENCY));
 
   const PRODUCTS = { 'Steel shelf 120 cm': 89.5, 'Pallet jack 2.5 t': 420, 'Safety gloves (box of 50)': 14.2 };
-  let lines = [{ product: '', qty: 1 }];
-  let dirty = false;
+  let lines = [], nextKey = 0;
+  const newLine = () => ({ key: nextKey++, product: '', qty: '1' }); // qty stays the text the user typed
+  let dirty = false, saving = false, submitted = false, serverError = {};
+  const forced = new URLSearchParams(location.search).get('state'); // ?state=empty|loading|error|save-error
+
   const $ = (id) => document.getElementById(id);
+  // Every value from the URL or from data goes through esc() on its way into HTML, so it shows as text and never runs.
+  const esc = (value) => String(value).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt()};`);
   // An icon from the sprite at the top of <body> (references/icons.md).
-  const icon = (name) => `<svg class="size-4 shrink-0" aria-hidden="true"><use href="#i-${name}"/></svg>`;
-  const announce = (text) => { $('toast').innerHTML = `<div class="rounded-md border border-slate-200 bg-white px-4 py-3 shadow-md">${text}</div>`; setTimeout(() => ($('toast').innerHTML = ''), 6000); };
-
-  function renderLines() {
-    $('lines').innerHTML = lines.map((l, i) => {
-      const price = PRODUCTS[l.product] || 0;
-      return `<tr class="h-10 border-b border-slate-200 last:border-0">
-        <td class="px-3"><label class="sr-only" for="p${i}">Product, line ${i + 1}</label><select id="p${i}" data-line="${i}" data-field="product" class="h-8 w-full rounded border border-slate-300 bg-white px-2"><option value="">Choose a product</option>${Object.keys(PRODUCTS).map((p) => `<option ${p === l.product ? 'selected' : ''}>${p}</option>`).join('')}</select></td>
-        <td class="px-3"><label class="sr-only" for="q${i}">Quantity, line ${i + 1}</label><input id="q${i}" data-line="${i}" data-field="qty" type="number" min="1" step="1" inputmode="numeric" value="${l.qty}" class="tnum h-8 w-full rounded border border-slate-300 px-2 text-right"></td>
-        <td class="tnum px-3 text-right">${fmtAmount(price)}</td>
-        <td class="tnum px-3 text-right">${fmtAmount(price * l.qty)}</td>
-        <td class="px-3 text-right"><button type="button" data-remove="${i}" aria-label="Remove line ${i + 1}" title="${lines.length === 1 ? 'An order needs at least one line' : `Remove line ${i + 1}`}" class="inline-flex h-8 w-8 items-center justify-center rounded hover:bg-slate-100" ${lines.length === 1 ? 'disabled' : ''}>${icon('x')}</button></td>
-      </tr>`;
-    }).join('');
-    const subtotal = lines.reduce((s, l) => s + (PRODUCTS[l.product] || 0) * l.qty, 0);
-    const vat = Math.round(subtotal * VAT_RATE * 100) / 100;
-    $('totals').innerHTML = [['Subtotal', subtotal], [`VAT ${VAT_RATE * 100}%`, vat], ['Total', subtotal + vat]].map(([k, v], i) => `<tr class="h-8 ${i === 2 ? 'font-semibold' : 'text-slate-700'}"><th scope="row" class="text-left font-normal ${i === 2 ? 'font-semibold' : ''}">${k}</th><td class="tnum text-right">${fmtAmount(v)} ${CURRENCY}</td></tr>`).join('');
+  const icon = (name, more = '') => `<svg class="size-4 shrink-0 ${more}" aria-hidden="true"><use href="#i-${name}"/></svg>`;
+  // Controls are updated in place. Lists of records are redrawn with fill(): it leaves unchanged HTML alone and puts
+  // focus back on the control with the same id, so a redraw never drops focus to <body>.
+  function fill(el, html) {
+    if (el.drawn === html) return;
+    const inside = el.contains(document.activeElement), { id } = document.activeElement;
+    el.innerHTML = el.drawn = html;
+    if (inside) ($(id) || document.querySelector('h1')).focus();
   }
+  // One toast at a time: 5 seconds, 10 with Undo. The clock stops while the pointer or focus is in it.
+  let clock, beforeToast;
+  function toast(text, undo) {
+    $('toast').innerHTML = `<div class="flex items-center gap-3 rounded-md border border-slate-200 bg-white py-2 pl-4 pr-2 shadow-md"><span>${esc(text)}</span>${undo ? '<button type="button" id="undo" class="h-6 font-medium text-blue-700 underline">Undo</button>' : ''}<button type="button" id="toast-close" aria-label="Close message" title="Close message" class="inline-flex size-6 shrink-0 items-center justify-center rounded hover:bg-slate-100">${icon('x')}</button></div>`;
+    if (undo) $('undo').onclick = undo;
+    $('toast-close').onclick = closeToast;
+    let left = undo ? 100 : 50;
+    clearInterval(clock);
+    clock = setInterval(() => { if (!$('toast').matches(':hover, :focus-within') && !--left) closeToast(); }, 100);
+  }
+  function closeToast() {
+    clearInterval(clock);
+    const inside = $('toast').contains(document.activeElement);
+    $('toast').innerHTML = '';
+    if (inside) (beforeToast?.offsetParent ? beforeToast : document.querySelector('h1')).focus();
+  }
+  $('toast').addEventListener('focusin', (e) => { if (!$('toast').contains(e.relatedTarget)) beforeToast = e.relatedTarget; });
 
-  function setError(id, message) {
+  // The message for a field's value, or '' when it is fine. Line fields name their rule in data-field.
+  const RULES = {
+    customer: (v) => (v ? '' : 'Choose a customer'),
+    email: (v) => (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v) ? '' : v ? 'Enter an email like name@company.com' : 'Enter the contact email'),
+    address: (v) => (v ? '' : 'Enter the street address'),
+    deliver: (v) => (v ? '' : 'Choose a delivery date'),
+    product: (v) => (v ? '' : 'Choose a product'),
+    qty: (v) => (/^0*[1-9]\d*$/.test(v) ? '' : v ? 'Enter a whole number, 1 or more' : 'Enter a quantity'),
+  };
+  const lineOf = (el) => el.closest('[data-line]')?.dataset.line; // its index, undefined outside the lines
+  const invalid = () => [...document.querySelectorAll('#form [aria-invalid="true"]')];
+  function check(id) {
     const field = $(id), error = $(id + '-error');
-    if (field) field.setAttribute('aria-invalid', message ? 'true' : 'false');
-    if (field) field.classList.toggle('border-red-600', !!message);
-    error.textContent = message || '';
+    if (!error) return;
+    const value = field.value.trim(), line = lineOf(field);
+    let message = RULES[field.dataset.field || id]?.(value) || (serverError.id === id && serverError.value === value ? serverError.message : '');
+    if (message && line) message = `Line ${+line + 1}: ${message}`;
+    field.setAttribute('aria-invalid', !!message);
+    fill(error, message && icon('circle-exclamation-point') + esc(message));
     error.hidden = !message;
+    if (line) error.closest('tr').hidden = !error.parentElement.querySelector(':not([hidden])');
+    showSummary();
   }
-  function validate() {
-    const errors = [];
-    const check = (id, ok, message) => { setError(id, ok ? '' : message); if (!ok) errors.push([id, message]); };
-    check('customer', $('customer').value, 'Choose a customer.');
-    check('email', /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test($('email').value), $('email').value ? 'Enter an email like name@company.com.' : 'Enter the contact email.');
-    check('address', $('address').value.trim(), 'Enter the street address.');
-    check('deliver', $('deliver').value, 'Choose a delivery date.');
-    const hasLine = lines.some((l) => l.product && l.qty > 0);
-    $('lines-error').hidden = hasLine;
-    $('lines-error').textContent = hasLine ? '' : 'Add at least one product.';
-    if (!hasLine) errors.push(['p0', 'Add at least one product.']);
-    return errors;
+  // After a failed Save, three or more errors get a summary with a link to each field; it shrinks as they are fixed.
+  function showSummary() {
+    const fields = submitted ? invalid() : [];
+    fill($('summary'), fields.length < 3 ? '' : `<div class="mt-4 max-w-2xl rounded-md border border-red-200 bg-red-50 px-4 py-3 text-red-800"><p class="flex items-center gap-2 font-medium">${icon('circle-exclamation-point')}${fields.length} fields need attention</p><ul class="mt-1 list-disc pl-10">${fields.map((el) => `<li><a href="#${el.id}" class="inline-flex min-h-6 items-center underline">${lineOf(el) ? '' : el.labels[0].firstChild.data.trim() + ': '}${esc($(el.id + '-error').textContent)}</a></li>`).join('')}</ul></div>`);
   }
 
-  $('form').addEventListener('input', () => { dirty = true; $('draft-status').textContent = 'Unsaved changes'; });
-  $('lines').addEventListener('change', (e) => {
-    const el = e.target.closest('[data-line]');
-    if (!el) return;
-    const l = lines[Number(el.dataset.line)];
-    l[el.dataset.field] = el.dataset.field === 'qty' ? Math.max(1, Number(el.value) || 1) : el.value;
-    renderLines();
+  // Lines are redrawn only when one is added or removed. Amounts follow every keystroke in place, so the inputs stay.
+  function drawLines() {
+    const wrong = invalid().map((el) => el.id);
+    fill($('lines'), lines.map((l, i) => `<tr data-line="${i}" class="h-10 border-t border-slate-200 first:border-t-0">
+        <td class="px-3"><label class="sr-only" for="p${l.key}">Product, line ${i + 1}</label><select id="p${l.key}" data-field="product" required aria-describedby="p${l.key}-error" class="h-8 w-full rounded border border-slate-300 bg-white px-2"><option value="">Choose a product</option>${Object.keys(PRODUCTS).map((p) => `<option ${p === l.product ? 'selected' : ''}>${esc(p)}</option>`).join('')}</select></td>
+        <td class="px-3"><label class="sr-only" for="q${l.key}">Quantity, line ${i + 1}</label><input id="q${l.key}" data-field="qty" inputmode="numeric" required aria-describedby="q${l.key}-error" value="${esc(l.qty)}" class="tnum h-8 w-full rounded border border-slate-300 px-2 text-right"></td>
+        <td class="tnum px-3 text-right" id="price${l.key}"></td>
+        <td class="tnum px-3 text-right" id="amount${l.key}"></td>
+        <td class="px-3 text-right"><button type="button" data-remove aria-label="Remove line ${i + 1}" title="Remove line ${i + 1}" class="inline-flex h-8 w-8 items-center justify-center rounded hover:bg-slate-100">${icon('x')}</button></td>
+      </tr>
+      <tr hidden><td colspan="5" class="px-3 pb-2 text-red-700"><p id="p${l.key}-error" class="flex items-center gap-1" hidden></p><p id="q${l.key}-error" class="flex items-center gap-1" hidden></p></td></tr>`).join('')
+      || `<tr><td colspan="5" class="px-6 py-8 text-center"><svg class="mx-auto mb-3 block size-10 text-slate-400" aria-hidden="true"><use href="#i-shopping-cart"/></svg><p class="font-medium">No lines yet</p><button type="button" data-add-line class="mt-3 h-8 rounded border border-slate-300 bg-white px-3 hover:bg-slate-50">Add the first line</button></td></tr>`);
+    $('add-line').hidden = !lines.length;
+    fill($('lines-error'), '');
+    wrong.forEach(check);
+    drawAmounts();
+  }
+  function drawAmounts() {
+    let subtotal = 0;
+    for (const { key, product, qty } of lines) {
+      const price = PRODUCTS[product], amount = price && !RULES.qty(qty.trim()) ? round(price * qty) : 0;
+      $('price' + key).textContent = price ? fmtAmount(price) : '—';
+      $('amount' + key).textContent = amount ? fmtAmount(amount) : '—';
+      subtotal += amount;
+    }
+    const vat = round(subtotal * VAT_RATE);
+    fill($('totals'), [['Subtotal', subtotal], [`VAT ${fmtPercent(VAT_RATE)}`, vat], ['Total', subtotal + vat]].map(([k, v], i) => `<tr class="h-8 ${i === 2 ? 'font-semibold' : 'text-slate-700'}"><th scope="row" class="text-left font-normal ${i === 2 ? 'font-semibold' : ''}">${k}</th><td class="tnum text-right">${fmtAmount(v)} ${CURRENCY}</td></tr>`).join(''));
+  }
+  function addLine(line = newLine(), at = lines.length) {
+    lines.splice(at, 0, line);
+    drawLines();
+    $('p' + line.key).focus();
+  }
+  function setDirty(on, status = 'Unsaved changes') {
+    dirty = on;
+    fill($('draft-status'), (on ? '<span class="mr-1.5 inline-block size-1.5 rounded-full bg-amber-500" aria-hidden="true"></span>' : '') + status);
+  }
+
+  $('form').addEventListener('click', (e) => {
+    if (e.target.closest('[data-add-line]')) { setDirty(true); addLine(); }
+    if (!e.target.closest('[data-remove]')) return;
+    const at = +lineOf(e.target), [line] = lines.splice(at, 1), blank = newLine();
+    setDirty(true);
+    if (!lines.length) lines.push(blank); // removing the only line clears it
+    drawLines();
+    (lines[at] ? $('p' + lines[at].key) : $('add-line')).focus();
+    toast(`Line ${at + 1} removed.`, line.product && (() => {
+      if (!blank.product) lines = lines.filter((l) => l !== blank);
+      setDirty(true);
+      addLine(line, at);
+      closeToast();
+    }));
   });
-  $('lines').addEventListener('click', (e) => {
-    const b = e.target.closest('[data-remove]');
-    if (!b) return;
-    lines.splice(Number(b.dataset.remove), 1);
-    dirty = true;
-    renderLines();
-    announce(`Line removed. ${lines.length} line${lines.length === 1 ? '' : 's'} left.`);
+  $('form').addEventListener('input', ({ target }) => {
+    setDirty(true);
+    if (lineOf(target)) { lines[lineOf(target)][target.dataset.field] = target.value; drawAmounts(); }
+    if (target.getAttribute('aria-invalid') === 'true') check(target.id); // a wrong field is checked again on every keystroke
   });
-  $('add-line').addEventListener('click', () => { lines.push({ product: '', qty: 1 }); renderLines(); $('p' + (lines.length - 1)).focus(); });
+  // Fields are checked when they lose focus. If a mouse press took the focus, the message waits until the click is done:
+  // it pushes the page down, and the button would move away from the pointer.
+  let pressed = false, waiting = [];
+  $('form').addEventListener('focusout', ({ target }) => {
+    if (pressed) waiting.push(target.id);
+    else if (document.hasFocus()) check(target.id);
+  });
+  addEventListener('mousedown', () => { pressed = true; }, true);
+  for (const type of ['mouseup', 'dragend', 'keydown']) addEventListener(type, () => setTimeout(() => { pressed = false; waiting.splice(0).forEach(check); }), true);
 
   $('form').addEventListener('submit', (e) => {
     e.preventDefault();
-    const errors = validate();
-    if (errors.length) {
-      $('summary-count').textContent = errors.length === 1 ? '1 problem' : `${errors.length} problems`;
-      $('summary-list').innerHTML = errors.map(([id, m]) => `<li><a href="#${id}" class="underline">${m}</a></li>`).join('');
-      $('summary').hidden = false;
-      $('summary').focus();
-      return;
-    }
-    $('summary').hidden = true;
-    $('save').disabled = true;
-    $('save').textContent = 'Saving…';
-    setTimeout(() => { dirty = false; $('save').disabled = false; $('save').textContent = 'Save order'; $('draft-status').textContent = ''; announce('Order SO-1049 created for ' + $('customer').value + '.'); }, 600);
+    if (saving) return;
+    submitted = true;
+    serverError = {};
+    [...e.target.elements].forEach((el) => check(el.id));
+    if (!lines.length) fill($('lines-error'), icon('circle-exclamation-point') + 'Add at least one line');
+    if (invalid().length || !lines.length) return (invalid()[0] || $('lines').querySelector('button')).focus();
+    setSaving(true);
+    setDirty(false, 'Saving…');
+    setTimeout(() => {
+      setSaving(false);
+      if (forced !== 'save-error') {
+        submitted = false;
+        if (!dirty) setDirty(false, '');
+        return toast(`Order SO-1049 created for ${$('customer').value}`);
+      }
+      // A failed save keeps every value and shows the server's error at its field.
+      serverError = { id: 'deliver', value: $('deliver').value, message: 'The warehouse is closed on this date. Choose another date' };
+      setDirty(true);
+      check('deliver');
+      $('deliver').focus();
+    }, 600);
   });
-  $('summary').addEventListener('click', (e) => { const a = e.target.closest('a'); if (a) { e.preventDefault(); $(a.getAttribute('href').slice(1)).focus(); } });
-  $('save-draft').addEventListener('click', () => { dirty = false; $('draft-status').textContent = `Draft saved ${fmtTime(new Date())}`; announce('Draft saved. It stays in Draft until you save the order.'); });
+  // aria-disabled, unlike disabled, keeps focus on Save; a second press does nothing.
+  function setSaving(on) {
+    saving = on;
+    $('save').setAttribute('aria-disabled', on);
+    $('save').innerHTML = (on ? icon('loader-circle', 'animate-spin motion-reduce:animate-none') : '') + 'Save order';
+  }
+  $('summary').addEventListener('click', (e) => { const a = e.target.closest('a'); if (a) { e.preventDefault(); $(a.hash.slice(1)).focus(); } });
+  $('save-draft').addEventListener('click', () => setDirty(false, `Draft saved ${fmtTime(new Date())}`));
 
   const closeDiscard = () => { $('backdrop').hidden = $('discard').hidden = true; $('page-content').inert = false; $('cancel').focus(); };
   $('cancel').addEventListener('click', () => { if (!dirty) { history.back(); return; } $('backdrop').hidden = $('discard').hidden = false; $('page-content').inert = true; $('discard-keep').focus(); });
-  // The two demo actions form a single Tab cycle while the confirmation is open.
+  // The dialog has two buttons, so Tab and Shift+Tab both go to the other one. With more controls, cycle from the last to the first.
   $('discard').addEventListener('keydown', (e) => {
-    if (e.key !== 'Tab') return;
-    const first = $('discard-keep'), last = $('discard-ok');
-    const from = e.shiftKey ? first : last;
-    if (document.activeElement !== from) return;
-    e.preventDefault();
-    (e.shiftKey ? last : first).focus();
+    if (e.key === 'Tab') { e.preventDefault(); $(e.target.id === 'discard-ok' ? 'discard-keep' : 'discard-ok').focus(); }
   });
   $('discard-keep').addEventListener('click', closeDiscard);
   $('discard-ok').addEventListener('click', () => { dirty = false; closeDiscard(); history.back(); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('discard').hidden) closeDiscard(); });
-  window.addEventListener('beforeunload', (e) => { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
+  window.addEventListener('beforeunload', (e) => { if (dirty || saving) { e.preventDefault(); e.returnValue = ''; } });
+  $('retry').addEventListener('click', () => { location.search = ''; });
 
-  renderLines();
+  // Below 768px the sidebar is a popover: the browser opens it from the menu button and closes it on Escape or a click outside.
+  $('sidebar').addEventListener('beforetoggle', (e) => { $('main').inert = e.newState === 'open'; });
+  $('sidebar').addEventListener('click', (e) => { if (e.target.closest('a')) $('sidebar').hidePopover(); });
+
+  $('skeleton').innerHTML = ['w-80', 'w-80', 'w-56', 'w-full', 'w-44', 'w-full'].map((w) => `<div class="h-3 w-24 rounded bg-slate-200"></div><div class="mb-5 mt-2 h-8 ${w} max-w-full rounded bg-slate-200"></div>`).join('');
+  const state = forced === 'loading' || forced === 'error' ? forced : 'ready';
+  document.querySelectorAll('[data-state]').forEach((e) => (e.hidden = e.dataset.state !== state));
+  if (forced !== 'empty') lines.push(newLine());
+  drawLines();
 </script>
 </body>
 </html>
