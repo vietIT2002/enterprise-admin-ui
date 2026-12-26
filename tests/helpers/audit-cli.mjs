@@ -1,0 +1,244 @@
+// Shared by the tests/audit-cli*.test.mjs files: runs scripts/audit-cli.mjs as a child process, as an agent would run it,
+// and serves the pages those tests audit. The tests are split over several files so that they run side by side.
+// The browser is Playwright's Chromium when it is installed (CI), else whatever the CLI finds on the machine.
+import { after, before } from 'node:test';
+import { execFile } from 'node:child_process';
+import { existsSync, mkdtempSync, readFileSync, readdirSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { chromium } from 'playwright';
+import { ROOT } from '../../tools/build-adapters.mjs';
+import { FIXTURES } from '../fixture-pages.mjs';
+
+export const CLI = join(ROOT, 'skills/enterprise-admin-ui/scripts/audit-cli.mjs');
+export const CLEAN = join(FIXTURES, 'list-clean.html');
+export const ENV = { ...process.env };
+try {
+  if (existsSync(chromium.executablePath())) ENV.CHROME_PATH = chromium.executablePath();
+} catch {
+  // Playwright's Chromium is not installed: the CLI looks for a browser itself.
+}
+
+export const POSIX = process.platform !== 'win32';
+export const FAKE_BROWSER = join(ROOT, 'tests/helpers/fake-browser.mjs');
+// Each test that looks at the temp profiles gives its CLI child a temp folder of its own, so a profile that another test
+// file's browser run leaves in the shared temp folder (node --test runs files in parallel) is never seen here.
+export const profilesIn = (dir) => readdirSync(dir).filter((name) => name.startsWith('eaui-audit-'));
+export const ownTmp = () => {
+  const dir = mkdtempSync(join(tmpdir(), 'eaui-own-tmp-'));
+  return { dir, env: { TEMP: dir, TMP: dir, TMPDIR: dir } };
+};
+
+// The CLI gives each page, state and check --timeout seconds (90 by default) and prints only when it is done. A run
+// with --states or --checks opens several tabs, so it gets 30 s per step here and 180 s in all. Then a stalled step
+// reports itself ("did not finish within 30 s") before this kills the run, and the test shows which one it was.
+const STEP_TIMEOUT = ['--timeout', '30'];
+
+export function run(args, { cwd = ROOT, timeout = 180000, cli = CLI, env = {} } = {}) {
+  const steps = (args.includes('--states') || args.includes('--checks')) && !args.includes('--timeout');
+  const argv = steps ? [...args, ...STEP_TIMEOUT] : args;
+  const started = Date.now();
+  return new Promise((resolve) => {
+    execFile(process.execPath, [cli, ...argv], { cwd, env: { ...ENV, ...env }, timeout, maxBuffer: 32 * 1024 * 1024 }, (err, stdout, stderr) => {
+      const ms = Date.now() - started;
+      const killed = Boolean(err && err.killed);
+      const note = killed ? `[killed after ${ms} ms with no answer]\n` : '';
+      resolve({ code: err ? err.code : 0, killed, stdout, stderr, output: note + stdout + stderr, ms });
+    });
+  });
+}
+
+const BASE_STYLE = `[hidden]{display:none!important} html{font:14px/20px system-ui,sans-serif;color:#0f172a;background:#fff} body{margin:0} main{padding:16px 24px} h1{font-size:20px;line-height:28px;font-weight:600;margin:0 0 16px}`;
+export const html = (body, style = '') => `<!doctype html><html lang="vi-VN"><head><meta charset="utf-8"><title>t</title><style>${BASE_STYLE}${style}</style></head><body><main>${body}</main></body></html>`;
+
+function statePage(withStates) {
+  const rows = ['Công ty Minh Phát', 'Cửa hàng An Bình', 'Nhà thuốc Hoà Hảo']
+    .map((name, i) => `<tr><td><a href="#DH-104${i}">DH-104${i}</a></td><td>${name}</td><td>0${i + 2}/11/2026</td></tr>`)
+    .join('');
+  const table = `<table><thead><tr><th>Mã đơn</th><th>Khách hàng</th><th>Ngày đặt</th></tr></thead><tbody>${rows}</tbody></table>`;
+  const states = withStates
+    ? `var state = new URLSearchParams(location.search).get('state');
+       if (state === 'loading') slot.innerHTML = '<div aria-busy="true"><div style="height:40px;background:#f1f5f9"></div><div style="height:40px;background:#f1f5f9"></div></div>';
+       else if (state === 'empty') slot.innerHTML = '<p>Chưa có đơn hàng nào.</p><button type="button">Tạo đơn hàng</button>';
+       else if (state === 'error') slot.innerHTML = '<div role="alert">Không tải được danh sách đơn hàng.</div><button type="button">Thử lại</button>';
+       else slot.innerHTML = ${JSON.stringify(table)};`
+    : `slot.innerHTML = ${JSON.stringify(table)};`;
+  return html(
+    `<h1>Đơn hàng</h1><button type="button">Tạo đơn hàng</button><div id="slot"></div><script>var slot = document.getElementById('slot'); ${states}</script>`,
+    'button{font:inherit;height:32px;padding:0 12px} table{border-collapse:collapse;margin-top:12px} th,td{height:40px;padding:0 12px;text-align:left;white-space:nowrap} a{color:#1d4ed8}'
+  );
+}
+
+// A detail page: label–value fields (a row header and one value, as SKILL.md asks) and a list of order lines that
+// follows ?state=. The fields stay in every state; only the lines empty, load or fail. rowHeaders: the lines' first
+// column is a row header too, so a data row with a row header still counts as a data row.
+function detailStatePage({ rowHeaders = false, ignoreState = false } = {}) {
+  const fields = [['Customer', 'Minh Phat'], ['Channel', 'Online'], ['Payment terms', 'Net 30']]
+    .map(([k, v]) => `<tr><th scope="row">${k}</th><td>${v}</td></tr>`)
+    .join('');
+  const cell = rowHeaders ? 'th scope="row"' : 'td';
+  const lines = `<table><thead><tr><th>Product</th><th>Qty</th><th>Amount</th></tr></thead><tbody><tr><${cell}>Paper A4</${cell.split(' ')[0]}><td>10</td><td>650.000</td></tr><tr><${cell}>Ink</${cell.split(' ')[0]}><td>2</td><td>480.000</td></tr></tbody></table>`;
+  return html(
+    `<h1>Order SO-1043</h1><table><tbody>${fields}</tbody></table><h2>Lines</h2><div id="slot"></div>
+<script>var slot = document.getElementById('slot'); var state = ${ignoreState ? 'null' : "new URLSearchParams(location.search).get('state')"};
+if (state === 'loading') slot.innerHTML = '<div aria-busy="true"><div style="height:40px;background:#f1f5f9"></div></div>';
+else if (state === 'empty') slot.innerHTML = '<p>No lines yet.</p><button type="button">Add line</button>';
+else if (state === 'error') slot.innerHTML = '<div role="alert">Lines could not be loaded.</div><button type="button">Retry</button>';
+else slot.innerHTML = ${JSON.stringify(lines)};</script>`,
+    'button{font:inherit;height:32px;padding:0 12px} table{border-collapse:collapse;margin-top:12px} th,td{height:40px;padding:0 12px;text-align:left;white-space:nowrap}'
+  );
+}
+
+// A list page that does what --checks looks for, with no special markup: a search that empties the table, says so and
+// updates "3 orders"; Export with its count; print CSS that hides the shell; Delete that opens a dialog; a status
+// region. Each option breaks one part. native: Delete asks with the browser's confirm() instead of a dialog. api: a
+// delete also sends DELETE /api/orders/<id> to the test server, which records it in `mutations`. beacon: it also
+// sends GET /api/beacon?delete=<id>, which --disposable does not block; the server records it in `beacons`.
+function checksPage({ count = true, exportCount = true, confirmDelete = true, native = false, printCss = true, live = true, noResults = true, api = false, beacon = false } = {}) {
+  const data = JSON.stringify([{ id: 'SO-1', c: 'Minh Phat' }, { id: 'SO-2', c: 'Hoa Binh' }, { id: 'SO-3', c: 'An Khang' }]);
+  const send = (api ? "fetch('/api/orders/' + id, { method: 'DELETE' });" : '') + (beacon ? "fetch('/api/beacon?delete=' + id);" : '');
+  const onDelete = native
+    ? `if (confirm('Delete order ' + id + '?')) { ${send} b.closest('tr').remove(); }`
+    : confirmDelete
+      ? "pending = id; document.getElementById('dlg').hidden = false; document.getElementById('cancel').focus();"
+      : `${send} b.closest('tr').remove();`;
+  return html(
+    `<nav aria-label="Order views"><a href="#all">All orders</a></nav>
+<h1>Orders</h1>
+<button type="button">Print</button>
+<button type="button">${exportCount ? 'Export <span id="ec">3</span> orders' : 'Export'}</button>
+<input type="search" id="q" aria-label="Search orders">
+${count ? '<p><span id="n">3</span> orders</p>' : ''}
+<table><thead><tr><th>Order</th><th>Customer</th><th>Actions</th></tr></thead><tbody id="rows"></tbody></table>
+<div id="none" hidden>${noResults ? '<p>No orders match this search</p><button type="button" id="clear">Clear search</button>' : ''}</div>
+${live ? '<div role="status" id="live"></div>' : ''}
+<div role="alertdialog" aria-modal="true" aria-labelledby="dt" id="dlg" hidden><h2 id="dt">Delete order?</h2><button type="button" id="cancel">Cancel</button><button type="button" id="really">Delete order</button></div>
+<script>
+var data = ${data};
+var pending = null;
+document.getElementById('really').addEventListener('click', function () { var id = pending; ${send} document.getElementById('dlg').hidden = true; });
+function render(list) {
+  document.getElementById('rows').innerHTML = list.map(function (r) { return '<tr><td>' + r.id + '</td><td>' + r.c + '</td><td><button type="button" class="del" data-id="' + r.id + '">Delete</button></td></tr>'; }).join('');
+  if (document.getElementById('n')) document.getElementById('n').textContent = list.length;
+  if (document.getElementById('ec')) document.getElementById('ec').textContent = list.length;
+  document.getElementById('none').hidden = list.length > 0;
+  document.querySelectorAll('.del').forEach(function (b) { b.addEventListener('click', function () { var id = b.getAttribute('data-id'); ${onDelete} }); });
+}
+render(data);
+document.getElementById('q').addEventListener('input', function (e) { var q = e.target.value.toLowerCase(); render(data.filter(function (r) { return (r.id + r.c).toLowerCase().indexOf(q) >= 0; })); });
+</script>`,
+    `${printCss ? '@media print { nav, button, input { display: none !important } }' : ''} button,input{font:inherit;height:32px;padding:0 12px} table{border-collapse:collapse;margin-top:12px} th,td{height:40px;padding:0 12px;text-align:left;white-space:nowrap}`
+  );
+}
+
+const PAGES = {
+  '/detail-states': () => detailStatePage(),
+  '/detail-stateless-row-headers': () => detailStatePage({ rowHeaders: true, ignoreState: true }),
+  '/checks': () => checksPage(),
+  '/checks-no-count': () => checksPage({ count: false }),
+  '/checks-no-message': () => checksPage({ noResults: false }),
+  '/checks-export': () => checksPage({ exportCount: false }),
+  '/checks-print': () => checksPage({ printCss: false }),
+  '/checks-no-confirm': () => checksPage({ confirmDelete: false }),
+  '/checks-native': () => checksPage({ native: true }),
+  '/checks-no-live': () => checksPage({ live: false }),
+  // The same pages backed by the test server's /api: Delete at once, after a dialog, or after the browser's confirm().
+  '/checks-api-now': () => checksPage({ confirmDelete: false, api: true }),
+  '/checks-api-beacon': () => checksPage({ confirmDelete: false, api: true, beacon: true }),
+  '/checks-api-dialog': () => checksPage({ api: true }),
+  '/checks-api-native': () => checksPage({ native: true, api: true }),
+  // Nothing to search, export, print or delete: those checks are not verified. A status region is still needed.
+  '/checks-settings': () => html('<h1>Clinic settings</h1><form><label>Clinic name <input value="An Khang"></label></form><div role="status"></div>'),
+  // The same page with an audit-clean title, for tests of the exit code.
+  '/checks-settings-clean': () => html('<h1>Clinic settings</h1><form><label>Clinic name <input value="An Khang"></label></form><div role="status"></div>', 'h1{font-size:14px}'),
+  // Removing a form line or a filter chip is undone in place and needs no confirmation.
+  '/checks-remove-line': () =>
+    html('<h1>New order</h1><button type="button" aria-label="Remove line 1" onclick="this.remove()">×</button><button type="button" onclick="this.remove()">Remove filter: Online</button><div role="status"></div>'),
+  // A deep route whose script fetches /api/echo-cookie: the page shows the cookie the server received.
+  '/deep/a/b': () => html('<h1>Deep</h1><p id="echo">pending</p><script>fetch("/api/echo-cookie").then(function (r) { return r.text(); }).then(function (t) { document.getElementById("echo").textContent = t; });</script>'),
+  '/clean': () => readFileSync(CLEAN, 'utf8'),
+  '/new': () => readFileSync(CLEAN, 'utf8'),
+  '/login-page': () => readFileSync(CLEAN, 'utf8'),
+  '/js-redirect': () => readFileSync(CLEAN, 'utf8').replace('</body>', "<script>addEventListener('load', () => setTimeout(() => location.replace('/login-page'), 50))</script></body>"),
+  // The only issue: one ALL-CAPS label, a warning.
+  '/caps': () => html('<h1>Tổng quan</h1><p><span style="text-transform:uppercase">Trạng thái</span> của kho Hà Nội hôm nay.</p>'),
+  // Mock data: a skeleton for 300 ms, then a table whose amounts are left-aligned (an error the audit must see).
+  '/skeleton': () =>
+    html(
+      '<h1>Đơn hàng</h1><div id="slot"><div aria-busy="true" style="height:40px;background:#f1f5f9"></div></div>' +
+        `<script>setTimeout(function () { document.getElementById('slot').innerHTML = '<table><thead><tr><th>Khách hàng</th><th style="width:240px">Tổng tiền</th></tr></thead><tbody><tr><td>Minh Phát</td><td>1.250.000</td></tr><tr><td>An Bình</td><td>980.000</td></tr></tbody></table>'; }, 300);</script>`,
+      'table{border-collapse:collapse} th,td{height:40px;padding:0 12px;text-align:left;white-space:nowrap}'
+    ),
+  // Never settles: a skeleton that stays and a clock that ticks every 100 ms.
+  '/never': () =>
+    html('<h1>Đơn hàng</h1><div aria-busy="true" style="height:40px;background:#f1f5f9"></div><p id="clock">0</p><script>var n = 0; setInterval(function () { document.getElementById("clock").textContent = String(++n); }, 100);</script>'),
+  // Mock data behind a text placeholder, after 1 s: the benchmark waits for network idle (+500 ms) and sees the table.
+  '/late': () =>
+    html(
+      '<h1>Đơn hàng</h1><div id="slot"><p>Đang tải dữ liệu…</p></div>' +
+        `<script>setTimeout(function () { document.getElementById('slot').innerHTML = '<table><thead><tr><th>Khách hàng</th><th style="width:240px">Tổng tiền</th></tr></thead><tbody><tr><td>Minh Phát</td><td>1.250.000</td></tr><tr><td>An Bình</td><td>980.000</td></tr></tbody></table>'; }, 1000);</script>`,
+      'table{border-collapse:collapse} th,td{height:40px;padding:0 12px;text-align:left;white-space:nowrap}'
+    ),
+  // Clean in the benchmark's light 1440×900 screen; fails in dark mode (contrast) or on an 800×600 screen (ALL CAPS).
+  '/media': () =>
+    html(
+      '<h1>Tổng quan</h1><p>Mọi chỉ số của kho Hà Nội đều bình thường.</p>' +
+        `<script>if (screen.width < 1440) document.querySelector('main').insertAdjacentHTML('beforeend', '<p style="text-transform:uppercase">Màn hình hẹp</p>');</script>`,
+      '@media (prefers-color-scheme: dark) { html { background: #000; color: #1f2937 } }'
+    ),
+  '/alert': () => html('<h1>Tổng quan</h1><p>Mọi chỉ số của kho Hà Nội đều bình thường.</p><script>alert("Xin chào");</script>'),
+  // A script that never yields once the page has loaded.
+  '/busy': () => html('<h1>Tổng quan</h1><p>Đang tính toán.</p><script>addEventListener("load", function () { setTimeout(function () { for (;;) {} }, 0); });</script>'),
+  // The Tailwind Play CDN fails to load (here: a 404), so the page has none of its styles.
+  '/tailwind': () => html('<h1>Tổng quan</h1><p>Mọi chỉ số đều bình thường.</p><script src="/cdn.tailwindcss.com/3.4.17"></script>'),
+  // The same failed CDN, with Tailwind's base styles from a prebuilt stylesheet (as the page templates link templates.css).
+  '/tailwind-prebuilt': () =>
+    html('<h1>Tổng quan</h1><p>Mọi chỉ số đều bình thường.</p><script src="/cdn.tailwindcss.com/3.4.17" async></script>', '*,:after,:before{--tw-border-spacing-x:0;--tw-ring-offset-width:0px}'),
+  // Mock data with every state reachable through ?state=, as SKILL.md asks; and the same page without them.
+  // An image that never loads, so the load event never fires.
+  '/slow-load': () => html('<h1>Tổng quan</h1><p>Mọi chỉ số đều bình thường.</p><img src="/hang" alt="" width="1" height="1">'),
+  '/stateful': () => statePage(true),
+  '/stateless': () => statePage(false),
+  // Two pages of one origin: the first stores a value, the second shows an ALL-CAPS notice when it can read it.
+  '/store-a': () => html('<h1>Tổng quan</h1><p>Mọi chỉ số đều bình thường.</p><script>localStorage.setItem("eaui", "1"); document.cookie = "eaui=1; path=/";</script>'),
+  '/store-b': () =>
+    html(
+      '<h1>Tổng quan</h1><p>Mọi chỉ số đều bình thường.</p>' +
+        `<script>if (localStorage.getItem('eaui') || document.cookie.indexOf('eaui=') >= 0) document.querySelector('main').insertAdjacentHTML('beforeend', '<p style="text-transform:uppercase">Dữ liệu cũ</p>');</script>`
+    ),
+};
+
+let server;
+export let base; // set once the server listens
+// Every request to /api other than GET, HEAD and OPTIONS that reached the server, as "DELETE /api/orders/SO-1".
+export const mutations = [];
+// Every GET /api/beacon request that reached the server, as "/api/beacon?delete=SO-1": proof that a click was made.
+export const beacons = [];
+
+before(async () => {
+  server = createServer((req, res) => {
+    const path = new URL(req.url, 'http://localhost').pathname; // ?state= and other parameters are for the page's script
+    if (path === '/hang') return; // never answers, so a page with <img src="/hang"> never fires its load event
+    if (path === '/api/echo-cookie') {
+      const m = /(?:^|;s*)a=([^;]*)/.exec(req.headers.cookie || '');
+      return res.writeHead(200, { 'content-type': 'text/plain' }).end(m ? 'echo:' + m[1] : 'echo:none');
+    }
+    if (path.startsWith('/api/')) {
+      if (path === '/api/beacon') beacons.push(`${path}${new URL(req.url, 'http://localhost').search}`);
+      if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method)) mutations.push(`${req.method} ${path}`);
+      return res.writeHead(204).end();
+    }
+    if (path === '/old') return res.writeHead(302, { location: '/new' }).end();
+    const page = PAGES[path];
+    if (!page) return res.writeHead(404, { 'content-type': 'text/plain' }).end('Not found');
+    res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }).end(page());
+  });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  base = `http://127.0.0.1:${server.address().port}`;
+});
+
+after(() => {
+  server.closeAllConnections(); // the /hang requests stay open otherwise
+  return new Promise((resolve) => server.close(resolve));
+});
