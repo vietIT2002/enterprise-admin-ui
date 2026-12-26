@@ -112,10 +112,12 @@ Baseline without this skill: there was no print stylesheet, so the sidebar and b
 /* The DRAFT or CANCELLED mark: in the sheet, not in the page header, so it prints */
 .sheet { position: relative; }
 .sheet-mark {
-  position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none;
+  position: absolute; top: 50%; left: 50%; pointer-events: none; white-space: nowrap;
   font-size: 96px; font-weight: 700; letter-spacing: 0.1em; color: rgb(100 116 139 / 0.3);
-  transform: rotate(-30deg);
+  transform: translate(-50%, -50%) rotate(-30deg);
 }
+/* fixed repeats the mark on every printed page; absolute marks only the page the middle of the sheet falls on */
+@media print { .sheet-mark { position: fixed; } }
 ```
 
 ```html
