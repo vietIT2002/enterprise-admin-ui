@@ -80,7 +80,7 @@ Baseline without this skill: bulk deletes confirmed with a count (2/2), but dele
 5. **Typed name for severe actions** only: deleting a workspace, a company, all data of a tenant, or anything in the Danger zone. The destructive button enables when the typed text matches the name exactly; show the name to copy.
 6. **Prefer undo for reversible actions**: archive, move to trash, remove a line, unassign. Perform the action at once and show a toast "Customer archived" with `Undo` for 10 seconds. No dialog [NN/g].
 7. **Block with a reason when the action cannot be done:** "Can't delete warehouse Hà Nội: 38 products still hold stock." Offer the next step (View products), not just a refusal.
-8. After confirming, the button shows a spinner while the request runs; on failure the dialog stays open with an inline error. Radix closes the dialog on `AlertDialogAction` click, so an async confirm uses `onClick={(e) => { e.preventDefault(); void confirm() }}` and closes it on success.
+8. After confirming, the button shows a spinner while the request runs; on failure the dialog stays open with an inline error. Until the answer is there, Esc, Cancel and a click outside do nothing. Otherwise the dialog can close first, and the error is written where nobody sees it. Radix closes the dialog on `AlertDialogAction` click, so an async confirm uses `onClick={(e) => { e.preventDefault(); void confirm() }}` and closes it on success.
 9. After success, a toast names what was done; focus moves to the heading of the page or the next row, never to `<body>`.
 
 ## Long jobs

@@ -300,6 +300,15 @@ export function stateUrl(url, state) {
   return u.href;
 }
 
+// How often each action's name appears, with every number in it read as #: the tab "All 52" that became "All 0" is the
+// same tab, not an action of the empty state.
+const withoutNumbers = (name) => name.replace(/\d[\d.,\s]*\d|\d/g, '#');
+function tally(actions) {
+  const counts = {};
+  for (const [name, count] of Object.entries(actions)) counts[withoutNumbers(name)] = (counts[withoutNumbers(name)] || 0) + count;
+  return counts;
+}
+
 // Compares a state's snapshot with the page's own (both from snapshotInPage): the state must change the page, and
 // show what SKILL.md asks of it. Returns { state, ok, problems: string[], details }.
 export function checkState(state, base, snap) {
@@ -309,7 +318,8 @@ export function checkState(state, base, snap) {
   if (state === 'empty') {
     if (snap.rows > 0) problems.push(`${snap.rows} data row${snap.rows === 1 ? '' : 's'} still show`);
     // Its own action: a name that is new, or one that now appears more often (the header's "Create order" plus the empty state's).
-    const own = Object.keys(snap.actions).filter((name) => snap.actions[name] > (base.actions[name] || 0));
+    const [before, now] = [tally(base.actions), tally(snap.actions)];
+    const own = Object.keys(snap.actions).filter((name) => now[withoutNumbers(name)] > (before[withoutNumbers(name)] || 0));
     if (own.length) details.actions = own;
     else problems.push('no action of its own, such as "Create order" or "Clear filters"');
   } else if (state === 'error') {

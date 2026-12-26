@@ -97,6 +97,10 @@ Baseline without this skill: the generated dashboards had no loading, empty or e
 | Error | What failed and a Retry button inside the widget; the other widgets keep their data |
 | Stale | Keep the last values and show "Updated 16:12 · Retry" [inferred] |
 
+Skeletons are for the first load. A refresh, by hand or on a timer, keeps the values on screen until the new ones arrive, and a failed one leaves them there with their time.
+
+A timed refresh changes text and numbers in place. It does not redraw a field, a menu or a row that has focus, because the caret jumps and typed text is lost. It does not wait for the focus to leave either: a countdown that stops while somebody uses a filter shows a wrong time.
+
 Fix the widget's height while loading so the layout does not jump [inferred]. Past 10 seconds, show text with progress instead of a skeleton [NN/g].
 
 ## Number formatting
