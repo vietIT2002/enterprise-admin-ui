@@ -25,6 +25,7 @@ Read this when you build a create/edit form, a settings section, a line-item edi
 - Mark required fields with `*` after the label (`<span aria-hidden="true">*</span>`) and say "* Required" once under the form title. Side labels are acceptable only in dense read-only views [NN/g, Fiori] `[inferred]`.
 - Size each field to its content: postal code `w-28`, date `w-40`, phone `w-56`, name or email full column width (`max-w-xl`). Equal-width fields everywhere hide which input is short [Carbon].
 - Use the input type that matches the value: `type="email"`, `type="tel"`, `type="url"`, `type="date"` (or the project's date picker). `inputmode` alone does not give autofill or the right mobile keyboard everywhere (audit `input-type`).
+- A number typed into a text field is read with `parseNumber` (`data-formatting.md`), never with `parseInt`, `parseFloat` or `Number`, which turn "1,000" into 1 or `NaN`. When it returns `null`, keep the text and say what to type: "Enter a whole number, such as 1,250".
 - Inputs are 32px high (`h-8`), 40px on touch. Space: 24px between fields on a page, 16px in panels, 32px before the action bar [Carbon].
 - Help text goes under the field in `text-sm text-muted-foreground`, linked with `aria-describedby`. Use it for format and consequence ("Used on invoices"), not for repeating the label.
 - Vietnamese and German run up to 50% longer than English [Polaris], so wrap labels instead of cutting them [Fiori].
@@ -121,9 +122,9 @@ For invoices, orders, quotes. It is a table, so `tables.md` rules apply (single-
 For flows with a real order (onboarding, a claim, an import): 3–5 named steps [Ant, Carbon]. A long form without that order stays on one page.
 
 - **Step change:** render the new step, scroll it to the top and focus its heading (`<h2 tabindex="-1">Step 2 of 5: Bank details</h2>`), so keyboard and screen-reader users land where the work is. Next checks only the current step. Back never checks and never loses input.
-- **Stepper:** completed steps are buttons, the current one has `aria-current="step"`, and a step with an error says so in text.
+- **Stepper:** completed steps are buttons with a check mark and "completed" in their accessible name, the current one has `aria-current="step"`, and a step with an error says so in text.
 - **Review:** the last step lists every value under its step's name, with sensitive values masked ("•••• 6819"). Edit opens the step, whose main button becomes "Back to review".
-- **Drafts:** Save draft keeps the entries and the step. Cancel, a sidebar link and the breadcrumb leave a saved draft alone and ask only about changes made since. "Discard draft" is a separate action with its own confirmation.
+- **Drafts:** Save draft keeps the entries and the step. Cancel, a sidebar link and the breadcrumb leave a saved draft alone and ask only about changes made since. "Discard draft" is a separate action with its own confirmation. When the draft does not hold the attached files, say so as it is saved: "Draft saved 15:58 without the 3 files".
 - **Without a draft API,** `sessionStorage` can bring entries back after a reload. Leave out bank, card and ID numbers. A file cannot be restored: show its step as unfinished and ask for the file again, never list it as attached.
 - **Sending:** one request, however often the button is pressed. A failure stays on the review with the input kept, the reason in a banner and Retry.
 - **Outcome:** its own URL (`/supplier-requests/SR-2026-0147`) with the reference, the status, who acts next and a link back to the list. A reload shows the same page, not an empty form.

@@ -73,7 +73,7 @@ These are the parts most often left out. Build them even for a quick draft:
 
 ### Dashboard
 1. Header: title + date-range control + "Updated 16:30". The header has no greeting and no hero. Changing the period changes every figure on the page.
-2. 4–6 KPI tiles: label, value, signed change with its comparison period ("+12% vs yesterday"). Tiles carry no decorative icons.
+2. 4–6 KPI tiles: label, value, signed change with its comparison period ("+12% vs yesterday"). Tiles carry no decorative icons. A tile that counts records is a link to those records.
 3. Charts: bars to compare categories, lines for trends over time, axes labelled with units. Use no pie, donut or gauge.
 4. "Needs attention": each item shows a count, the amount or the age when it matters, and links to the list with that filter applied ("7 late shipments · oldest 9 days" → `/shipments?status=late`).
 5. One set of records feeds everything, mock data included: tiles equal the lists behind them, both sides of a comparison count the same thing, and a sum of absolute differences says so.
@@ -180,7 +180,7 @@ Design every state of every data region:
 - **Numbers:**
   - Numbers, amounts and quantities are right-aligned with tabular figures (`tabular-nums`). Their column header is right-aligned too.
   - A sortable numeric header: `<th class="px-3 text-right" aria-sort="…"><button class="inline-flex flex-row-reverse items-center gap-1 text-right">Total (VND) <svg …/></button></th>` — the cell holds the padding, the button has none and keeps `text-right` (buttons centre their text), so the label ends at the same edge as the numbers even when it wraps.
-  - Currency is formatted with `Intl.NumberFormat` for the project locale.
+  - Currency is formatted with `Intl.NumberFormat` for the project locale. The examples in this skill use Vietnamese data; without a project locale, follow the request (English and no country: `en-US`, USD with cents).
   - This applies to every table, including tables inside detail pages and forms.
 - **Text and headers:** text is left-aligned. Headers are in sentence case with normal letter spacing.
 - **Row actions:** one or two visible, the rest in an overflow menu named after the record ("Actions for order DH-1043").

@@ -30,9 +30,10 @@ Every output below was produced by running Node 24 (`Intl` and the formatters in
 1. **The locale comes from the project.** `lib/locale.ts` exports `LOCALE` and `TIME_ZONE`, copied from the DESIGN.md `## Locale` section (see [Code: formatters](#code-formatters)). Components take `locale` and `timeZone` as required props and pages pass `LOCALE` and `TIME_ZONE`; no component reads the browser language or has a default locale. When the app lets each user pick a locale, replace the constants with the user's setting.
 2. **Store raw values, format on display.** Numbers stay numbers, money is an amount plus an ISO currency code, instants are UTC ISO 8601 strings (`2026-11-04T08:58:00Z`) and calendar dates are `YYYY-MM-DD`. Sorting, filtering and exports work on the raw values [inferred].
 3. **Format through `Intl`, from one module.** `lib/format.ts` holds every formatter. Components import from `@/lib/format`; they never call `new Intl.*` themselves or build separators, decimals or date parts by hand [Polaris, Fiori].
-4. **One value, one look.** A figure reads the same in the list, the detail page, the form, the KPI tile and the toast.
-5. **Text carries the meaning.** Sign, direction and status are in the text; colour may add to them and is never the only signal [Carbon, NN/g].
-6. **Compare with the formatter, not a typed string.** `Intl` puts a no-break space (U+00A0) before `₫`, which keeps the symbol on the number's line, and vi-VN uses a hyphen-minus (U+002D) as the minus sign. Tests compare against the formatter's output.
+4. **Read what people type with the same locale.** `parseNumber` (in [Code: formatters](#code-formatters)) turns the text of a field into a number or into `null`. `parseFloat('1,000')` is 1 and `Number('1.250')` is 1.25: a wrong count or price is saved, and nobody sees an error.
+5. **One value, one look.** A figure reads the same in the list, the detail page, the form, the KPI tile and the toast.
+6. **Text carries the meaning.** Sign, direction and status are in the text; colour may add to them and is never the only signal [Carbon, NN/g].
+7. **Compare with the formatter, not a typed string.** `Intl` puts a no-break space (U+00A0) before `₫`, which keeps the symbol on the number's line, and vi-VN uses a hyphen-minus (U+002D) as the minus sign. Tests compare against the formatter's output.
 
 ## Numbers
 
@@ -404,6 +405,18 @@ const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/
 
 export function formatNumber(value: number, locale: string, opts?: Intl.NumberFormatOptions) {
   return nf(locale, opts).format(value)
+}
+
+// Reads a number the way people type it in this locale: "1,250.5" is 1250.5 in en-US. Anything else, or more decimals than
+// the field takes, is null, so the field can say what is wrong.
+export function parseNumber(text: string, locale: string, decimals = 0): number | null {
+  const plain = (s: string) => s.trim().replace(/\s/g, ' ').replace(/’/g, "'").replace(/\u2212/g, '-') // as typed: plain spaces, quotes and hyphens
+  const decimal = nf(locale).formatToParts(1.5).find((p) => p.type === 'decimal')!.value
+  const [whole, fraction = '', extra] = plain(text).split(decimal)
+  const digits = whole.replace(/[^\d-]/g, '')
+  const grouped = plain(nf(locale, { useGrouping: true }).format(Number(digits)))
+  const valid = (whole === digits || whole === grouped) && /^-?\d*$/.test(digits) && /^\d*$/.test(fraction) && /\d/.test(digits + fraction)
+  return valid && extra === undefined && fraction.length <= decimals ? Number(`${digits}.${fraction}`) : null
 }
 
 // Currency comes from the record; Intl applies its decimals (VND 0, USD 2). opts: e.g. { currencyDisplay: 'code' }.
