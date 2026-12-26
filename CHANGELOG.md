@@ -5,10 +5,13 @@ All notable changes to this project are documented here. The format follows [Kee
 ## [Unreleased]
 
 ### Added
-- `audit.js` 0.9.0: report visible text-like fields whose only label is a placeholder (`placeholder-label`).
+- A source scan, `scripts/scan.mjs`: it reads HTML, JSX, TSX, Vue, Svelte, Angular and server templates and CSS, and points at mistakes by file and line, with 34 rules in the five levels of a review. It needs no browser, no running app and no installation. A finding kept on purpose needs a written reason in the code. Try it without installing the skill: `npx github:vietIT2002/enterprise-admin-ui scan src`. [docs/scan.md](docs/scan.md) lists every rule.
+- Both tools print Markdown for a pull request comment and GitHub annotations with a job summary (`--format markdown`, `--format github`). The scan also writes SARIF for code scanning.
+- The GitHub Action has a `scan` input that checks a source folder. It shows findings of both checks as annotations and writes a summary on the run page.
+- `audit.js` 0.9.0: report visible text-like fields whose only label is a placeholder (`placeholder-label`). Thanks @daichunghy (#71).
 
 ### Docs
-- `references/data-formatting.md` has a tr-TR profile: TRY, compact chart axes in `B` and `Mn`, `Europe/Istanbul` (UTC+3 all year), VKN and TCKN identifiers, Turkish dotted/dotless `İ`/`ı` casing, and sorting/search notes.
+- `references/data-formatting.md` has a tr-TR profile: TRY, compact chart axes in `B` and `Mn`, `Europe/Istanbul` (UTC+3 all year), VKN and TCKN identifiers, Turkish dotted/dotless `İ`/`ı` casing, and sorting/search notes. Thanks @k1yr5 (#69).
 - The GitHub Action example in `docs/audit.md` pins `@v0.8.0`.
 
 ## [0.8.0] — 2026-12-23

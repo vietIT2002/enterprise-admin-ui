@@ -3,9 +3,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
-import { INPUTS, actionArgs } from '../tools/audit-action.mjs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { INPUTS, actionArgs, scanArgs } from '../tools/audit-action.mjs';
 import { ROOT } from '../tools/build-adapters.mjs';
 
 const ACTION = readFileSync(join(ROOT, 'action.yml'), 'utf8').replace(/\r\n?/g, '\n');
@@ -45,6 +46,7 @@ test('actionArgs: targets and extra args split on spaces; other inputs stay one 
   assert.deepEqual(actionArgs(env), [
     'http://localhost:3000/orders',
     'http://localhost:3000/customers',
+    '--format', 'github',
     '--type', 'list',
     '--states',
     '--checks',
@@ -56,8 +58,13 @@ test('actionArgs: targets and extra args split on spaces; other inputs stay one 
 
 test('actionArgs: the cookie stays in its environment variable and the audit reads it with --cookie-env', () => {
   const args = actionArgs({ EAUI_TARGETS: 'http://x/', EAUI_COOKIE: 'sid=secret-value' });
-  assert.deepEqual(args, ['http://x/', '--cookie-env', 'EAUI_COOKIE']);
+  assert.deepEqual(args, ['http://x/', '--format', 'github', '--cookie-env', 'EAUI_COOKIE']);
   assert.ok(!args.join(' ').includes('secret-value'));
+});
+
+test('scanArgs: folders and extra args split on spaces; no folder means no scan; strict reaches the scan too', () => {
+  assert.equal(scanArgs({ EAUI_TARGETS: 'http://x/' }), null);
+  assert.deepEqual(scanArgs({ EAUI_SCAN: 'src\n apps/admin ', EAUI_SCAN_ARGS: '--exclude marketing', EAUI_STRICT: 'true' }), ['src', 'apps/admin', '--format', 'github', '--strict', '--exclude', 'marketing']);
 });
 
 const runAction = (env) =>
@@ -75,5 +82,18 @@ test('a run exits as audit-cli does: 0 for a clean page, 1 for an ✗ error, 2 w
   assert.match(broken.output, /✗ sticky-inert/);
   const none = await runAction({ EAUI_TARGETS: ' ' });
   assert.equal(none.code, 2, none.output);
-  assert.match(none.output, /targets input is empty/);
+  assert.match(none.output, /Nothing to check/);
+});
+
+test('the scan runs alone, without a browser, and with the audit the step ends with the worse exit code', async () => {
+  const summary = join(mkdtempSync(join(tmpdir(), 'eaui-action-')), 'summary.md');
+  const scan = await runAction({ EAUI_SCAN: 'tests/fixtures/form-mistakes.html', CHROME_PATH: '/no/such/browser', GITHUB_STEP_SUMMARY: summary });
+  assert.equal(scan.code, 1, scan.output);
+  assert.match(scan.output, /::error file=tests\/fixtures\/form-mistakes\.html,line=\d+,col=\d+,title=icon-button-name::/);
+  const both = await runAction({ EAUI_SCAN: 'tests/fixtures/list-clean.html', EAUI_TARGETS: 'tests/fixtures/form-mistakes.html', EAUI_TYPE: 'form', GITHUB_STEP_SUMMARY: summary });
+  assert.equal(both.code, 1, both.output);
+  assert.match(both.output, /::error file=tests\/fixtures\/form-mistakes\.html,title=sticky-inert on /);
+  const text = readFileSync(summary, 'utf8');
+  rmSync(dirname(summary), { recursive: true, force: true });
+  assert.match(text, /^### Source scan[\s\S]*\n### Audit \(form\)\n/, 'the job summary holds both reports');
 });

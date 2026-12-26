@@ -6,10 +6,10 @@
  *   node audit-cli.mjs <url | file.html>... [--type <type>] [--states] [--checks [--disposable]
                      [--require <checks>] [--not-applicable <checks>]]
                      [--cookie <name=value> | --cookie-file <path> | --cookie-env <name>] [--expect-text <text>]
-                     [--json] [--strict] [--browser <path>] [--no-sandbox]
+                     [--format text|json|markdown|github] [--strict] [--browser <path>] [--no-sandbox]
  *   node audit-cli.mjs --consistency <url | file.html> <url | file.html>...
                      [--cookie <name=value> | --cookie-file <path> | --cookie-env <name>] [--expect-text <text>]
-                     [--json] [--browser <path>] [--no-sandbox]
+                     [--format text|json|markdown|github] [--browser <path>] [--no-sandbox]
  *
  * --consistency audits nothing: it reads how each page does its pagination, filter bar and page header, and names the
  * pages that differ from the pattern most of them share (exit 1), or says that no pattern is shared by most pages.
@@ -39,13 +39,14 @@
  * fail, or a required check that is not_verified; 2 a usage error, or a page, state or check that could not run.
  */
 import { spawn } from 'node:child_process';
-import { existsSync, lstatSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, statSync } from 'node:fs';
+import { appendFileSync, existsSync, lstatSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, statSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
-import { join, posix, resolve, win32 } from 'node:path';
+import { join, posix, relative, resolve, win32 } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 
 export const PAGE_TYPES = Object.freeze(['list', 'detail', 'form', 'dashboard', 'settings', 'wizard', 'report', 'document', 'calendar', 'board', 'tree']);
+export const FORMATS = Object.freeze(['text', 'json', 'markdown', 'github']);
 
 // The most one page (or one ?state= variant) may take, end to end. Its steps have their own limits, but a browser that
 // answers slowly at every step could otherwise keep a run going for minutes.
@@ -100,6 +101,7 @@ export function parseCli(argv, { env = process.env, readFile = (path) => readFil
       strict: true,
       options: {
         type: { type: 'string' },
+        format: { type: 'string' },
         json: { type: 'boolean' },
         strict: { type: 'boolean' },
         browser: { type: 'string' },
@@ -126,7 +128,7 @@ export function parseCli(argv, { env = process.env, readFile = (path) => readFil
   const opts = {
     targets: positionals,
     pageType: values.type ?? null,
-    json: Boolean(values.json),
+    format: values.format ?? (values.json ? 'json' : 'text'),
     strict: Boolean(values.strict),
     states: Boolean(values.states),
     checks: Boolean(values.checks),
@@ -142,6 +144,7 @@ export function parseCli(argv, { env = process.env, readFile = (path) => readFil
     help: Boolean(values.help),
   };
   if (opts.help) return opts;
+  if (!FORMATS.includes(opts.format)) throw new UsageError(`Unknown --format "${opts.format}". Use one of: ${FORMATS.join(', ')}.`);
   for (const path of values['cookie-file'] ?? []) {
     let text;
     try {
@@ -522,6 +525,62 @@ export function formatText(pages, pageType = null) {
     .join('\n\n');
 }
 
+// ------------------------------------------------------------------ reports for a pull request (--format markdown, github)
+
+// What fails on a page or needs a look: { severity: 'error' | 'warn', rule, message, example }.
+function problemsOf(page) {
+  if (page.error) return [{ severity: 'error', rule: 'could not audit', message: page.error, example: '' }];
+  const list = page.result.violations.map((v) => {
+    const ex = v.examples && v.examples[0];
+    const example = ex ? `${ex.selector || 'page'}: ${ex.actual} (expected ${ex.expected})` : '';
+    return { severity: v.severity, rule: v.count > 1 ? `${v.rule} ×${v.count}` : v.rule, message: v.message, example };
+  });
+  for (const s of page.states || []) {
+    if (s.error || !s.ok) list.push({ severity: 'error', rule: `state ${s.state}`, message: s.error ? `could not audit: ${s.error}` : s.problems.join('; '), example: '' });
+  }
+  for (const c of page.checks || []) {
+    const status = statusOf(c);
+    if (status === 'fail' || status === 'error' || (c.required && status === 'not_verified')) {
+      list.push({ severity: 'error', rule: `check ${c.check}`, message: checkLine(c).replace(/^\S+ [^:]+: /, ''), example: '' });
+    }
+  }
+  return list;
+}
+
+const mdCell = (s) => String(s).replace(/\r?\n/g, ' ').replace(/\|/g, '\\|').replace(/</g, '&lt;');
+
+// One table row per page, then what to fix on each page that has something to fix.
+export function formatMarkdown(pages, pageType = null) {
+  const lines = [`### Audit${pageType ? ` (${pageType})` : ''}`, '', '| | Page | Score | Errors | Warnings | States | Checks |', '|---|---|---|---|---|---|---|'];
+  const details = [];
+  for (const p of pages) {
+    const problems = problemsOf(p);
+    const errors = problems.filter((x) => x.severity === 'error').length;
+    const states = p.states ? `${p.states.filter((s) => s.ok && !s.error).length} of ${p.states.length}` : '–';
+    const checks = p.checks && p.checks.length ? checkSummary(p.checks)[0].replace('Checks: ', '') : '–';
+    lines.push(`| ${errors ? '❌' : problems.length ? '⚠️' : '✅'} | \`${mdCell(p.target)}\` | ${p.error ? '–' : p.result.score} | ${errors} | ${problems.length - errors} | ${states} | ${checks} |`);
+    if (!problems.length) continue;
+    details.push('', `**${mdCell(p.target)}**`, '', '| | Rule | What to fix | Example |', '|---|---|---|---|');
+    for (const x of problems) details.push(`| ${x.severity === 'error' ? '❌' : '⚠️'} | ${mdCell(x.rule)} | ${mdCell(x.message)} | ${x.example ? `\`${mdCell(x.example).replace(/`/g, "'")}\`` : ''} |`);
+  }
+  return [...lines, ...details, ''].join('\n');
+}
+
+// GitHub workflow commands need %, CR and LF escaped in the message, and also : and , in properties.
+const escapeData = (s) => String(s).replace(/%/g, '%25').replace(/\r/g, '%0D').replace(/\n/g, '%0A');
+const escapeProperty = (s) => escapeData(s).replace(/:/g, '%3A').replace(/,/g, '%2C');
+const annotation = (severity, title, message, file) =>
+  `::${severity === 'error' ? 'error' : 'warning'} ${file ? `file=${escapeProperty(file)},` : ''}title=${escapeProperty(title)}::${escapeData(message)}`;
+
+// One annotation per problem, then the text report. A target that is a file is named, so its annotation shows on the file.
+export function formatGithub(pages, pageType = null, cwd = process.cwd()) {
+  const lines = pages.flatMap((p) => {
+    const file = /^https?:/i.test(p.target) ? null : relative(cwd, resolve(cwd, p.target)).replace(/\\/g, '/');
+    return problemsOf(p).map((x) => annotation(x.severity, `${x.rule} on ${p.target}`, x.example ? `${x.message}. For example ${x.example}` : x.message, file));
+  });
+  return [...lines, formatText(pages, pageType)].join('\n');
+}
+
 // ------------------------------------------------------------------ consistency across pages (--consistency)
 
 // The shared patterns --consistency compares, in report order, with their names in the report.
@@ -745,6 +804,13 @@ export function formatConsistency(report) {
   lines.push('', [verdict, legend.join(' · ')].filter(Boolean).join(' '));
   return lines.join('\n');
 }
+
+const consistencyMarkdown = (report) => ['### Consistency', '', '```text', formatConsistency(report), '```', ''].join('\n');
+const consistencyGithub = (report) => {
+  const text = formatConsistency(report);
+  const lines = text.split('\n').filter((line) => /^[✗≠?] /.test(line));
+  return [...lines.map((line) => annotation('error', 'consistency', line)), text].join('\n');
+};
 
 // ------------------------------------------------------------------ the browser
 
@@ -2044,14 +2110,15 @@ export async function consistencyTargets(targets, { browser: executable, cookies
 
 // ------------------------------------------------------------------ command line
 
-const HELP = `Usage: node audit-cli.mjs <url | file.html>... [--type <type>] [--states] [--checks [--disposable] [--require <checks>] [--not-applicable <checks>]] [--cookie <name=value> | --cookie-file <path> | --cookie-env <name>] [--expect-text <text>] [--json] [--strict] [--browser <path>] [--no-sandbox]
-       node audit-cli.mjs --consistency <url | file.html> <url | file.html>... [--cookie <name=value> | --cookie-file <path> | --cookie-env <name>] [--expect-text <text>] [--json] [--browser <path>] [--no-sandbox]
+const HELP = `Usage: node audit-cli.mjs <url | file.html>... [--type <type>] [--states] [--checks [--disposable] [--require <checks>] [--not-applicable <checks>]] [--cookie <name=value> | --cookie-file <path> | --cookie-env <name>] [--expect-text <text>] [--format ${FORMATS.join('|')}] [--strict] [--browser <path>] [--no-sandbox]
+       node audit-cli.mjs --consistency <url | file.html> <url | file.html>... [--cookie <name=value> | --cookie-file <path> | --cookie-env <name>] [--expect-text <text>] [--format ${FORMATS.join('|')}] [--browser <path>] [--no-sandbox]
 
 Audits each page with enterprise-admin-ui's audit.js in a headless Chrome, Edge or Chromium at 1440×900.
 
   <url | file.html>  an http(s) URL, such as a running dev server, or a local HTML file
   --type <type>      the page type: ${PAGE_TYPES.join(', ')}
-  --json             print the full results as JSON
+  --format <name>    text (default); json, the full results (also --json); markdown, tables for a pull request comment;
+                     github, which adds annotations and writes the job summary when GITHUB_STEP_SUMMARY is set
   --strict           exit 1 on warnings too
   --states           also open the page with ?state=empty, ?state=error and ?state=loading and check each state:
                      a changed page; empty: no data rows and an action of its own; error: a role="alert" message
@@ -2100,7 +2167,7 @@ from it is marked ✗; when no pattern is shared by more than half the pages, ev
 Tabs and chips count as one kind of status filter, and a part one page lacks (no status filter, no header action) is
 not compared. A page without the pattern shows none and is not compared, so a list that lost its pager is not caught
 here. Only records in a table, role="table" or role="grid" are read: a list of cards shows none. It takes --cookie,
---expect-text, --timeout, --json and --browser. Exit code: 0 every page shares each pattern it shows; 1 a page differs,
+--expect-text, --timeout, --format and --browser. Exit code: 0 every page shares each pattern it shows; 1 a page differs,
 or no pattern is shared by most pages; 2 a usage error, or a page or pattern that could not be read.`;
 
 export async function main(argv = process.argv.slice(2)) {
@@ -2148,11 +2215,16 @@ export async function main(argv = process.argv.slice(2)) {
     process.off('SIGINT', onSignal);
     process.off('SIGTERM', onSignal);
   }
+  const { format } = opts;
+  const say = (data, text, markdown, github) => {
+    process.stdout.write((format === 'json' ? JSON.stringify(data, null, 2) : format === 'markdown' ? markdown() : format === 'github' ? github() : text()) + '\n');
+    if (format === 'github' && process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, markdown() + '\n');
+  };
   if (report) {
-    process.stdout.write((opts.json ? JSON.stringify(report, null, 2) : formatConsistency(report)) + '\n');
+    say(report, () => formatConsistency(report), () => consistencyMarkdown(report), () => consistencyGithub(report));
     return consistencyExitCode(report);
   }
-  process.stdout.write((opts.json ? JSON.stringify(pages, null, 2) : formatText(pages, opts.pageType)) + '\n');
+  say(pages, () => formatText(pages, opts.pageType), () => formatMarkdown(pages, opts.pageType), () => formatGithub(pages, opts.pageType));
   return exitCode(pages, opts.strict);
 }
 

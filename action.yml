@@ -1,5 +1,5 @@
 name: enterprise-admin-ui audit
-description: Audit admin screens in headless Chrome with the enterprise-admin-ui audit, and fail the job on an error.
+description: Check admin screens in source and in headless Chrome. Findings show on the pull request and in the job summary.
 author: vietIT2002
 branding:
   icon: check-square
@@ -7,9 +7,18 @@ branding:
 
 # Each input reaches tools/audit-action.mjs as an EAUI_* environment variable, never inside a script.
 inputs:
+  scan:
+    description: Source folders or files to scan, separated by spaces or new lines, such as src. Needs no running app.
+    required: false
+    default: ''
+  scan-args:
+    description: 'Other scan flags, separated by spaces, such as "--exclude marketing --skip no-gradient".'
+    required: false
+    default: ''
   targets:
-    description: URLs or HTML files to audit, separated by spaces or new lines. Start the app in an earlier step.
-    required: true
+    description: URLs or HTML files to audit in Chrome, separated by spaces or new lines. Start the app in an earlier step.
+    required: false
+    default: ''
   type:
     description: 'The page type: list, detail, form, dashboard, settings, wizard, report, document, calendar, board or tree.'
     required: false
@@ -43,7 +52,7 @@ inputs:
     required: false
     default: ''
   strict:
-    description: "'true' fails the job on warnings too."
+    description: "'true' fails the job on warnings too, in the scan and in the audit."
     required: false
     default: 'false'
   args:
@@ -59,7 +68,7 @@ runs:
       shell: bash
       run: echo "major=$(node -p 'process.versions.node.split(".")[0]' 2>/dev/null || echo 0)" >> "$GITHUB_OUTPUT"
 
-    # The audit needs Node.js 22 or later. An older or missing Node.js is replaced for the rest of the job.
+    # The scan and the audit need Node.js 22 or later. An older or missing Node.js is replaced for the rest of the job.
     - name: Set up Node.js
       if: steps.node.outputs.major < 22
       uses: actions/setup-node@v7
@@ -69,6 +78,8 @@ runs:
     - name: Audit
       shell: bash
       env:
+        EAUI_SCAN: ${{ inputs.scan }}
+        EAUI_SCAN_ARGS: ${{ inputs.scan-args }}
         EAUI_TARGETS: ${{ inputs.targets }}
         EAUI_TYPE: ${{ inputs.type }}
         EAUI_STATES: ${{ inputs.states }}

@@ -15,6 +15,8 @@ import {
   exitCode,
   failedCheck,
   findBrowser,
+  formatGithub,
+  formatMarkdown,
   formatText,
   judgeConfirm,
   judgeExport,
@@ -39,9 +41,9 @@ test('PAGE_TYPES lists the 11 page types in order', () => {
 });
 
 test('parseCli: targets and flags', () => {
-  assert.deepEqual(parseCli(['a.html', '--type', 'list']), { targets: ['a.html'], pageType: 'list', json: false, strict: false, states: false, checks: false, require: [], notApplicable: [], disposable: false, cookies: [], expectText: [], timeout: 90, browser: null, noSandbox: false, consistency: false, help: false });
+  assert.deepEqual(parseCli(['a.html', '--type', 'list']), { targets: ['a.html'], pageType: 'list', format: 'text', strict: false, states: false, checks: false, require: [], notApplicable: [], disposable: false, cookies: [], expectText: [], timeout: 90, browser: null, noSandbox: false, consistency: false, help: false });
   const all = parseCli(['--json', '--strict', '--states', '--checks', '--disposable', '--timeout', '120', '--browser', '/x/chrome', '--no-sandbox', 'a', 'b']);
-  assert.deepEqual(all, { targets: ['a', 'b'], pageType: null, json: true, strict: true, states: true, checks: true, require: [], notApplicable: [], disposable: true, cookies: [], expectText: [], timeout: 120, browser: '/x/chrome', noSandbox: true, consistency: false, help: false });
+  assert.deepEqual(all, { targets: ['a', 'b'], pageType: null, format: 'json', strict: true, states: true, checks: true, require: [], notApplicable: [], disposable: true, cookies: [], expectText: [], timeout: 120, browser: '/x/chrome', noSandbox: true, consistency: false, help: false });
 });
 
 test('parseCli: --require and --not-applicable take check names', () => {
@@ -550,4 +552,36 @@ test('samePath compares pathnames, ignoring one trailing slash, the query and th
   assert.equal(samePath('/orders', '/orders?x=1'), true);
   assert.equal(samePath('http://h/orders#a', 'http://h/orders'), true);
   assert.equal(samePath('/orders', '/login'), false);
+});
+
+test('parseCli: --format names an output; --json is short for --format json', () => {
+  assert.equal(parseCli(['a', '--format', 'markdown']).format, 'markdown');
+  assert.equal(parseCli(['a', '--json']).format, 'json');
+  assert.throws(() => parseCli(['a', '--format', 'xml']), /Unknown --format "xml"\. Use one of: text, json, markdown, github\./);
+});
+
+test('formatMarkdown and formatGithub carry every problem of a page: rules, states, checks and a page that did not load', () => {
+  const violation = { rule: 'numeric-align', severity: 'error', count: 3, message: 'Right-align | numbers', examples: [{ selector: 'td', actual: 'left', expected: 'right' }] };
+  const pages = [
+    {
+      target: 'pages/orders.html',
+      error: null,
+      result: { score: 90, summary: 'Score 90/100', violations: [violation] },
+      states: [{ state: 'empty', ok: true, problems: [], details: { actions: ['Create order'] } }, { state: 'error', ok: false, problems: ['no Retry action'], details: {} }],
+      checks: [withRequirement(judgeExport(['Export CSV']))],
+    },
+    { target: 'http://localhost:3000/customers', error: 'HTTP 404', result: null, states: null, checks: null },
+    { target: 'http://localhost:3000/ok', error: null, result: { score: 100, summary: 'Score 100/100', violations: [] }, states: null, checks: null },
+  ];
+  const md = formatMarkdown(pages, 'list');
+  assert.match(md, /^### Audit \(list\)\n/);
+  assert.match(md, /\| ❌ \| `pages\/orders\.html` \| 90 \| 3 \| 0 \| 1 of 2 \| 1 fail \|/);
+  assert.match(md, /\| ✅ \| `http:\/\/localhost:3000\/ok` \| 100 \| 0 \| 0 \| – \| – \|/);
+  assert.match(md, /\| ❌ \| numeric-align ×3 \| Right-align \\\| numbers \| `td: left \(expected right\)` \|/);
+  assert.match(md, /state error \| no Retry action/);
+  assert.match(md, /could not audit \| HTTP 404/);
+  const gh = formatGithub(pages, 'list');
+  assert.match(gh, /^::error file=pages\/orders\.html,title=numeric-align ×3 on pages\/orders\.html::Right-align \| numbers\. For example td: left \(expected right\)\n/);
+  assert.match(gh, /\n::error title=could not audit on http%3A\/\/localhost%3A3000\/customers::HTTP 404\n/);
+  assert.match(gh, /pages\/orders\.html {2}\(pageType: list\)/, 'the text report follows');
 });
