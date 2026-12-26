@@ -112,10 +112,10 @@ test('median', () => {
 });
 
 test('hasRangeOrTotal: range and total text in English and Vietnamese', () => {
-  for (const text of ['1–25 of 128', '1-25 of 128', '1–25 of 1,284', '1–25 trên 1.284', '1–25 / 128', '1 – 25 of 50+', 'Showing 1 to 10 of 57 entries', 'Total 128 items', '128 results', 'Tổng 128', 'Tổng: 1 284', 'Hiển thị 1–10 trên 57', '1-10 of 128 items', 'Tổng số: 128', 'Tổng cộng 128', 'Total of 128', '1–25 của 128', '1–25 trong 128']) {
+  for (const text of ['1–25 of 128', '1-25 of 128', '1–25 of 1,284', '1–25 trên 1.284', '1–25 / 128', '1 – 25 of 50+', 'Showing 1 to 10 of 57 entries', 'Total 128 items', '128 results', 'Tổng 128', 'Tổng: 1 284', 'Hiển thị 1–10 trên 57', '1-10 of 128 items', 'Tổng số: 128', 'Tổng cộng 128', 'Total of 128', '1–25 của 128', '1–25 trong 128', 'Showing 25 of 128 orders', '25 of 128 customers', '25 trên 128 đơn hàng', '25 / 1.284 đơn hàng', '0 of 128 row(s) selected', 'Page 1 of 6 · 25 of 128 orders']) {
     assert.equal(t.hasRangeOrTotal(text), true, text);
   }
-  for (const text of ['', 'Page 2', '25', 'Rows per page', 'Next', '2026']) assert.equal(t.hasRangeOrTotal(text), false, text);
+  for (const text of ['', 'Page 2', '25', 'Rows per page', 'Next', '2026', 'Page 1 of 12', 'Page 1 of 12 Next', 'Step 2 of 5', 'Step 2 of 5 Payment', '1 of 12\nNext', '1 of 12 Next', '1 of 12 pages', '1 of 12 Rows per page', 'Trang 1 / 12 Sau', 'Updated 04/11/2026 at 15:58']) assert.equal(t.hasRangeOrTotal(text), false, text);
 });
 
 test('isNextPageName: next-page controls', () => {

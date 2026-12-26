@@ -52,10 +52,16 @@
 
   // ------------------------------------------------------------------ pure helpers (no DOM; exported as audit._internals)
 
-  // "1–25 of 1,284", "1-10 trên 57", "Showing 1 to 10 of 57 entries", "Total 128 items", "Tổng: 1 284".
-  // A bare number or "Page 2" is not a range or a total.
+  // Words around "1 of 12" that make it a position in the pages, not a number of records.
+  const PAGE_WORD = /^(?:pages?|steps?|next|prev(?:ious)?|first|last|go|trang|bước|sau|trước|tiếp|kế|đầu|cuối)$/iu;
+
+  // "1–25 of 1,284", "1-10 trên 57", "Showing 1 to 10 of 57 entries", "25 of 128 orders", "Total 128 items", "Tổng: 1 284".
+  // A bare number, "Page 2", "Page 1 of 12" or "1 of 12 pages" is not a range or a total.
   function hasRangeOrTotal(text) {
     const s = String(text || '');
+    // The word before the numbers and the word after them, on the same line. The parts of a date ("04/11/2026") are not a pair.
+    const pairs = s.matchAll(/(?:(\p{L}+)[^\p{L}\d/]*|^|[^\p{L}\d/.,])\d[\d.,\s]*(?:of|của|trong|trên|\/)\s*\d[\d.,\u00a0\u202f ]*\+?[^\S\n]*(?!rows per)(\p{L}+)/giu);
+    for (const [, before, after] of pairs) if (!PAGE_WORD.test(before || '') && !PAGE_WORD.test(after)) return true;
     if (/\d\s*(?:[–—-]|\bto\b)\s*\d[\d.,   ]*?\s*(?:of|của|trong|trên|\/)\s*\d/iu.test(s)) return true;
     if (/(?:^|[^\p{L}])(?:total|tổng)(?:\s+(?:số|cộng|of))?[^\p{L}\d]*\d/iu.test(s)) return true;
     return /\d\s*(?:results?|items?|entries|records?|kết quả|bản ghi|mục)(?![\p{L}])/iu.test(s);
@@ -906,7 +912,7 @@
       }
       // Only what is rendered counts: not hidden parts, and not script, style or template text.
       parts = parts.filter((el) => ctx.visible(el) && !/^(?:script|style|template)$/i.test(el.tagName));
-      const regionText = parts.map((el) => el.innerText || '').join(' ');
+      const regionText = parts.map((el) => el.innerText || '').join('\n');
       if (!hasRangeOrTotal(regionText)) missing.push('no range or total');
       const sizeOptions = /^\d+(?:\s*\/\s*(?:page|trang))?$/i;
       const isSize = (el) => {
