@@ -71,6 +71,17 @@ test('Setup: a client-side redirect after load is a setup failure with --cookie'
   assert.match(r.output, /Setup: redirected to \/login-page/);
 });
 
+test('Setup: an app with hash routes that goes from #/orders to #/login is a setup failure', async () => {
+  const expired = await run([`${base}/spa#/orders`, '--cookie', 'sid=expired']);
+  assert.equal(expired.code, 2, expired.output);
+  assert.match(expired.output, /Setup: redirected to \/spa#\/login —/);
+  const text = await run([`${base}/spa#/orders`, '--expect-text', 'Kho']);
+  assert.match(text.output, /Setup: redirected to \/spa#\/login —/);
+  // Neither a new query in the route (#/orders?page=1) nor a plain anchor is a redirect.
+  const ok = await run([`${base}/spa#/orders`, `${base}/spa#t`, '--cookie', 'sid=ok', '--json']);
+  assert.deepEqual(JSON.parse(ok.stdout).map((p) => p.error), [null, null], ok.output);
+});
+
 test('a client-side redirect without the new flags is audited as before', async () => {
   const r = await run([`${base}/js-redirect`, '--json']);
   const [page] = JSON.parse(r.stdout);

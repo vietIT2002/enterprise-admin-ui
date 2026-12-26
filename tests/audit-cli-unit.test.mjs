@@ -8,6 +8,7 @@ import { pathToFileURL } from 'node:url';
 import {
   CHECKS,
   PAGE_TYPES,
+  PATTERNS,
   UsageError,
   browserArgs,
   checkState,
@@ -26,6 +27,7 @@ import {
   notApplicable,
   parseCli,
   samePath,
+  searchApplied,
   stateUrl,
   sandboxBlocked,
   sweepStaleProfiles,
@@ -189,6 +191,23 @@ test('findBrowser: Playwright cache, newest revision', () => {
   assert.equal(findBrowser({ platform: 'linux', home: '/home/a', env: { PATH: '', PLAYWRIGHT_BROWSERS_PATH: custom }, ...fs2 }), `${custom}/chromium-1300/chrome-linux64/chrome`);
 });
 
+test('findBrowser: the Chromium that npx playwright install chromium puts in the cache, on each platform', () => {
+  const testing = 'Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing';
+  const older = 'Chromium.app/Contents/MacOS/Chromium';
+  const mac = '/Users/a/Library/Caches/ms-playwright';
+  const linux = '/home/a/.cache/ms-playwright';
+  const cases = [
+    ['darwin', '/Users/a', mac, [`chrome-mac-arm64/${testing}`, `chrome-mac-x64/${testing}`, `chrome-mac/${older}`, `chrome-mac-arm64/${older}`, `chrome-mac-x64/${older}`]],
+    ['linux', '/home/a', linux, ['chrome-linux64/chrome', 'chrome-linux-arm64/chrome', 'chrome-linux/chrome']],
+  ];
+  for (const [platform, home, cache, binaries] of cases) {
+    for (const binary of binaries) {
+      const path = `${cache}/chromium-1300/${binary}`;
+      assert.equal(findBrowser({ platform, home, env: {}, ...fakeFs([path], { [cache]: ['chromium-1300'] }) }), path);
+    }
+  }
+});
+
 test('toUrl: URLs unchanged, paths resolved against cwd and encoded, missing files rejected', () => {
   for (const url of ['http://localhost:3000/orders', 'https://example.com/a?b=1', 'file:///C:/a.html']) assert.equal(toUrl(url), url);
   assert.equal(toUrl('list-clean.html', FIXTURES), pathToFileURL(join(FIXTURES, 'list-clean.html')).href);
@@ -318,12 +337,49 @@ test('judgeSearch: a search that matches nothing must clear the rows, say so, an
   assert.equal(tree.ok, true, tree.problems.join('; '));
 });
 
+test('judgeSearch names the search box and what applied the search, or why Enter was not pressed', () => {
+  const before = { rows: 3, numbers: ['3'], noResults: false };
+  const after = { rows: 0, numbers: ['0'], noResults: true };
+  assert.equal(judgeSearch({ found: true, box: 'Search orders', before, after }).note, 'typing "zzqxwv" in "Search orders" empties the list and says so, and the count changes');
+  assert.match(judgeSearch({ found: true, box: 'Search orders', enter: true, before, after }).note, /^typing "zzqxwv" in "Search orders" and pressing Enter empties the list/);
+  const bad = judgeSearch({ found: true, box: 'Search orders', enter: true, before, after: before });
+  assert.match(bad.problems[0], /^after a search that matches nothing \(typing "zzqxwv" in "Search orders" and pressing Enter\), 3 data rows still show$/);
+  assert.equal(bad.note, 'searched by typing "zzqxwv" in "Search orders" and pressing Enter', 'the note of a failed search does not say that it worked');
+  const unsafe = withRequirement(judgeSearch({ found: true, box: 'Search orders', unsafe: 'Save' }), { required: true });
+  assert.equal(unsafe.status, 'not_verified');
+  assert.match(unsafe.note, /Enter was not pressed because it would click "Save"/);
+});
+
+test('searchApplied: rows that went, or on a page without rows a message that came', () => {
+  const page = (rows, noResults = false) => ({ rows, numbers: [], noResults });
+  assert.equal(searchApplied(page(25), page(0)), true);
+  assert.equal(searchApplied(page(25), page(25, true)), false, '"No suggestions" in a popover does not filter the list');
+  assert.equal(searchApplied(page(0), page(0, true)), true, 'cards or a board');
+  assert.equal(searchApplied(page(0), page(0)), false);
+});
+
 test('judgeExport: an Export control names what it exports, with a number', () => {
   assert.equal(judgeExport([]).skipped, true);
   assert.equal(judgeExport(['Export 1.245 orders']).ok, true);
   const bare = judgeExport(['Xuất 12 đơn hàng', 'Download']);
   assert.equal(bare.ok, false);
   assert.match(bare.problems[0], /"Download" does not name/);
+});
+
+test('PATTERNS: "xuất" exports data only in a name such as "Xuất Excel", not in sign out, production or a goods issue', () => {
+  const exports = (name) => new RegExp(PATTERNS.exportRe, 'iu').test(name);
+  for (const name of ['Export 3 orders', 'Xuất', 'Xuất ▾', 'Xuất Excel', 'Xuất ra Excel', 'Xuất 245 đơn hàng', 'Xuất file', 'Xuất dữ liệu', 'Xuất nhân viên (48)', 'Xuất 3 phiếu xuất kho', 'Kết xuất dữ liệu', 'Nhập/Xuất', '导出 48 条']) assert.equal(exports(name), true, name);
+  for (const name of ['Đăng xuất', 'Sản xuất', 'Xuất kho', 'Xuất kho (3)', 'Phiếu xuất', 'Phiếu xuất kho', 'Đề xuất', 'Truy xuất nguồn gốc', 'Xuất nhập khẩu', 'Xuất hàng', 'Xuất vật tư', 'Xuất hóa đơn']) assert.equal(exports(name), false, name);
+});
+
+test('PATTERNS: a delete by name, and what only clears a filter, a search or a line', () => {
+  const re = (source) => new RegExp(source, 'iu');
+  const deletes = (name) => re(PATTERNS.destructiveRe).test(name) && !re(PATTERNS.notDestructiveRe).test(name);
+  for (const name of ['Xóa', 'Xoá', 'Xóa đơn hàng', 'Xóa 3 dòng đã chọn', 'Delete order DH-1', 'Remove member', '删除订单']) assert.equal(deletes(name), true, name);
+  for (const name of ['Xóa bộ lọc', 'Xoá tất cả bộ lọc', 'Xóa tìm kiếm', 'Xóa dòng', 'Remove all filters', 'Remove filter Status: Late', 'Đã xóa (3)', '已删除', '删除筛选条件']) assert.equal(deletes(name), false, name);
+  // These clear a filter only in a filter bar, which the page decides.
+  for (const name of ['Xóa tất cả', 'Remove all', 'Remove Status: Pending', '移除 状态：待处理']) assert.equal(re(PATTERNS.clearsRe).test(name), true, name);
+  for (const name of ['Xóa', 'Xóa đơn hàng', 'Delete order: DH-1', 'Remove selected']) assert.equal(re(PATTERNS.clearsRe).test(name), false, name);
 });
 
 test('judgePrint: printing keeps the title and hides navigation and buttons', () => {
@@ -355,6 +411,13 @@ test('judgeConfirm: a Delete that was not clicked is unverified, not passed, and
   // Without a Delete there is nothing to verify: skipped, but not unverified.
   assert.equal(judgeConfirm({ label: null }).unverified, false);
   assert.equal(judgeConfirm({ label: 'Delete SO-1', dialog: true }).unverified, false);
+});
+
+test('judgeConfirm: when every Delete is disabled, the check is not verified, even when it is required', () => {
+  const r = withRequirement(judgeConfirm({ label: 'Delete selected', disabled: true }), { required: true });
+  assert.equal(r.status, 'not_verified');
+  assert.match(r.note, /is disabled, such as "Delete selected"/);
+  assert.equal(judgeConfirm({ label: null, disabled: true }).unverified, false, 'no Delete at all is a missing control');
 });
 
 test('judgeConfirm: names the requests a click on Delete sent, which --checks blocked', () => {
@@ -561,6 +624,24 @@ test('samePath compares pathnames, ignoring one trailing slash, the query and th
   assert.equal(samePath('/orders', '/orders?x=1'), true);
   assert.equal(samePath('http://h/orders#a', 'http://h/orders'), true);
   assert.equal(samePath('/orders', '/login'), false);
+});
+
+test('samePath compares the hash route when the requested URL has one; a plain anchor is not a route', () => {
+  assert.equal(samePath('http://h/app#/orders', 'http://h/app#/login'), false);
+  assert.equal(samePath('http://h/app#!/orders', 'http://h/app#!/login'), false);
+  assert.equal(samePath('http://h/app#/orders', 'http://h/app'), false, 'the route is gone');
+  assert.equal(samePath('http://h/app#/orders', 'http://h/app#/orders?page=1'), true);
+  assert.equal(samePath('http://h/app#/orders', 'http://h/app#/orders/'), true);
+  assert.equal(samePath('http://h/app', 'http://h/app#/orders'), true, 'the default route');
+  assert.equal(samePath('http://h/app#section-2', 'http://h/app#section-3'), true);
+});
+
+test('every report names a stylesheet that the page was judged without', () => {
+  const p = { ...page([]), target: 'p.html', result: { score: 100, violations: [], summary: 'Score 100' }, missingStyles: [{ url: 'https://fonts.test/inter.css', reason: 'HTTP 503' }] };
+  assert.match(formatText([p]), /\n! Stylesheet did not load: https:\/\/fonts\.test\/inter\.css \(HTTP 503\)\. The page was judged without it\.$/);
+  assert.match(formatMarkdown([p]), /\| ⚠️ \| `p\.html` \| 100 \| 0 \| 1 \|[\s\S]*\| ⚠️ \| missing stylesheet \| Stylesheet did not load: https:\/\/fonts\.test\/inter\.css/);
+  assert.match(formatGithub([p]), /^::warning file=p\.html,title=missing stylesheet on p\.html::Stylesheet did not load/);
+  assert.equal(exitCode([p], true), 0, 'it is not a violation of the page, even with --strict');
 });
 
 test('parseCli: --format names an output; --json is short for --format json', () => {

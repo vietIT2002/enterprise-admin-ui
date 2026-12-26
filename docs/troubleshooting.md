@@ -93,7 +93,7 @@ It uses an installed Chrome, Edge or Chromium. Name another one with `--browser 
 
 - **In a container or as root on Linux**, Chrome's own sandbox cannot start. The audit switches it off when it sees `CI`, a container or root. If your setup is not recognised, add `--no-sandbox`.
 - **In an agent's sandbox**, for example Codex on Windows, the browser may be closed at once. Let the agent run the command outside its sandbox, or run it yourself and paste the result.
-- **When the computer is busy**, a second run is often enough.
+- **When the computer is busy**, a second run is often enough. The audit waits 60 seconds for the browser to start.
 
 ### The audit ends with exit code 2
 
@@ -104,8 +104,10 @@ Exit code 2 means "not checked", never "passed". The message says why:
 | `Could not load …` | start the app first, and check the address and port |
 | `Setup: redirected to /login — sign in first` | pass a test session with `--cookie-file` or `--cookie-env`, as [described here](audit.md#pages-behind-a-sign-in) |
 | `Setup: "…" not found on …` | the page opened without the text you expect: a wrong user, role or address |
-| `The page is empty` | the app did not render. Open the page and look at the browser's console |
-| `Tailwind CDN did not load` | the page has none of its styles. Check the network, or link a built style sheet |
+| `Not an HTML page (…)` | the target is a source file, data or an API's answer. Start the app and give the address of the page |
+| `The page is empty` | the app did not render. The message names the first error on the page, or the script that did not load |
+| `Stylesheet did not load: …` | the page has none of its styles. Fix the address in the message, or check the network |
+| `Tailwind CDN did not load` | the same, for Tailwind's browser script (version 3 or 4). Check the network, or link a built style sheet |
 | `The page did not finish within 90 s` | raise `--timeout`, or stop what keeps the page busy |
 
 ### A state fails although the page has one
@@ -114,7 +116,7 @@ Exit code 2 means "not checked", never "passed". The message says why:
 
 ### A check says "not verified"
 
-`?` means that the audit found no control to test, or was not allowed to use it. It clicks Delete only with `--disposable`, which is for mock data and copies you can reset. Use `--require` for what the page must have and `--not-applicable` for what it does not need.
+`?` means that the audit found no control to test, or was not allowed to use it. It clicks Delete only with `--disposable`, which is for mock data and copies you can reset. When every Delete on the page is disabled, there is nothing to click, so select a row or open a record that can be deleted. Use `--require` for what the page must have and `--not-applicable` for what it does not need.
 
 ### The score is low because of our brand
 

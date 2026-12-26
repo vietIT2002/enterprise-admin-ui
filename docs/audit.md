@@ -14,7 +14,7 @@ node <skill folder>/scripts/audit-cli.mjs http://localhost:3000/orders --type li
 - The target can be a URL or an HTML file. A relative file path is read from the folder you run the command in.
 - `--type` names the page type: `list`, `detail`, `form`, `dashboard`, `settings`, `wizard`, `report`, `document`, `calendar`, `board` or `tree`.
 - The CLI opens the page at 1440×900 in an installed Chrome, Edge or Chromium and prints a score from 0 to 100.
-- It exits with 1 on an ✗ error, a failed state or a failed check, so an agent or a CI job can act on it. It exits with 2 when a page, state or check could not run.
+- It exits with 1 on an ✗ error, a failed state or a failed check, so an agent or a CI job can act on it. It exits with 2 when a page, state or check could not run. A target that is not an HTML page, a page that shows nothing and a page without its stylesheet count as not run: nothing useful can be measured on them, so they get no score.
 
 `--format markdown` prints a table for a pull request comment, `--format json` (or `--json`) prints data for a script, and `--format github` adds annotations and a job summary on GitHub Actions.
 
@@ -60,7 +60,7 @@ With `--json`, the CLI prints an array with one object per page:
 
 ## Pages behind a sign-in
 
-Give the audit a session cookie, and the text a signed-in page shows, so a redirect to the sign-in page fails setup instead of being graded:
+Give the audit a session cookie, and the text a signed-in page shows, so a redirect to the sign-in page fails setup instead of being graded. A change of the hash route, such as `#/orders` to `#/login`, counts as a redirect too:
 
 ```bash
 node <skill folder>/scripts/audit-cli.mjs http://localhost:3000/orders --type list --cookie-file session.txt --expect-text "Signed in as"
@@ -82,10 +82,10 @@ On a page with mock data, add `--states`. The CLI also opens `?state=empty`, `?s
 ## Check the behaviour: `--checks`
 
 Add `--checks` to use the page as a person would and check the behaviour `SKILL.md` asks for:
-- a search that matches nothing empties the list, says so and, on a list, changes the count;
+- a search that matches nothing empties the list, says so and, on a list, changes the count. The text goes into the list's own search box, not the one in the app's header, and the result names the box. When typing changes nothing, the audit presses Enter;
 - Export names its count;
 - Print hides navigation and buttons and keeps the title;
-- Delete opens a dialog first;
+- Delete opens a dialog first. A disabled Delete is skipped, and clearing a filter or the search is not a delete;
 - a `role="status"` region exists.
 
 A check the page has no control for prints `?` (not verified), never a pass. Pass check names (comma-separated: `search,export,print,confirm,live-region`) to `--require` for what the screen must do, so a missing control fails, and to `--not-applicable` for what it rules out.
@@ -143,7 +143,7 @@ The repository is also a GitHub Action. Start your app in an earlier step, then 
 ```
 
 - The step fails on an ✗ error, like the CLI. Add `strict: true` to fail on warnings too.
-- `states: true` and `checks: true` turn on `--states` and `--checks`. `require`, `not-applicable`, `disposable` and `expect-text` work as the flags do. `args` takes any other flag, such as `--timeout 120`.
+- `states: true` and `checks: true` turn on `--states` and `--checks`. `require`, `not-applicable`, `disposable` and `expect-text` work as the flags do. `args` takes any other flag, such as `--timeout 120`. `states`, `checks`, `disposable` and `strict` take `true` or `false`; anything else stops the step before it audits.
 - `scan: src` also runs [the source scan](scan.md) on a folder of the checkout, and `scan-args` takes its options. With `scan` alone, no app has to run. This input is on `@main` and not in a release yet.
 - Each finding shows as an annotation, and the run page gets a summary with every page and rule.
 - For pages behind a sign-in, pass `cookie: ${{ secrets.AUDIT_COOKIE }}`. The action hands it to the audit through an environment variable, never on a command line.
@@ -164,7 +164,7 @@ The skill asks your agent to run `audit-cli.mjs` before it hands a page back. He
 - **The browser.** It starts your installed Chrome, Edge or Chromium in headless mode, with a new empty profile in the temp folder. The profile is deleted when the run ends. A profile left by a run that was killed is deleted by a later run after a day. Your own browser profile, cookies and extensions are never used.
 - **The network.** `audit.js` and `audit-cli.mjs` send nothing to any address of their own: no telemetry and no update check, and the browser's background traffic (updates, sync, translation) is turned off. The page you audit loads whatever it loads, as it would in your browser.
 - **Your data.** Results go to the terminal, or to stdout with `--json`. Nothing is uploaded and no other file is written.
-- **Clicks.** Without `--checks`, the audit only reads the page. `--checks` types a search that matches nothing, reads the Export label without clicking it, and switches to print view. It clicks Delete only with `--disposable`, and then blocks every request that click sends with a method other than GET, HEAD or OPTIONS. Use `--disposable` only with mock data or a test copy.
+- **Clicks.** Without `--checks`, the audit only reads the page. `--checks` types a search that matches nothing, presses Enter in that box when typing changes nothing (unless Enter would click a button that does not search), reads the Export label without clicking it, and switches to print view. It clicks Delete only with `--disposable`, and then blocks every request that click sends with a method other than GET, HEAD or OPTIONS. Use `--disposable` only with mock data or a test copy.
 - **The sandbox.** Chrome's sandbox stays on. On Linux the audit turns it off only where it cannot start: as root, in a container or on CI. `--no-sandbox` turns it off by hand.
 - **The page templates.** `assets/templates/*.html` are prototypes to start from. They link `templates.css` from their folder, which styles them without Internet access, and also load Tailwind from `cdn.tailwindcss.com`, so a copy opened elsewhere keeps its styles. Opening one online contacts that CDN. Your project's own build replaces both.
 
