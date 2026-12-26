@@ -210,7 +210,7 @@ agy plugin install https://github.com/vietIT2002/enterprise-admin-ui
 
 **状态与保存。** 每个显示数据的列表和区块，都有带下一步操作的空状态、加载时的骨架屏，以及带“重试”的错误提示。表单在用户离开字段时逐项校验，保存失败时保留输入内容，并在未保存的更改即将丢失前给出提醒。
 
-**用审计检查结果。** 本技能附带一个无依赖的浏览器审计。`audit.js` 有 26 条规则，测量浏览器能检查的内容，例如字号、对比度、对齐、行高和模板痕迹，并为每个页面打 0 到 100 分。技能会让 Agent 在交还页面之前运行它，在 CI 中可以用 GitHub Action 运行。详见[审计](docs/audit.md)，其中也说明了它在你的机器上运行什么。
+**用审计检查结果。** 本技能附带一个无依赖的浏览器审计。`audit.js` 有 27 条规则，测量浏览器能检查的内容，例如字号、对比度、对齐、行高和模板痕迹，并为每个页面打 0 到 100 分。技能会让 Agent 在交还页面之前运行它，在 CI 中可以用 GitHub Action 运行。详见[审计](docs/audit.md)，其中也说明了它在你的机器上运行什么。
 
 <details>
 <summary><b>包含内容</b></summary>
@@ -219,7 +219,7 @@ agy plugin install https://github.com/vietIT2002/enterprise-admin-ui
 skills/enterprise-admin-ui/
 ├─ SKILL.md            263 行：工作流程、页面规范做法、状态、保存、表格、基础规范、审查模式
 ├─ references/         19 个文件，仅在任务需要时加载
-├─ scripts/audit.js    无依赖的浏览器审计脚本，26 条规则，评分 0–100
+├─ scripts/audit.js    无依赖的浏览器审计脚本，27 条规则，评分 0–100
 ├─ scripts/audit-cli.mjs  在终端中用无头 Chrome 或 Edge 运行审计，无需依赖；--states 和 --checks 检查状态与行为，--consistency 比较多个页面
 └─ assets/
    ├─ templates/           可选：列表、详情和表单页面；templates.css 让它们离线也有样式

@@ -44,6 +44,7 @@
     'hidden-overridden',
     'sticky-inert',
     'label-beside-field',
+    'field-name',
     'placeholder-label',
     'input-type',
     'contact-link',
@@ -948,8 +949,10 @@
     );
   }
 
-  // The text inside these is the value, not the name.
+  // Controls that hold a value. The text inside a combobox, spin button or slider is its value, not its name.
   const VALUE_ROLES = '[role="combobox"], [role="spinbutton"], [role="slider"]';
+  const FIELD_ROLES = '[role="checkbox"], [role="radio"], [role="switch"], ' + VALUE_ROLES;
+  const FIELDS = 'input:not([type="hidden"], [type="submit"], [type="button"], [type="reset"], [type="image"]), select, textarea, ' + FIELD_ROLES;
 
   function accessibleName(ctx, el) {
     const label = labelName(ctx, el);
@@ -965,7 +968,7 @@
   function checkControlNames(ctx) {
     const sel = 'button, a[href], [role="button"], [role="menuitem"], [role="tab"], summary, input[type="button"], input[type="submit"]';
     for (const el of ctx.doc.querySelectorAll(sel)) {
-      if (!ctx.visible(el)) continue;
+      if (!ctx.visible(el) || el.matches(FIELDS)) continue; // a switch or combobox built on a button: field-name
       measured(ctx, 'icon-button-name', 1);
       if (accessibleName(ctx, el)) continue;
       report(ctx, 'icon-button-name', 'error', 'Icon-only controls need an accessible name that names the object (aria-label="Edit invoice 1043")', el, 'no accessible name', 'aria-label');
@@ -1247,19 +1250,35 @@
     measured(ctx, 'label-beside-field', n);
   }
 
+  // A text field with a placeholder is checked by placeholder-label, every other field by field-name.
+  function hasPlaceholder(el) {
+    if (el.tagName !== 'TEXTAREA' && (el.tagName !== 'INPUT' || !['text', 'search', 'email', 'tel', 'url', 'password', 'number'].includes(el.type))) return false;
+    return !!(el.getAttribute('placeholder') || '').trim();
+  }
+
+  // Without a name, a screen reader says only "checkbox, not checked" on every row. Component libraries draw their own
+  // box over a transparent or clipped native checkbox, which still counts, and keep copies under aria-hidden, which do not.
+  function checkFieldNames(ctx) {
+    let n = 0;
+    for (const el of ctx.doc.querySelectorAll(FIELDS)) {
+      const parts = [el, ...el.querySelectorAll(FIELDS)]; // a role="combobox" wrapper and its <input> are one control
+      if (el.closest('[aria-hidden="true"]') || el.parentElement.closest(FIELD_ROLES) || parts.some(hasPlaceholder)) continue;
+      const drawn = /^(?:checkbox|radio)$/.test(el.type) && isRendered(ctx, el) && ctx.visible(el.parentElement) && !isClippedAway(ctx, el.parentElement);
+      if (!drawn && (!ctx.visible(el) || isClippedAway(ctx, el))) continue;
+      n++;
+      if (parts.some((part) => accessibleName(ctx, part))) continue;
+      report(ctx, 'field-name', 'error', 'Checkboxes, switches, selects and fields need an accessible name: a <label>, or an aria-label that names the object (aria-label="Select order DH-1043")', el, 'no accessible name', '<label> or aria-label');
+    }
+    measured(ctx, 'field-name', n);
+  }
+
   // Placeholders are hints, not lasting labels. Resolve the rendered field's actual HTML/ARIA label association.
   function checkPlaceholderLabels(ctx) {
     let n = 0;
     for (const el of ctx.all) {
-      if (el.tagName !== 'TEXTAREA' && (el.tagName !== 'INPUT' || !['text', 'search', 'email', 'tel', 'url', 'password', 'number'].includes(el.type))) continue;
-      if (!(el.getAttribute('placeholder') || '').trim() || isClippedAway(ctx, el)) continue;
+      if (!hasPlaceholder(el) || isClippedAway(ctx, el)) continue;
       n++;
-      if ((el.getAttribute('aria-label') || '').trim() || (el.labels && el.labels.length)) continue;
-      const by = (el.getAttribute('aria-labelledby') || '').trim();
-      if (by && by.split(/\s+/).some((id) => {
-        const label = ctx.doc.getElementById(id);
-        return label && (label.textContent || '').trim();
-      })) continue;
+      if (labelName(ctx, el)) continue;
       report(ctx, 'placeholder-label', 'warn', 'A placeholder alone disappears when the field has a value. Give the field a label, or an accessible name for a search control', el, 'placeholder only', 'label or accessible name');
     }
     measured(ctx, 'placeholder-label', n);
@@ -1365,7 +1384,7 @@
     measured(ctx, 'slot-name', n);
   }
 
-  const CHECKS = [checkTypography, checkRadius, checkTables, checkRowHeaders, checkPagination, checkControlNames, checkSlotNames, checkTargetSize, checkContrast, checkDecoration, checkPrimaryActions, checkHiddenOverridden, checkSticky, checkLabelPosition, checkPlaceholderLabels, checkInputTypes, checkContactLinks];
+  const CHECKS = [checkTypography, checkRadius, checkTables, checkRowHeaders, checkPagination, checkControlNames, checkSlotNames, checkTargetSize, checkContrast, checkDecoration, checkPrimaryActions, checkHiddenOverridden, checkSticky, checkLabelPosition, checkFieldNames, checkPlaceholderLabels, checkInputTypes, checkContactLinks];
 
   // ------------------------------------------------------------------ entry point
 

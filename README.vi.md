@@ -210,7 +210,7 @@ Ví dụ:
 
 **Trạng thái và lưu dữ liệu.** Mọi danh sách và mọi khu vực hiển thị dữ liệu đều có trạng thái trống kèm việc cần làm tiếp, khung chờ khi đang tải, và thông báo lỗi có nút Thử lại. Form kiểm tra từng ô khi người dùng rời khỏi ô đó, giữ dữ liệu đã nhập khi lưu bị lỗi, và cảnh báo trước khi thay đổi chưa lưu bị mất.
 
-**Audit để kiểm tra kết quả.** Skill đi kèm một audit chạy trên trình duyệt, không cần thư viện ngoài. `audit.js` có 26 quy tắc cho những gì trình duyệt kiểm tra được, như cỡ chữ, độ tương phản, căn lề, chiều cao hàng và các dấu hiệu template, rồi chấm mỗi trang từ 0 đến 100. Skill yêu cầu agent chạy audit trước khi trả trang về cho bạn, và một GitHub Action chạy audit trong CI. Xem [trang về audit](docs/audit.md); trang này cũng nêu audit chạy những gì trên máy bạn.
+**Audit để kiểm tra kết quả.** Skill đi kèm một audit chạy trên trình duyệt, không cần thư viện ngoài. `audit.js` có 27 quy tắc cho những gì trình duyệt kiểm tra được, như cỡ chữ, độ tương phản, căn lề, chiều cao hàng và các dấu hiệu template, rồi chấm mỗi trang từ 0 đến 100. Skill yêu cầu agent chạy audit trước khi trả trang về cho bạn, và một GitHub Action chạy audit trong CI. Xem [trang về audit](docs/audit.md); trang này cũng nêu audit chạy những gì trên máy bạn.
 
 <details>
 <summary><b>Bên trong có gì</b></summary>
@@ -219,7 +219,7 @@ Ví dụ:
 skills/enterprise-admin-ui/
 ├─ SKILL.md            263 dòng: quy trình, công thức trang, trạng thái, lưu, bảng, nền tảng, Review mode
 ├─ references/         19 file, chỉ nạp khi tác vụ cần
-├─ scripts/audit.js    audit chạy trên trình duyệt, không cần thư viện ngoài, 26 quy tắc, điểm 0–100
+├─ scripts/audit.js    audit chạy trên trình duyệt, không cần thư viện ngoài, 27 quy tắc, điểm 0–100
 ├─ scripts/audit-cli.mjs  chạy audit từ terminal bằng Chrome hoặc Edge chạy ngầm, không cần thư viện ngoài; --states và --checks kiểm tra trạng thái và hành vi, --consistency so sánh các trang
 └─ assets/
    ├─ templates/           tùy chọn: trang danh sách, chi tiết và form; templates.css giữ style khi không có mạng

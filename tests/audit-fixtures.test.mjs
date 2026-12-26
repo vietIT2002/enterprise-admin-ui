@@ -157,3 +157,30 @@ test('icon-button-name: a name is what a screen reader hears', async () => {
   assert.equal(result.metrics.applicable['icon-button-name'], 12);
   assert.deepEqual(found(result, 'icon-button-name'), ['button#ligature', 'button#glyph', 'button#decorative', 'a#arrow']);
 });
+
+test('field-name reports each unnamed field once, and no field that another rule reports', async () => {
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  try {
+    await page.goto(pathToFileURL(fixtures.find((f) => f.file === 'list-unnamed-fields.html').path).href);
+    await page.addScriptTag({ path: AUDIT });
+    const result = await page.evaluate(() => enterpriseAdminAudit({ pageType: 'list' }));
+    assert.equal(result.metrics.applicable['field-name'], 8);
+    assert.equal(result.violations.find((v) => v.rule === 'field-name').count, 6);
+    assert.deepEqual(found(result, 'field-name'), ['select#status', 'button#owner', 'input#row-1', 'input#reorder', 'button#active']);
+  } finally {
+    await page.close();
+  }
+  const result = await auditHtml(`
+    <input id="placeholder" placeholder="Search orders">
+    <label for="empty"></label><input id="empty" placeholder="Search orders">
+    <div role="combobox" aria-expanded="false"><input id="lookup" placeholder="Search customers"></div>
+    <input id="bare"> <input id="file" type="file"> <textarea id="note"></textarea>
+    <div id="amount" role="spinbutton" tabindex="0">5</div>
+    <label><select id="only-options"><option>All statuses</option></select></label>
+    <label>Every <input id="wrapped" type="number" value="5"> minutes</label>
+    <span role="checkbox" tabindex="0" aria-checked="false">Accept</span>
+    <input type="hidden"><input type="checkbox" hidden>`);
+  assert.deepEqual(found(result, 'field-name'), ['input#bare', 'input#file', 'textarea#note', 'div#amount', 'select#only-options']);
+  assert.deepEqual(found(result, 'placeholder-label'), ['input#placeholder', 'input#empty', 'input#lookup']);
+  assert.deepEqual(found(result, 'icon-button-name'), []);
+});
