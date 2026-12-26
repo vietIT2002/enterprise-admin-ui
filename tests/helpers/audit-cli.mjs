@@ -100,8 +100,9 @@ else slot.innerHTML = ${JSON.stringify(lines)};</script>`,
 // delete also sends DELETE /api/orders/<id> to the test server, which records it in `mutations`. beacon: it also
 // sends GET /api/beacon?delete=<id>, which --disposable does not block; the server records it in `beacons`. shell: what
 // stands before <main>, such as the app's header; bar: what follows the search box, before the table. search: how the
-// search is applied: on input; on Enter, by a key handler (key), a form (form) or a GET form that loads the page again
-// (get); not at all (none); the same with a form whose first button deletes (unsafe); or on input in the app's header.
+// search is applied: on input; on input, once the server has answered after 9 s (slow); on Enter, by a key handler (key),
+// a form (form) or a GET form that loads the page again (get); not at all (none); the same with a form whose first button
+// deletes (unsafe); or on input in the app's header.
 function checksPage({ count = true, exportCount = true, confirmDelete = true, native = false, printCss = true, live = true, noResults = true, api = false, beacon = false, shell = '', bar = '', search = 'input' } = {}) {
   const field = '<input type="search" id="q" name="q" aria-label="Search orders">';
   const box = {
@@ -113,6 +114,7 @@ function checksPage({ count = true, exportCount = true, confirmDelete = true, na
   const apply = {
     input: "q.addEventListener('input', function () { find(q.value); });",
     header: "q.addEventListener('input', function () { find(q.value); });",
+    slow: "q.addEventListener('input', function () { fetch('/slow-search').then(function () { find(q.value); }); });",
     key: "q.addEventListener('keydown', function (e) { if (e.key === 'Enter') find(q.value); });",
     get: "find(new URLSearchParams(location.search).get('q') || '');",
   }[search] ?? '';
@@ -185,9 +187,10 @@ const PAGES = {
   '/checks-enter-get': () => checksPage({ search: 'get' }),
   '/checks-search-none': () => checksPage({ search: 'none' }),
   '/checks-search-unsafe': () => checksPage({ search: 'unsafe' }),
-  // Beside the box of the list, a taller one that picks a customer.
+  // Beside the box of the list, a taller one that picks a customer: its middle is a little nearer to the table.
   '/checks-global-search': () =>
-    checksPage({ shell: '<header><input type="search" aria-label="Search everything"></header><aside><input type="search" aria-label="Search help"></aside>', bar: '<input aria-label="Search customers" style="height:44px">' }),
+    checksPage({ shell: '<header><input type="search" aria-label="Search everything"></header><aside><input type="search" aria-label="Search help"></aside>', bar: '<input aria-label="Search customers" style="height:44px;vertical-align:top">' }),
+  '/checks-slow-search': () => checksPage({ search: 'slow' }),
   '/checks-header-search': () => checksPage({ search: 'header' }),
   // Vietnamese words that hold "xuất" without exporting: sign out, production, a goods issue; and a nav link to exports.
   '/checks-xuat': () =>
@@ -269,11 +272,12 @@ const PAGES = {
   '/css-plain': () => withHead('<link rel="stylesheet" href="/plain.css">'),
   '/css-framework': () => withHead('<link rel="stylesheet" href="https://cdn.example.invalid/framework.min.css"><style>.note{margin:0}</style>', '<h1 class="h4">Orders</h1><p class="note text-muted">48 orders</p><button class="btn btn-primary">Create order</button>'),
   // What a page can do without: a font stylesheet of another site, a font, an image, an analytics script and request, a
-  // print stylesheet, and a stylesheet that its fallback replaced. One that comes without a type is applied.
+  // print stylesheet, and a stylesheet that its fallback replaced. One that comes without a type is applied; it is another
+  // site's here (localhost, not 127.0.0.1), whose rules cannot be read.
   '/css-spare': () =>
     withHead(
       `<link rel="stylesheet" href="https://fonts.example.invalid/inter.css"><link rel="stylesheet" media="print" href="/missing-print.css">
-<link rel="stylesheet" href="/missing-theme.css" onerror="this.onerror=null;this.href='/theme.css'"><link rel="stylesheet" href="/no-type.css">
+<link rel="stylesheet" href="/missing-theme.css" onerror="this.onerror=null;this.href='/theme.css'"><link rel="stylesheet" href="${base.replace('127.0.0.1', 'localhost')}/no-type.css">
 <style>@font-face{font-family:Inter;src:url(/missing.woff2)} body{font-family:Inter,sans-serif} .title{color:#0f172a} .note{margin:0}</style>`,
       '<h1 class="title">Orders</h1><p class="note">48 orders</p><img src="/missing.png" alt="" width="1" height="1"><script src="https://analytics.example.invalid/a.js"></script><script>fetch("https://analytics.example.invalid/collect").catch(function () {});</script>'
     ),
@@ -314,6 +318,7 @@ before(async () => {
       if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method)) mutations.push(`${req.method} ${path}`);
       return res.writeHead(204).end();
     }
+    if (path === '/slow-search') return void setTimeout(() => res.writeHead(204).end(), 9000);
     if (path === '/old') return res.writeHead(302, { location: '/new' }).end();
     if (path === '/theme.css') return res.writeHead(200, { 'content-type': 'text/css' }).end('.title{font-weight:600}');
     if (path === '/plain.css') return res.writeHead(200, { 'content-type': 'text/plain; charset=utf-8' }).end('.title{font-weight:600}');
