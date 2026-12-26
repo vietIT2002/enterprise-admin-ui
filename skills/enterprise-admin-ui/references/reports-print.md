@@ -25,7 +25,7 @@ Baseline without this skill:
    - Changing a filter keeps the table on screen, dimmed, until the new figures arrive.
 3. **Layout:** at most one chart above the table, and only when a trend over time is the point. The table is the report.
    - A chart has a text summary ("Up 12.4% on September, driven by Minh Phát") and the same numbers in the table [WCAG 1.1.1].
-   - Pie and donut charts are for 2–5 parts of a whole (`dashboards-charts.md`).
+   - Parts of a whole are one stacked bar with direct labels, never a pie or donut (`dashboards-charts.md`).
 4. **Table:**
    - Group rows by the chosen dimension, with the default order by the measure, high to low.
    - Every column is sortable, and the header shows the sort with `aria-sort`.
@@ -37,9 +37,9 @@ Baseline without this skill:
 
 ## Comparisons and totals
 
-- **Name the base and the period** of every comparison: "+12.4% vs Sep 2026", "−3.1% vs Oct 2025". A bare "+12.4%" is a template tell.
+- **Name the base and the period** of every comparison: "+12.4% vs Sep 2026", "-3.1% vs Oct 2025". A bare "+12.4%" is a template tell.
 - **No base, no percentage:** when the base is 0 or missing, show "—" with a tooltip "No revenue in Sep 2026"; never "Infinity", "NaN" or "+100%".
-- **Signs, not only colour:** a negative change keeps its minus sign ("−3.1%") or parentheses in accounting style. Green and red may support the sign but never replace it [WCAG 1.4.1].
+- **Signs, not only colour:** a negative change keeps the minus sign the formatter prints ("-3.1%", `data-formatting.md`) or parentheses in accounting style. Green and red may support the sign but never replace it [WCAG 1.4.1].
 - **Totals row:**
   - It closes the table: a `<tfoot>` row in `font-medium`, with a top border, labelled "Total".
   - With groups, each group ends with a subtotal row, and the grand total equals the sum of the subtotals. Compute it from the same numbers you display, rounded the same way.

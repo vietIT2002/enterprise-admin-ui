@@ -276,7 +276,7 @@ export function InvoiceForm({ invoice, defaults, save, onCancel }: Props) {
     <p className="text-sm text-muted-foreground">* Required</p>
     {fields.map(([name, label]) => <FormField key={name} control={form.control} name={name} render={({ field }) => (
       <FormItem className="max-w-xl"><FormLabel>{label} <span aria-hidden="true">*</span></FormLabel>
-        <FormControl><Input aria-required="true" {...field} /></FormControl><FormMessage /></FormItem>)} />)}
+        <FormControl><Input type={name === 'email' ? 'email' : 'text'} aria-required="true" {...field} /></FormControl><FormMessage /></FormItem>)} />)}
     <FormFooter isDirty={isDirty} isSubmitting={isSubmitting} onCancel={onCancel} />
   </form>{leaveDialog}</Form>)
 }
