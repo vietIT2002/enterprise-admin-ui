@@ -233,7 +233,7 @@ Examples:
 
 **A scan that names the line.** `scan.mjs` reads HTML, JSX, TSX, Vue, Svelte, Angular templates and CSS, and points at mistakes as `path:line — rule — fix`: a Delete that asks nothing, a table without an error state, an icon button without a name. It needs no browser and no install, and it writes SARIF and GitHub annotations for CI. See [the source scan](docs/scan.md).
 
-**An audit to check the result.** The skill ships a browser audit with no dependencies. `audit.js` has 26 rules for what a browser can check, such as text size, contrast, alignment, row height and template tells, and scores each page from 0 to 100. The skill has the agent run it before handing a page back, and a GitHub Action runs it in CI. See [the audit](docs/audit.md), which also lists what it runs on your machine.
+**An audit to check the result.** The skill ships a browser audit with no dependencies. `audit.js` has [27 rules](docs/audit.md#rules) for what a browser can check, such as text size, contrast, alignment, row height and template tells, and scores each page from 0 to 100. The skill has the agent run it before handing a page back, and a GitHub Action runs it in CI. See [the audit](docs/audit.md), which also lists what it runs on your machine.
 
 <details>
 <summary><b>What's inside</b></summary>
@@ -243,7 +243,7 @@ skills/enterprise-admin-ui/
 ├─ SKILL.md            270 lines: workflow, page recipes, states, saving, tables, foundations, Review mode
 ├─ references/         19 files, loaded only when the task needs them
 ├─ scripts/scan.mjs    source scan: finds mistakes by file and line, no browser and no dependencies, 34 rules
-├─ scripts/audit.js    dependency-free browser audit, 26 rules, score 0–100
+├─ scripts/audit.js    dependency-free browser audit, 27 rules, score 0–100
 ├─ scripts/audit-cli.mjs  runs the audit from a terminal in headless Chrome or Edge, no dependencies; --states and --checks test the states and behaviour, --consistency compares pages
 └─ assets/
    ├─ templates/           optional list, detail and form pages; templates.css styles them offline

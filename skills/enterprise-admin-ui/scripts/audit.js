@@ -44,6 +44,7 @@
     'hidden-overridden',
     'sticky-inert',
     'label-beside-field',
+    'field-name',
     'placeholder-label',
     'input-type',
     'contact-link',
@@ -51,38 +52,53 @@
 
   // ------------------------------------------------------------------ pure helpers (no DOM; exported as audit._internals)
 
-  // "1–25 of 1,284", "1-10 trên 57", "Showing 1 to 10 of 57 entries", "Total 128 items", "Tổng: 1 284".
-  // A bare number or "Page 2" is not a range or a total.
+  // The pager words below are in the languages of references/data-formatting.md: English, Vietnamese, German, French,
+  // Portuguese, Turkish, Chinese, Japanese and Korean.
+
+  // Words around "1 of 12" that make it a position in the pages, not a number of records.
+  const PAGE_WORD = /^(?:pages?|steps?|next|prev(?:ious)?|first|last|go|trang|bước|sau|trước|tiếp|kế|đầu|cuối|seiten?|suivante?|páginas?|próxim[ao]|sayfa|[页頁]|ページ|페이지)$/iu;
+  // Two numbers with "of" between them, the word before and the word after, on the same line. The parts of a date
+  // ("04/11/2026") are not a pair.
+  const PAIR_RE = /(?:(\p{L}{1,20})[^\p{L}\d/]*|^|[^\p{L}\d/.,])\d[\d.,\s]{0,20}(?:of|của|trong|trên|von|sur|de|\/)\s*\d[\d.,\u00a0\u202f ]*\+?[^\S\n]*(?!rows per)(\p{L}+)/giu;
+  const RANGE_RE = /\d\s*(?:[–—~〜-]|\s(?:to|đến|bis|à|a|até)\s)\s*\d[\d.,\u00a0\u202f ]*?\s*(?:件|条|건|개)?\s*(?:of|của|trong|trên|von|sur|de|\/)\s*\d/iu;
+  const TOTAL_RE = /(?:^|[^\p{L}])(?:total|tổng|insgesamt|gesamt|toplam)(?:\s+(?:số|cộng|of|de))?[^\p{L}\d]*\d/iu;
+  const COUNT_RE = /\d\s*(?:results?|items?|entries|records?|kết quả|bản ghi|mục|einträgen?|ergebnissen?|résultats?|éléments?|enregistrements?|resultados?|registros?|itens|kayıt(?:tan)?|sonuç(?:tan)?)(?!\p{L})/iu;
+  // "共 128 条", "全128件", "총 128건" and "128件中 1–25件", but not "共 12 页".
+  const TOTAL_CJK_RE = /(?:共|全|合计|合計|총|전체)\s*[:：]?\s*\d[\d.,]*(?![\d.,]|\s*(?:页|頁|ページ|페이지))|\d\s*(?:件中|건\s*중|개\s*중)/u;
+
+  // "1–25 of 1,284", "1-10 trên 57", "Showing 1 to 10 of 57 entries", "25 of 128 orders", "Total 128 items", "Tổng: 1 284".
+  // A bare number, "Page 2", "Page 1 of 12" or "1 of 12 pages" is not a range or a total.
   function hasRangeOrTotal(text) {
     const s = String(text || '');
-    if (/\d\s*(?:[–—-]|\bto\b)\s*\d[\d.,   ]*?\s*(?:of|của|trong|trên|\/)\s*\d/iu.test(s)) return true;
-    if (/(?:^|[^\p{L}])(?:total|tổng)(?:\s+(?:số|cộng|of))?[^\p{L}\d]*\d/iu.test(s)) return true;
-    return /\d\s*(?:results?|items?|entries|records?|kết quả|bản ghi|mục)(?![\p{L}])/iu.test(s);
+    for (const [, before, after] of s.matchAll(PAIR_RE)) if (!PAGE_WORD.test(before || '') && !PAGE_WORD.test(after)) return true;
+    return [RANGE_RE, TOTAL_RE, COUNT_RE, TOTAL_CJK_RE].some((re) => re.test(s));
   }
 
   // A control that goes to the next page: "Next", "Next ›", "Go to next page", "Trang sau", "Kế tiếp", "›". Arrow glyphs
   // around the words are ignored. "Next step" is not one.
+  const NEXT_RE = /^(?:(?:go to )?next(?: page)?|(?:(?:tới|đến) )?(?:trang )?(?:sau|(?:kế )?tiếp(?: theo)?)|nächste(?: seite)?|weiter|(?:page )?suivante?|(?:página )?seguinte|próxim[ao](?: página)?|sonraki(?: sayfa)?|下一[页頁]|次(?:へ|のページ(?:へ)?)|다음(?: 페이지)?)$/iu;
   function isNextPageName(name) {
     const s = String(name || '').trim();
     if (/^[›»→>]$/.test(s)) return true;
-    const words = s.replace(/^[\s‹›«»←→<>]+|[\s‹›«»←→<>]+$/g, '');
-    return /^(?:go to )?next(?: page)?$|^(?:(?:tới|đến) )?(?:trang )?(?:sau|(?:kế )?tiếp(?: theo)?)$/iu.test(words);
+    return NEXT_RE.test(s.replace(/^[\s‹›«»←→<>]+|[\s‹›«»←→<>]+$/g, ''));
   }
 
   // "Load more", "Load 20 more", "Show more (10)", "Xem thêm 10". "Show more filters" is a different control.
+  const LOAD_MORE_RE = /^(?:(?:load|show|view|see)\s+(?:\d+\s+)?more|xem thêm|tải thêm|mehr (?:laden|anzeigen)|(?:charger|afficher|voir) plus|(?:carregar|mostrar|ver) mais|daha fazla(?: göster| yükle)?|(?:加载|查看|显示)更多|(?:もっと|さらに)(?:見る|表示|読み込む)|더\s?보기)(?:\s+\d+)?(?:\s*\([^)]*\))?[\s….]*$/iu;
   function isLoadMoreName(name) {
-    return /^(?:(?:load|show|view|see)\s+(?:\d+\s+)?more|xem thêm|tải thêm)(?:\s+\d+)?(?:\s*\([^)]*\))?[\s….]*$/iu.test(String(name || '').trim());
-  }
-
-  // "Rows per page", "25 per page", "10 / trang", "Số dòng mỗi trang", "Hiển thị".
-  function isPageSizeLabel(text) {
-    return /per page|page size|\/\s*(?:page|trang)|số dòng|hiển thị|mỗi trang/iu.test(String(text || ''));
+    return LOAD_MORE_RE.test(String(name || '').trim());
   }
 
   // Text that states a page size outright: "Rows per page:", "10 / page", "Số dòng mỗi trang". Bare "Hiển thị" is not enough here
   // (it also opens range text such as "Hiển thị 1–10 trên 48"); a control labelled "Hiển thị" is judged by isPageSizeLabel.
+  const PAGE_SIZE_RE = /per page|page size|\/\s*(?:page|trang|seite|página|sayfa|页|頁|ページ|페이지)|số dòng|mỗi trang|pro seite|par page|por página|sayfa (?:başına|boyutu)|每[页頁]|表示件数|ページ(?:あたり|当たり)|페이지당/iu;
   function isPageSizeText(text) {
-    return /per page|page size|\/\s*(?:page|trang)|số dòng|mỗi trang/iu.test(String(text || ''));
+    return PAGE_SIZE_RE.test(String(text || ''));
+  }
+
+  // "Rows per page", "25 per page", "10 / trang", "Số dòng mỗi trang", "Hiển thị".
+  function isPageSizeLabel(text) {
+    return isPageSizeText(text) || /hiển thị/iu.test(String(text || ''));
   }
 
   // Amounts, percents and counts. Rejects ids, phone numbers (leading 0) and dates.
@@ -116,22 +132,50 @@
     return groupingCache.get(key);
   }
 
+  // A phone number as it is stored: "+84903123456".
+  const STORED_PHONE_RE = /^\+\d{8,15}$/;
+
   // A bare integer of four or more digits ("2026", "1043") is a year or an ID, which stays left-aligned (tables.md):
   // Intl writes a quantity that size with a separator ("1.500"). Five digits where the locale leaves 1000 ungrouped.
   function isNumericText(text, locale) {
     const t = String(text == null ? '' : text).replace(/\s+/g, ' ').trim();
-    if (t.length === 0 || t.length > 32 || !NUMERIC_RE.test(t)) return false;
+    if (t.length === 0 || t.length > 32 || !NUMERIC_RE.test(t) || STORED_PHONE_RE.test(t)) return false;
     return !/^[1-9]\d*$/.test(t) || t.length < (groupsFourDigits(locale) ? 4 : 5);
   }
 
-  // A phone number written for people: starts with +, 0 or (0, uses separators, and has 9–13 digits.
+  // A phone number, as it is stored or as people write it: starts with +, 0 or (0, uses separators, and has 9–13 digits.
   // Amounts (125.000.000), dates (05-11-2026), tax codes and ID numbers without separators do not match.
   const PHONE_RE = /^(?:\+\d{1,3}[\s.-]?\(?\d{1,4}\)?|\(?0\d{1,4}\)?)(?:[\s.-]\d{2,4}){2,4}$/;
   function looksLikePhone(text) {
     const t = String(text == null ? '' : text).trim();
+    if (STORED_PHONE_RE.test(t)) return true;
     if (!PHONE_RE.test(t)) return false;
     const digits = t.replace(/\D/g, '').length;
     return digits >= 9 && digits <= 13;
+  }
+
+  // What a label or field name says the field holds: 'email', 'tel' or null. The word alone does not say it: "Email subject"
+  // and "Phone model" hold something else, and "Email or phone" takes either.
+  const CONTACT_WORDS = [
+    ['email', /^(.*?[^\p{L}])(?:thư điện tử|\p{L}*email(?:address|id)?)([^\p{L}].*)$/u],
+    ['tel', /^(.*?[^\p{L}])(?:điện thoại|dien ?thoai|sđt|sdt|(?!(?:micro|head|ear|smart)phone)\p{L}*phone(?:number|no)?|mobile(?:number|no)?|tel|hotline)([^\p{L}].*)$/u],
+  ];
+  function contactKind(text, locale) {
+    const words = String(text || '').replace(/(\p{Ll})(\p{Lu})/gu, '$1 $2').toLowerCase().replace(/[\s_\-.[\]]+/g, ' ').replace(/(^| )e mail/g, '$1email');
+    if (/(?:^| )(?:or|hoặc) /.test(words)) return null;
+    for (const [kind, re] of CONTACT_WORDS) {
+      const m = re.exec(' ' + words + ' ');
+      if (!m) continue;
+      const before = m[1].trim();
+      const after = m[2].trim();
+      if (/[/,&]$/.test(before) || /^[/,&]/.test(after)) return null;
+      // Vietnamese names the thing first: "Email khách hàng" is an address, "Tiêu đề email" is not.
+      if (/[ăđĩũơư\u1ea0-\u1ef9]/.test(words) || (/^vi\b/i.test(locale || '') && /[^\x00-\x7f]/.test(words))) return !before || /(?:[^\p{L}]|số|chỉ|nhập)$/u.test(before) ? kind : null;
+      // Elsewhere it comes last: "Work email". Only a word such as "address" or "for" may follow, and "of the" may not come before.
+      if (/(?:^| )(?:of|the|for|in|per|by|via|d(?:e[lrs]?|[aou]))$/.test(before) && !/num[eé]ro de$/.test(before)) return null;
+      return !after || /^(?:[^\p{L}]|(?:address|adresse|number|no|id|phone|mobile|national|input|field|for|of|to|d(?:e[lrs]?|[aou])|optional|required)(?!\p{L}))/u.test(after) ? kind : null;
+    }
+    return null;
   }
 
   function looksLikeEmail(text) {
@@ -387,6 +431,17 @@
     ctx.all = doc.body ? Array.from(doc.body.querySelectorAll('*')).filter((el) => ctx.visible(el)) : [];
     ctx.textEls = ctx.all.filter((el) => ownText(el).length > 0);
     ctx.lineCache = new Map();
+    // The colour the browser paints behind a page that sets no background: white, or dark with `color-scheme: dark`.
+    let canvas = null;
+    ctx.canvas = () => {
+      if (canvas) return canvas;
+      const probe = doc.createElement('div');
+      probe.style.cssText = 'display: none !important; background-color: Canvas !important';
+      doc.documentElement.appendChild(probe);
+      canvas = ctx.toRgba(win.getComputedStyle(probe).backgroundColor);
+      probe.remove();
+      return canvas;
+    };
     let rows = null;
     ctx.rows = () => rows || (rows = bodyRows(ctx));
     return ctx;
@@ -396,7 +451,7 @@
   // background image or gradient is met before that, because then the colour behind the text is unknowable.
   function effectiveBackground(ctx, el) {
     const layers = [];
-    let color = { r: 255, g: 255, b: 255, a: 1 };
+    let color = null;
     for (let n = el; n && n.nodeType === 1; n = n.parentElement) {
       const s = ctx.style(n);
       if (s.backgroundImage && s.backgroundImage !== 'none') return null;
@@ -407,6 +462,7 @@
       }
       if (bg.a > 0) layers.push(bg);
     }
+    color = color || ctx.canvas();
     for (let i = layers.length - 1; i >= 0; i--) color = blend(layers[i], color);
     return color;
   }
@@ -471,16 +527,21 @@
 
   const add = (map, key, n) => map.set(key, (map.get(key) || 0) + n);
 
-  // A pill badge or avatar: its own fill or outline, with corners at least half its height.
+  // An element with its own fill or outline.
+  function paintsBox(ctx, el) {
+    const s = ctx.style(el);
+    return (
+      ctx.toRgba(s.backgroundColor).a > 0 || (!!s.backgroundImage && s.backgroundImage !== 'none') ||
+      ['Top', 'Right', 'Bottom', 'Left'].some((side) => px(s['border' + side + 'Width']) > 0 && s['border' + side + 'Style'] !== 'none') ||
+      parseShadowLayers(s.boxShadow).some((l) => l.blur === 0 && l.spread > 0 && l.alpha > 0)
+    );
+  }
+
+  // A pill badge or avatar: a painted box with corners at least half its height.
   function isPillBox(ctx, el) {
     const r = el.getBoundingClientRect();
-    if (r.height <= 0) return false;
+    if (r.height <= 0 || !paintsBox(ctx, el)) return false;
     const s = ctx.style(el);
-    const filled = ctx.toRgba(s.backgroundColor).a > 0 || (s.backgroundImage && s.backgroundImage !== 'none');
-    const outlined =
-      ['Top', 'Right', 'Bottom', 'Left'].some((side) => px(s['border' + side + 'Width']) > 0 && s['border' + side + 'Style'] !== 'none') ||
-      parseShadowLayers(s.boxShadow).some((l) => l.blur === 0 && l.spread > 0 && l.alpha > 0);
-    if (!filled && !outlined) return false;
     const radius = String(s.borderTopLeftRadius).trim().split(/\s+/).pop();
     if (radius.endsWith('%')) return parseFloat(radius) >= 50;
     return px(radius) >= r.height / 2 - 0.5;
@@ -666,6 +727,45 @@
     return t.right >= cellInnerRight(ctx, cell) - 2;
   }
 
+  // Where text inside `el` ends when it is right-aligned: the inner right edge of the cell, or of the padded box (a block
+  // link that fills the cell) that holds it. A box that stops short of that edge does not move it.
+  function innerRightAt(ctx, cell, el) {
+    if (el === cell) return cellInnerRight(ctx, cell);
+    const edge = innerRightAt(ctx, cell, el.parentElement);
+    const s = ctx.style(el);
+    const right = el.getBoundingClientRect().right;
+    return s.display === 'contents' || right + px(s.marginRight) < edge - 2 ? edge : right - px(s.borderRightWidth) - px(s.paddingRight);
+  }
+
+  // The edge most numbers of a column end at, when it is not the inner edge of their cells but still shows they are
+  // right-aligned: their padded boxes end there, or numbers of different widths do. Null when each cell's own edge counts.
+  function sharedRightEdge(numbers) {
+    const sorted = numbers.slice().sort((a, b) => b.right - a.right);
+    let from = 0;
+    let to = 0;
+    for (let i = 0, j = 0; i < sorted.length; i++) {
+      while (j < sorted.length && sorted[i].right - sorted[j].right <= 2) j++;
+      if (j - i > to - from) [from, to] = [i, j];
+    }
+    const most = sorted.slice(from, to);
+    if (!most.length || most.some((n) => n.atCellEdge)) return null;
+    const lefts = most.map((n) => n.left).sort((a, b) => a - b);
+    return most.every((n) => n.atBoxEdge) || lefts[lefts.length - 1] - lefts[0] > 6 ? most[0].right : null;
+  }
+
+  // Where a number ends with the icon right after it ("+12.4% ▲").
+  function endWithIcon(ctx, cell, right) {
+    const icons = Array.from(cell.querySelectorAll('svg, img')).filter((g) => ctx.visible(g)).map((g) => g.getBoundingClientRect());
+    const next = icons.find((r) => r.left >= right - 2 && r.left <= right + 12);
+    return next ? next.right : right;
+  }
+
+  // Whether a badge around the number, or an icon after it, reaches the inner right edge of the cell.
+  function paintsToEdge(ctx, cell) {
+    const edge = cellInnerRight(ctx, cell) - 2;
+    return Array.from(cell.querySelectorAll('*')).some((n) => ctx.visible(n) && n.getBoundingClientRect().right >= edge && (n.matches('svg, img') || paintsBox(ctx, n)));
+  }
+
   // A month grid is a calendar, not a data table: each row is a week of 7 cells, and each cell
   // starts with its day of the month, one more than the cell before (or 1 where a month starts).
   function isCalendarGrid(rows) {
@@ -729,6 +829,7 @@
     let misaligned = 0;
     let nonTabular = 0;
     const columns = new Map();
+    const numbers = [];
     for (const { cells, table } of rows) {
       if (cells.some((c) => c.colSpan > 1)) continue;
       if (!columns.has(table)) columns.set(table, new Map());
@@ -736,19 +837,20 @@
       // A cell is numeric when its first visual line is a number; sub-lines (payment method, unit) do not count.
       cells.forEach((cell, i) => {
         const text = (cell.innerText || '').trim();
-        if (!stats.has(i)) stats.set(i, { numeric: 0, nonEmpty: 0 });
+        if (!stats.has(i)) stats.set(i, { numbers: [], nonEmpty: 0 });
         const st = stats.get(i);
         if (text && text !== '—' && text !== '-') st.nonEmpty++;
         const line = cellLines(ctx, cell)[0];
         const first = line ? lineText(line) : '';
         const langEl = cell.closest('[lang]');
         if (!isNumericText(first, langEl ? langEl.getAttribute('lang') : null)) return;
-        st.numeric++;
         total++;
-        if (Math.max(...line.boxes.map((b) => b.right)) < cellInnerRight(ctx, cell) - 2) {
-          misaligned++;
-          report(ctx, 'numeric-align', 'error', msg, cell, 'not right-aligned: ' + first, 'right-aligned');
-        }
+        const last = line.boxes.reduce((a, b) => (b.right > a.right ? b : a));
+        const number = { cell, first, column: st, left: Math.min(...line.boxes.map((b) => b.left)), right: last.right };
+        number.atCellEdge = last.right >= cellInnerRight(ctx, cell) - 2;
+        number.atBoxEdge = endWithIcon(ctx, cell, last.right) >= innerRightAt(ctx, cell, last.node.parentElement) - 2;
+        st.numbers.push(number);
+        numbers.push(number);
         const digits = line.boxes.find((b) => /\d/.test(b.node.nodeValue)) || line.boxes[0];
         const s = ctx.style(digits.node.parentElement);
         if (!/tabular-nums/.test(s.fontVariantNumeric) && !/tnum/.test(s.fontFeatureSettings)) {
@@ -757,14 +859,23 @@
         }
       });
     }
+    for (const stats of columns.values()) for (const st of stats.values()) st.edge = sharedRightEdge(st.numbers);
+    for (const { cell, first, column, right, atCellEdge } of numbers) {
+      if (column.edge === null ? atCellEdge : Math.abs(right - column.edge) <= 2) continue;
+      misaligned++;
+      report(ctx, 'numeric-align', 'error', msg, cell, 'not right-aligned: ' + first, 'right-aligned');
+    }
     for (const [table, stats] of columns) {
       const headers = headerCellsOf(table);
       for (const [i, st] of stats) {
-        if (st.nonEmpty < 2 || st.numeric / st.nonEmpty < 0.6) continue;
+        if (st.nonEmpty < 2 || st.numbers.length / st.nonEmpty < 0.6) continue;
         const th = headers[i];
-        if (th && (th.innerText || '').trim() && !isRightAligned(ctx, th, true)) {
-          report(ctx, 'numeric-align', 'error', msg, th, 'header not right-aligned', 'right-aligned like its numbers');
-        }
+        if (!th || !(th.innerText || '').trim()) continue;
+        // Over a shared edge the header ends there too, or at the cell edge that the badges or icons reach.
+        const ends = (withGraphics) => (contentExtent(ctx, th, withGraphics) || { right: st.edge }).right;
+        if (st.edge !== null && [true, false].some((g) => Math.abs(ends(g) - st.edge) <= 2)) continue;
+        if (isRightAligned(ctx, th, true) && (st.edge === null || st.numbers.some((n) => !n.atCellEdge && paintsToEdge(ctx, n.cell)))) continue;
+        report(ctx, 'numeric-align', 'error', msg, th, 'header not right-aligned', 'right-aligned like its numbers');
       }
     }
     ctx.metrics.numericCells = { total, misaligned, nonTabular };
@@ -804,7 +915,7 @@
     const tfoot = table.querySelector(':scope > tfoot');
     const after = (el) => (!table.contains(el) || (tfoot && tfoot.contains(el))) && !el.contains(table) && table.compareDocumentPosition(el) & 4; // DOCUMENT_POSITION_FOLLOWING
     const controls = Array.from(scope.querySelectorAll('button, a, [role="button"]')).filter((el) => ctx.visible(el) && after(el));
-    const nameOf = (el) => accessibleName(ctx, el);
+    const nameOf = (el) => accessibleName(ctx, el) || el.innerText;
 
     const loadMore = controls.find((el) => isLoadMoreName(nameOf(el)));
     // Ant Design puts title="Next Page" on the <li> around the Next button; a list item inside the table's rows is not a pager.
@@ -838,7 +949,7 @@
       }
       // Only what is rendered counts: not hidden parts, and not script, style or template text.
       parts = parts.filter((el) => ctx.visible(el) && !/^(?:script|style|template)$/i.test(el.tagName));
-      const regionText = parts.map((el) => el.innerText || '').join(' ');
+      const regionText = parts.map((el) => el.innerText || '').join('\n');
       if (!hasRangeOrTotal(regionText)) missing.push('no range or total');
       const sizeOptions = /^\d+(?:\s*\/\s*(?:page|trang))?$/i;
       const isSize = (el) => {
@@ -864,8 +975,16 @@
     );
   }
 
+  // A row that holds a record. The empty row that keeps a virtualised list's scroll height does not, and neither does one
+  // cell across the whole table: "No orders match these filters", a group heading, the details of the row above.
+  function holdsRecord(ctx, { row, cells, table }) {
+    const lone = cells.length === 1 && (cells[0].colSpan > 1 || headerCellsOf(table).length > 1);
+    if (lone && cells[0].getBoundingClientRect().width >= row.getBoundingClientRect().width * 0.9) return false;
+    return cells.some((c) => cellLines(ctx, c).length > 0 || Array.from(c.querySelectorAll('input, select, textarea, button, img, svg')).some((el) => ctx.visible(el)));
+  }
+
   function checkTables(ctx) {
-    const rows = ctx.rows();
+    const rows = ctx.rows().filter((r) => holdsRecord(ctx, r));
     const rowMsg = 'Table rows: single-line 32–48px (40px default, 32px compact); two-line rows at most 64px';
     const heights = [];
     let single = 0;
@@ -908,39 +1027,66 @@
         'single-line rows'
       );
     }
-    checkNumericColumns(ctx, rows);
+    checkNumericColumns(ctx, ctx.rows());
     checkTablePlacement(ctx);
   }
 
+  // The text a screen reader reads inside `root`: not aria-hidden or hidden parts, but the names of images and labelled
+  // parts. `self` is the control being named, which its label may wrap.
+  function spokenText(ctx, root, self) {
+    let text = '';
+    for (const n of root.childNodes) {
+      if (n.nodeType === 3 && ctx.style(root).visibility === 'visible') text += n.nodeValue;
+      if (n.nodeType !== 1 || n === self || n.matches('[aria-hidden="true"], input, select, textarea, style, script, noscript, template, desc')) continue;
+      const display = ctx.style(n).display;
+      if (display === 'none') continue;
+      const image = n.matches('img, svg, [role="img"]') ? (n.getAttribute('alt') ?? n.getAttribute('title')) : '';
+      const part = (n.getAttribute('aria-label') || '').trim() || image || spokenText(ctx, n, self);
+      text += display === 'inline' && n.tagName !== 'BR' ? part : ' ' + part + ' ';
+    }
+    return text;
+  }
+
+  function isRendered(ctx, el) {
+    for (let n = el; n; n = n.parentElement) if (ctx.style(n).display === 'none') return false;
+    return ctx.style(el).visibility === 'visible';
+  }
+
+  // Private-use characters are icon-font glyphs, which say nothing.
+  const cleanName = (s) => String(s || '').replace(/\p{Co}/gu, '').replace(/\s+/g, ' ').trim();
+
+  // The name an author gives a control: aria-labelledby, then aria-label, then its <label>. As in browsers, an element that
+  // aria-labelledby points at may be hidden, and a <label> may not.
+  function labelName(ctx, el) {
+    const text = (n) => (n.getAttribute('aria-label') || '').trim() || (isRendered(ctx, n) ? spokenText(ctx, n, el) : n.textContent);
+    const ids = (el.getAttribute('aria-labelledby') || '').split(/\s+/).filter(Boolean);
+    return (
+      cleanName(ids.map((id) => ctx.doc.getElementById(id)).filter(Boolean).map(text).join(' ')) ||
+      cleanName(el.getAttribute('aria-label')) ||
+      cleanName(Array.from(el.labels || []).filter((l) => isRendered(ctx, l)).map(text).join(' '))
+    );
+  }
+
+  // Controls that hold a value. The text inside a combobox, spin button or slider is its value, not its name.
+  const VALUE_ROLES = '[role="combobox"], [role="spinbutton"], [role="slider"]';
+  const FIELD_ROLES = '[role="checkbox"], [role="radio"], [role="switch"], ' + VALUE_ROLES;
+  const FIELDS = 'input:not([type="hidden"], [type="submit"], [type="button"], [type="reset"], [type="image"]), select, textarea, ' + FIELD_ROLES;
+
   function accessibleName(ctx, el) {
-    const label = el.getAttribute('aria-label');
-    if (label && label.trim()) return label.trim();
-    const by = el.getAttribute('aria-labelledby');
-    if (by) {
-      const t = by.split(/\s+/).map((id) => (ctx.doc.getElementById(id) || {}).textContent || '').join(' ').trim();
-      if (t) return t;
-    }
-    if (el.tagName === 'INPUT' && /^(button|submit|reset)$/i.test(el.type) && el.value.trim()) return el.value.trim();
-    const text = (el.innerText || '').trim();
-    if (text) return text;
-    const img = el.querySelector('img[alt]');
-    if (img && img.alt.trim()) return img.alt.trim();
-    for (const g of el.querySelectorAll('svg, [role="img"]')) {
-      if (g.closest('[aria-hidden="true"]')) continue;
-      const titleEl = g.tagName.toLowerCase() === 'svg' ? g.querySelector('title') : null;
-      const name = (g.getAttribute('aria-label') || '').trim() || (g.getAttribute('title') || '').trim() || (titleEl ? titleEl.textContent.trim() : '');
-      if (name) return name;
-    }
-    const title = el.getAttribute('title');
-    if (title && title.trim()) return title.trim();
-    if (el.labels && el.labels.length) return Array.from(el.labels).map((l) => l.innerText).join(' ').trim();
-    return '';
+    const label = labelName(ctx, el);
+    if (label) return label;
+    let own = '';
+    if (el.tagName === 'INPUT') {
+      if (/^(?:button|submit|reset)$/.test(el.type)) own = el.getAttribute('value') ?? el.type.replace('button', '');
+      if (el.type === 'image') own = el.alt;
+    } else if (!el.matches('select, textarea, ' + VALUE_ROLES)) own = spokenText(ctx, el);
+    return cleanName(own) || cleanName(el.getAttribute('title'));
   }
 
   function checkControlNames(ctx) {
     const sel = 'button, a[href], [role="button"], [role="menuitem"], [role="tab"], summary, input[type="button"], input[type="submit"]';
     for (const el of ctx.doc.querySelectorAll(sel)) {
-      if (!ctx.visible(el)) continue;
+      if (!ctx.visible(el) || el.matches(FIELDS)) continue; // a switch or combobox built on a button: field-name
       measured(ctx, 'icon-button-name', 1);
       if (accessibleName(ctx, el)) continue;
       report(ctx, 'icon-button-name', 'error', 'Icon-only controls need an accessible name that names the object (aria-label="Edit invoice 1043")', el, 'no accessible name', 'aria-label');
@@ -1030,10 +1176,18 @@
 
   const OVERLAY = '[role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"], [role="tooltip"], [popover], dialog, [data-radix-popper-content-wrapper]';
 
+  // The element floats above the page, or is the first painted box inside a container that does: most toasts are a box in
+  // a fixed corner. A container over most of the window is the page's own layout, unless clicks pass through it.
   function isOverlay(ctx, el) {
     if (el.closest(OVERLAY)) return true;
-    const s = ctx.style(el);
-    return s.position === 'fixed' || (s.position === 'absolute' && (parseInt(s.zIndex, 10) || 0) > 0);
+    for (let n = el; n && n !== ctx.doc.body; n = n.parentElement) {
+      if (n !== el && paintsBox(ctx, n)) return false;
+      const s = ctx.style(n);
+      if (s.position !== 'fixed' && !(s.position === 'absolute' && (parseInt(s.zIndex, 10) || 0) > 0)) continue;
+      const r = n.getBoundingClientRect();
+      return n === el || s.pointerEvents === 'none' || r.width * r.height < (ctx.win.innerWidth * ctx.win.innerHeight) / 2;
+    }
+    return false;
   }
 
   const EMOJI_RE = /\p{Extended_Pictographic}/u;
@@ -1093,10 +1247,13 @@
     }
   }
 
+  // A button that shows a choice, such as the 7 days segment of a date range, is filled because it is selected.
+  const CHOICE = '[aria-pressed], [aria-selected], [aria-checked], [aria-current], [role="tab"], [role="radio"]';
+
   // Header actions: visible controls outside the title and outside navigation (breadcrumbs, tabs) that does not hold the title.
   function headerActions(ctx, container, h1) {
     return Array.from(container.querySelectorAll('button, a[href], [role="button"]')).filter((b) => {
-      if (!ctx.visible(b) || (h1 && h1.contains(b))) return false;
+      if (!ctx.visible(b) || b.matches(CHOICE) || (h1 && h1.contains(b))) return false;
       const nav = b.closest('nav, [role="navigation"]');
       return !nav || (!!h1 && nav.contains(h1));
     });
@@ -1222,30 +1379,45 @@
     measured(ctx, 'label-beside-field', n);
   }
 
+  // A text field with a placeholder is checked by placeholder-label, every other field by field-name.
+  function hasPlaceholder(el) {
+    if (el.tagName !== 'TEXTAREA' && (el.tagName !== 'INPUT' || !['text', 'search', 'email', 'tel', 'url', 'password', 'number'].includes(el.type))) return false;
+    return !!(el.getAttribute('placeholder') || '').trim();
+  }
+
+  // Without a name, a screen reader says only "checkbox, not checked" on every row. Component libraries draw their own
+  // box over a transparent or clipped native checkbox, which still counts, and keep copies under aria-hidden, which do not.
+  function checkFieldNames(ctx) {
+    let n = 0;
+    for (const el of ctx.doc.querySelectorAll(FIELDS)) {
+      const parts = [el, ...el.querySelectorAll(FIELDS)]; // a role="combobox" wrapper and its <input> are one control
+      if (el.closest('[aria-hidden="true"]') || el.parentElement.closest(FIELD_ROLES) || parts.some(hasPlaceholder)) continue;
+      const drawn = /^(?:checkbox|radio)$/.test(el.type) && isRendered(ctx, el) && ctx.visible(el.parentElement) && !isClippedAway(ctx, el.parentElement);
+      if (!drawn && (!ctx.visible(el) || isClippedAway(ctx, el))) continue;
+      n++;
+      if (parts.some((part) => accessibleName(ctx, part))) continue;
+      report(ctx, 'field-name', 'error', 'Checkboxes, switches, selects and fields need an accessible name: a <label>, or an aria-label that names the object (aria-label="Select order DH-1043")', el, 'no accessible name', '<label> or aria-label');
+    }
+    measured(ctx, 'field-name', n);
+  }
+
   // Placeholders are hints, not lasting labels. Resolve the rendered field's actual HTML/ARIA label association.
   function checkPlaceholderLabels(ctx) {
     let n = 0;
     for (const el of ctx.all) {
-      if (el.tagName !== 'TEXTAREA' && (el.tagName !== 'INPUT' || !['text', 'search', 'email', 'tel', 'url', 'password', 'number'].includes(el.type))) continue;
-      if (!(el.getAttribute('placeholder') || '').trim() || isClippedAway(ctx, el)) continue;
+      if (!hasPlaceholder(el) || isClippedAway(ctx, el)) continue;
       n++;
-      if ((el.getAttribute('aria-label') || '').trim() || (el.labels && el.labels.length)) continue;
-      const by = (el.getAttribute('aria-labelledby') || '').trim();
-      if (by && by.split(/\s+/).some((id) => {
-        const label = ctx.doc.getElementById(id);
-        return label && (label.textContent || '').trim();
-      })) continue;
+      if (labelName(ctx, el)) continue;
       report(ctx, 'placeholder-label', 'warn', 'A placeholder alone disappears when the field has a value. Give the field a label, or an accessible name for a search control', el, 'placeholder only', 'label or accessible name');
     }
     measured(ctx, 'placeholder-label', n);
   }
 
-  const EMAIL_HINT = /e-?mail|thư điện tử/i;
-  const PHONE_HINT = /phone|mobile|\btel\b|điện thoại|dien.?thoai|\bsđt\b|\bsdt\b|hotline/i;
+  const CONTACT_HINT = /e-?mail|thư điện tử|phone|mobile|\btel\b|điện thoại|dien.?thoai|sđt|sdt|hotline/i;
 
   // An email or phone field uses type="email" or type="tel", which give autofill and the right mobile keyboard.
-  // The purpose is read from name, id, autocomplete, aria-label and the label text. Dates are not checked:
-  // a text field with a date picker is a valid pattern.
+  // The purpose is read from the first of these that mentions an email or a phone: the label, aria-label, autocomplete,
+  // name, id. Dates are not checked: a text field with a date picker is a valid pattern.
   function checkInputTypes(ctx) {
     let n = 0;
     for (const el of ctx.all) {
@@ -1253,9 +1425,10 @@
       if (el.tagName !== 'INPUT' || el.readOnly || el.disabled || el.closest('[role="search"]')) continue;
       const type = (el.getAttribute('type') || 'text').toLowerCase();
       if (!['text', 'email', 'tel'].includes(type)) continue;
-      const label = el.labels ? Array.from(el.labels).map((l) => l.textContent).join(' ') : '';
-      const hints = [el.name, el.id, el.getAttribute('autocomplete'), el.getAttribute('aria-label'), label].filter(Boolean).join(' ');
-      const want = EMAIL_HINT.test(hints) ? 'email' : PHONE_HINT.test(hints) ? 'tel' : null;
+      const label = Array.from(el.labels || []).flatMap((l) => [l, ...l.querySelectorAll('*')]).map((n) => ownText(n));
+      const hints = [...label, el.getAttribute('aria-label'), el.getAttribute('autocomplete'), el.name, el.id];
+      const lang = el.closest('[lang]');
+      const want = contactKind(hints.find((hint) => CONTACT_HINT.test(hint || '')), lang && lang.getAttribute('lang'));
       if (!want) continue;
       n++;
       if (type !== want) {
@@ -1340,7 +1513,7 @@
     measured(ctx, 'slot-name', n);
   }
 
-  const CHECKS = [checkTypography, checkRadius, checkTables, checkRowHeaders, checkPagination, checkControlNames, checkSlotNames, checkTargetSize, checkContrast, checkDecoration, checkPrimaryActions, checkHiddenOverridden, checkSticky, checkLabelPosition, checkPlaceholderLabels, checkInputTypes, checkContactLinks];
+  const CHECKS = [checkTypography, checkRadius, checkTables, checkRowHeaders, checkPagination, checkControlNames, checkSlotNames, checkTargetSize, checkContrast, checkDecoration, checkPrimaryActions, checkHiddenOverridden, checkSticky, checkLabelPosition, checkFieldNames, checkPlaceholderLabels, checkInputTypes, checkContactLinks];
 
   // ------------------------------------------------------------------ entry point
 
@@ -1393,6 +1566,7 @@
     median,
     looksLikePhone,
     looksLikeEmail,
+    contactKind,
     hasRangeOrTotal,
     isNextPageName,
     isLoadMoreName,
