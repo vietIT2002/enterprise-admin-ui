@@ -199,3 +199,15 @@ test('numeric-align: numbers in padded block links are compared with the edge th
     await page.close();
   }
 });
+
+test('table-row-height measures rows that hold a record', async () => {
+  const table = (rows, columns = 3) => auditHtml(`<table><thead><tr>${'<th>Name</th>'.repeat(columns)}</tr></thead><tbody>${rows}</tbody></table>`, 'list', '<style>table { border-collapse: collapse; width: 600px } td, th { padding: 0 }</style>');
+  const tall = (cells) => `<tr>${cells.map((c) => `<td style="height:60px">${c}</td>`).join('')}</tr>`;
+  const count = (result) => result.violations.find((v) => v.rule === 'table-row-height')?.count || 0;
+  assert.equal(count(await table(tall(['DH-1043', 'Minh Phat', '04/11/2026']))), 1, 'a one-line record of 60px');
+  assert.equal(count(await table(tall(['<input aria-label="Name">', '', '']))), 1, 'a record being edited');
+  assert.equal(count(await table(tall(['DH-1043']), 1)), 1, 'a record in a table of one column');
+  assert.equal(count(await table(`<tr><td rowspan="2" style="height:120px">North</td><td>DH-1</td></tr><tr><td style="height:60px">DH-2</td></tr>`, 2)), 2, 'a record beside a cell that spans rows');
+  assert.equal(count(await table(tall(['', '', '']))), 0, 'an empty row');
+  assert.equal(count(await table('<tr><td colspan="3" style="height:60px">No orders yet</td></tr>')), 0, 'one cell across the table');
+});

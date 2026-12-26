@@ -920,8 +920,16 @@
     );
   }
 
+  // A row that holds a record. The empty row that keeps a virtualised list's scroll height does not, and neither does one
+  // cell across the whole table: "No orders match these filters", a group heading, the details of the row above.
+  function holdsRecord(ctx, { row, cells, table }) {
+    const lone = cells.length === 1 && (cells[0].colSpan > 1 || headerCellsOf(table).length > 1);
+    if (lone && cells[0].getBoundingClientRect().width >= row.getBoundingClientRect().width * 0.9) return false;
+    return cells.some((c) => cellLines(ctx, c).length > 0 || Array.from(c.querySelectorAll('input, select, textarea, button, img, svg')).some((el) => ctx.visible(el)));
+  }
+
   function checkTables(ctx) {
-    const rows = ctx.rows();
+    const rows = ctx.rows().filter((r) => holdsRecord(ctx, r));
     const rowMsg = 'Table rows: single-line 32–48px (40px default, 32px compact); two-line rows at most 64px';
     const heights = [];
     let single = 0;
@@ -964,7 +972,7 @@
         'single-line rows'
       );
     }
-    checkNumericColumns(ctx, rows);
+    checkNumericColumns(ctx, ctx.rows());
     checkTablePlacement(ctx);
   }
 
