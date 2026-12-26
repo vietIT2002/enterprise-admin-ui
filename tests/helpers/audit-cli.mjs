@@ -50,7 +50,11 @@ export function run(args, { cwd = ROOT, timeout = 180000, cli = CLI, env = {} } 
 }
 
 const BASE_STYLE = `[hidden]{display:none!important} html{font:14px/20px system-ui,sans-serif;color:#0f172a;background:#fff} body{margin:0} main{padding:16px 24px} h1{font-size:20px;line-height:28px;font-weight:600;margin:0 0 16px}`;
-export const html = (body, style = '') => `<!doctype html><html lang="vi-VN"><head><meta charset="utf-8"><title>t</title><style>${BASE_STYLE}${style}</style></head><body><main>${body}</main></body></html>`;
+// shell: what stands outside <main>, such as the app's header.
+export const html = (body, style = '', shell = '') => `<!doctype html><html lang="vi-VN"><head><meta charset="utf-8"><title>t</title><style>${BASE_STYLE}${style}</style></head><body>${shell}<main>${body}</main></body></html>`;
+
+// A small page with a head of its own, for the tests of stylesheets.
+const withHead = (head, body = '<h1>Orders</h1><p>48 orders</p>') => html(body).replace('</head>', `${head}</head>`);
 
 function statePage(withStates) {
   const rows = ['Công ty Minh Phát', 'Cửa hàng An Bình', 'Nhà thuốc Hoà Hảo']
@@ -94,8 +98,26 @@ else slot.innerHTML = ${JSON.stringify(lines)};</script>`,
 // updates "3 orders"; Export with its count; print CSS that hides the shell; Delete that opens a dialog; a status
 // region. Each option breaks one part. native: Delete asks with the browser's confirm() instead of a dialog. api: a
 // delete also sends DELETE /api/orders/<id> to the test server, which records it in `mutations`. beacon: it also
-// sends GET /api/beacon?delete=<id>, which --disposable does not block; the server records it in `beacons`.
-function checksPage({ count = true, exportCount = true, confirmDelete = true, native = false, printCss = true, live = true, noResults = true, api = false, beacon = false } = {}) {
+// sends GET /api/beacon?delete=<id>, which --disposable does not block; the server records it in `beacons`. shell: what
+// stands before <main>, such as the app's header; bar: what follows the search box, before the table. search: how the
+// search is applied: on input; on input, once the server has answered after 9 s (slow); on Enter, by a key handler (key),
+// a form (form) or a GET form that loads the page again (get); not at all (none); the same with a form whose first button
+// deletes (unsafe); or on input in the app's header.
+function checksPage({ count = true, exportCount = true, confirmDelete = true, native = false, printCss = true, live = true, noResults = true, api = false, beacon = false, shell = '', bar = '', search = 'input' } = {}) {
+  const field = '<input type="search" id="q" name="q" aria-label="Search orders">';
+  const box = {
+    form: `<form onsubmit="event.preventDefault(); find(this.q.value)">${field}<button>Search</button></form>`,
+    get: `<form method="get">${field}<button><svg width="16" height="16"></svg></button></form>`,
+    unsafe: `<form onsubmit="event.preventDefault()">${field}<button onclick="fetch('/api/beacon?delete=all')">Delete selected</button></form>`,
+    header: '',
+  }[search] ?? field;
+  const apply = {
+    input: "q.addEventListener('input', function () { find(q.value); });",
+    header: "q.addEventListener('input', function () { find(q.value); });",
+    slow: "q.addEventListener('input', function () { fetch('/slow-search').then(function () { find(q.value); }); });",
+    key: "q.addEventListener('keydown', function (e) { if (e.key === 'Enter') find(q.value); });",
+    get: "find(new URLSearchParams(location.search).get('q') || '');",
+  }[search] ?? '';
   const data = JSON.stringify([{ id: 'SO-1', c: 'Minh Phat' }, { id: 'SO-2', c: 'Hoa Binh' }, { id: 'SO-3', c: 'An Khang' }]);
   const send = (api ? "fetch('/api/orders/' + id, { method: 'DELETE' });" : '') + (beacon ? "fetch('/api/beacon?delete=' + id);" : '');
   const onDelete = native
@@ -108,7 +130,8 @@ function checksPage({ count = true, exportCount = true, confirmDelete = true, na
 <h1>Orders</h1>
 <button type="button">Print</button>
 <button type="button">${exportCount ? 'Export <span id="ec">3</span> orders' : 'Export'}</button>
-<input type="search" id="q" aria-label="Search orders">
+${box}
+${bar}
 ${count ? '<p><span id="n">3</span> orders</p>' : ''}
 <table><thead><tr><th>Order</th><th>Customer</th><th>Actions</th></tr></thead><tbody id="rows"></tbody></table>
 <div id="none" hidden>${noResults ? '<p>No orders match this search</p><button type="button" id="clear">Clear search</button>' : ''}</div>
@@ -126,9 +149,12 @@ function render(list) {
   document.querySelectorAll('.del').forEach(function (b) { b.addEventListener('click', function () { var id = b.getAttribute('data-id'); ${onDelete} }); });
 }
 render(data);
-document.getElementById('q').addEventListener('input', function (e) { var q = e.target.value.toLowerCase(); render(data.filter(function (r) { return (r.id + r.c).toLowerCase().indexOf(q) >= 0; })); });
+var q = document.getElementById('q');
+function find(text) { render(data.filter(function (r) { return (r.id + r.c).toLowerCase().indexOf(text.toLowerCase()) >= 0; })); }
+${apply}
 </script>`,
-    `${printCss ? '@media print { nav, button, input { display: none !important } }' : ''} button,input{font:inherit;height:32px;padding:0 12px} table{border-collapse:collapse;margin-top:12px} th,td{height:40px;padding:0 12px;text-align:left;white-space:nowrap}`
+    `${printCss ? '@media print { nav, button, input { display: none !important } }' : ''} button,input{font:inherit;height:32px;padding:0 12px} table{border-collapse:collapse;margin-top:12px} th,td{height:40px;padding:0 12px;text-align:left;white-space:nowrap}`,
+    search === 'header' ? `<header>${field}</header>` : shell
   );
 }
 
@@ -155,12 +181,52 @@ const PAGES = {
   // Removing a form line or a filter chip is undone in place and needs no confirmation.
   '/checks-remove-line': () =>
     html('<h1>New order</h1><button type="button" aria-label="Remove line 1" onclick="this.remove()">×</button><button type="button" onclick="this.remove()">Remove filter: Online</button><div role="status"></div>'),
+  // The search of each list: on Enter, never, in a form whose first button deletes, and beside or in the app's header.
+  '/checks-enter-key': () => checksPage({ search: 'key' }),
+  '/checks-enter-form': () => checksPage({ search: 'form' }),
+  '/checks-enter-get': () => checksPage({ search: 'get' }),
+  '/checks-search-none': () => checksPage({ search: 'none' }),
+  '/checks-search-unsafe': () => checksPage({ search: 'unsafe' }),
+  // Beside the box of the list, a taller one that picks a customer: its middle is a little nearer to the table.
+  '/checks-global-search': () =>
+    checksPage({ shell: '<header><input type="search" aria-label="Search everything"></header><aside><input type="search" aria-label="Search help"></aside>', bar: '<input aria-label="Search customers" style="height:44px;vertical-align:top">' }),
+  '/checks-slow-search': () => checksPage({ search: 'slow' }),
+  '/checks-header-search': () => checksPage({ search: 'header' }),
+  // Vietnamese words that hold "xuất" without exporting: sign out, production, a goods issue; and a nav link to exports.
+  '/checks-xuat': () =>
+    html('<h1>Kho Hà Nội</h1><button type="button">Xuất kho</button><button type="button">Phiếu xuất kho</button><div role="status"></div>', '', '<header><button type="button">Đăng xuất</button></header><nav aria-label="Menu"><a href="#sx">Sản xuất</a><a href="#ex">Export</a></nav>'),
+  '/checks-xuat-excel': () => html('<h1>Đơn hàng</h1><button type="button">Xuất Excel</button><div role="status"></div>', '', '<header><button type="button">Đăng xuất</button></header>'),
+  // A bulk Delete that waits for a selection, before the Delete of each row; and a page where every Delete is disabled.
+  '/checks-bulk-disabled': () =>
+    checksPage({ bar: '<button type="button" disabled>Delete selected</button><button type="button" aria-disabled="true">Remove selected</button><fieldset disabled><button type="button">Deactivate selected</button></fieldset>' }),
+  '/checks-all-disabled': () => html('<h1>Orders</h1><button type="button" disabled>Delete selected</button><fieldset disabled><button type="button">Remove customer</button></fieldset><div role="status"></div>'),
+  // A filter bar: what clears a filter, a chip or the search acts at once, and the Delete of each row asks first.
+  '/checks-filter-bar': () =>
+    checksPage({
+      bar: `<select aria-label="Status"><option>All</option></select>
+<button type="button" aria-pressed="false">Ngừng hoạt động</button>
+<div onclick="event.target.remove()"><button type="button" aria-label="Remove Status: Pending">Status: Pending ×</button><button type="button">Xóa tất cả</button><button type="button">Xóa tìm kiếm</button><button type="button">Xóa bộ lọc</button></div>`,
+    }),
+  // The same words beside the page title delete the records.
+  '/checks-delete-all': () => html('<div><h1>Thùng rác</h1><button type="button" onclick="this.remove()">Xóa tất cả</button></div><input type="search" aria-label="Tìm đơn hàng"><div role="status"></div>'),
   // A deep route whose script fetches /api/echo-cookie: the page shows the cookie the server received.
   '/deep/a/b': () => html('<h1>Deep</h1><p id="echo">pending</p><script>fetch("/api/echo-cookie").then(function (r) { return r.text(); }).then(function (t) { document.getElementById("echo").textContent = t; });</script>'),
+  // Pages that show nothing: the app threw while it rendered, its script is gone, or only the shell around it is left.
+  '/blank-crash': () => '<!doctype html><html lang="en"><head><title>t</title></head><body><a href="#root" style="position:absolute;left:-9999px">Skip to content</a><main id="root"></main><script>throw new Error("render failed")</script></body></html>',
+  '/blank-no-script': () => '<!doctype html><html lang="en"><head><title>t</title></head><body><noscript>Turn on JavaScript.</noscript><div id="root"></div><script type="module" src="/assets/gone.js"></script></body></html>',
+  '/blank-main': () => html('', '', '<nav aria-label="Main"><a href="/orders">Orders</a></nav><script>Promise.reject(new TypeError("orders is undefined"))</script>'),
+  // Pages that show little but are complete: an empty state whose script logs an unrelated error, and a drawing.
+  '/empty-state': () => html('<p>No orders yet.</p><script>throw new Error("analytics blocked")</script>'),
+  '/canvas': () => html('<canvas width="600" height="400"></canvas>'),
+  '/hidden-main': () => '<!doctype html><html lang="en"><head><title>t</title><style>body{font:14px/20px system-ui,sans-serif}</style></head><body><main hidden></main><p>Your session has ended.</p></body></html>',
   '/clean': () => readFileSync(CLEAN, 'utf8'),
   '/new': () => readFileSync(CLEAN, 'utf8'),
   '/login-page': () => readFileSync(CLEAN, 'utf8'),
   '/js-redirect': () => readFileSync(CLEAN, 'utf8').replace('</body>', "<script>addEventListener('load', () => setTimeout(() => location.replace('/login-page'), 50))</script></body>"),
+  // An app with hash routes: without the session cookie, #/orders goes to #/login.
+  '/spa': () =>
+    html('<h1 id="t"></h1><p>Mọi chỉ số của kho Hà Nội đều bình thường.</p>') +
+    `<script>function route() { if (location.hash.indexOf('#/orders') === 0 && document.cookie.indexOf('sid=ok') < 0) location.hash = '#/login?next=orders'; document.getElementById('t').textContent = location.hash.indexOf('#/login') === 0 ? 'Sign in' : 'Orders'; } addEventListener('hashchange', route); route(); if (location.hash === '#/orders') location.hash = '#/orders?page=1';</script>`,
   // The only issue: one ALL-CAPS label, a warning.
   '/caps': () => html('<h1>Tổng quan</h1><p><span style="text-transform:uppercase">Trạng thái</span> của kho Hà Nội hôm nay.</p>'),
   // Mock data: a skeleton for 300 ms, then a table whose amounts are left-aligned (an error the audit must see).
@@ -195,6 +261,29 @@ const PAGES = {
   // The same failed CDN, with Tailwind's base styles from a prebuilt stylesheet (as the page templates link templates.css).
   '/tailwind-prebuilt': () =>
     html('<h1>Tổng quan</h1><p>Mọi chỉ số đều bình thường.</p><script src="/cdn.tailwindcss.com/3.4.17" async></script>', '*,:after,:before{--tw-border-spacing-x:0;--tw-ring-offset-width:0px}'),
+  // The same two pages with the Tailwind v4 browser build.
+  '/tailwind4': () => html('<h1>Tổng quan</h1><p>Mọi chỉ số đều bình thường.</p><script src="/npm/@tailwindcss/browser@4"></script>'),
+  '/tailwind4-prebuilt': () => html('<h1>Tổng quan</h1><p>Mọi chỉ số đều bình thường.</p><script src="/npm/@tailwindcss/browser@4"></script>', ':root{--default-font-family:system-ui}'),
+  // Stylesheets that do not load: the page's own (a 404, also through @import, the app's page with status 200, and a type
+  // that is not CSS), and a CSS framework from a CDN, which leaves the classes of the page without styles.
+  '/css-missing': () => withHead('<link rel="stylesheet" href="/missing.css">'),
+  '/css-import': () => withHead('<style>@import url("/missing-tokens.css");</style>'),
+  '/css-fallback': () => withHead('<link rel="stylesheet" href="/clean">'),
+  '/css-plain': () => withHead('<link rel="stylesheet" href="/plain.css">'),
+  '/css-framework': () => withHead('<link rel="stylesheet" href="https://cdn.example.invalid/framework.min.css"><style>.note{margin:0}</style>', '<h1 class="h4">Orders</h1><p class="note text-muted">48 orders</p><button class="btn btn-primary">Create order</button>'),
+  // What a page can do without: a font stylesheet of another site, a font, an image, an analytics script and request, a
+  // print stylesheet, and a stylesheet that its fallback replaced. One that comes without a type is applied; it is another
+  // site's here (localhost, not 127.0.0.1), whose rules cannot be read.
+  '/css-spare': () =>
+    withHead(
+      `<link rel="stylesheet" href="https://fonts.example.invalid/inter.css"><link rel="stylesheet" media="print" href="/missing-print.css">
+<link rel="stylesheet" href="/missing-theme.css" onerror="this.onerror=null;this.href='/theme.css'"><link rel="stylesheet" href="${base.replace('127.0.0.1', 'localhost')}/no-type.css">
+<style>@font-face{font-family:Inter;src:url(/missing.woff2)} body{font-family:Inter,sans-serif} .title{color:#0f172a} .note{margin:0}</style>`,
+      '<h1 class="title">Orders</h1><p class="note">48 orders</p><img src="/missing.png" alt="" width="1" height="1"><script src="https://analytics.example.invalid/a.js"></script><script>fetch("https://analytics.example.invalid/collect").catch(function () {});</script>'
+    ),
+  // A font whose server never answers, asked for once the page has loaded.
+  '/slow-font': () =>
+    withHead('<style>@font-face{font-family:Slow;src:url(/hang)} .late{font-family:Slow,sans-serif}</style>', '<h1>Orders</h1><p>48 orders</p><script>addEventListener("load", function () { document.querySelector("p").className = "late"; });</script>'),
   // Mock data with every state reachable through ?state=, as SKILL.md asks; and the same page without them.
   // An image that never loads, so the load event never fires.
   '/slow-load': () => html('<h1>Tổng quan</h1><p>Mọi chỉ số đều bình thường.</p><img src="/hang" alt="" width="1" height="1">'),
@@ -229,7 +318,14 @@ before(async () => {
       if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method)) mutations.push(`${req.method} ${path}`);
       return res.writeHead(204).end();
     }
+    if (path === '/slow-search') return void setTimeout(() => res.writeHead(204).end(), 9000);
     if (path === '/old') return res.writeHead(302, { location: '/new' }).end();
+    if (path === '/theme.css') return res.writeHead(200, { 'content-type': 'text/css' }).end('.title{font-weight:600}');
+    if (path === '/plain.css') return res.writeHead(200, { 'content-type': 'text/plain; charset=utf-8' }).end('.title{font-weight:600}');
+    if (path === '/no-type.css') return res.writeHead(200).end('.title{letter-spacing:0}');
+    if (path === '/unauthorized.json') return res.writeHead(200, { 'content-type': 'application/json' }).end('{"error":"unauthorized"}');
+    if (path === '/orders.csv') return res.writeHead(200, { 'content-type': 'text/csv' }).end('Order,Customer\n');
+    if (path === '/xhtml') return res.writeHead(200, { 'content-type': 'application/xhtml+xml' }).end('<html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><title>t</title></head><body><main><h1>Orders</h1></main></body></html>');
     const page = PAGES[path];
     if (!page) return res.writeHead(404, { 'content-type': 'text/plain' }).end('Not found');
     res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }).end(page());
