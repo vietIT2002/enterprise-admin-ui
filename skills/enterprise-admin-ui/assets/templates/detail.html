@@ -10,8 +10,8 @@
 <script src="https://cdn.tailwindcss.com" async></script>
 <style>
   [hidden] { display: none !important; }
-
-
+  :focus-visible { outline: 2px solid #1d4ed8; outline-offset: 2px; }
+  main:focus { outline: none; } /* the skip link's target, not a control */
   .tnum { font-variant-numeric: tabular-nums; }
   @media print {
     aside, nav, button, input, select, [data-no-print] { display: none !important; }
@@ -35,17 +35,27 @@
   <symbol id="i-package" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z"/><path d="M12 22V12"/><polyline points="3.29 7 12 12 20.71 7"/><path d="m7.5 4.27 9 5.15"/></symbol>
   <symbol id="i-activity" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"/></symbol>
   <symbol id="i-circle-exclamation-point" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/></symbol>
+  <symbol id="i-menu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16"/><path d="M4 12h16"/><path d="M4 19h16"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol>
+  <symbol id="i-file-question-mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"/><path d="M9 9.5a3 2.5 0 0 1 6 0c0 2-2 2-3 3.5"/><path d="M12 17h.01"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></symbol>
 </svg>
 <!--
   Template: record detail page. Copy it, then replace the entity, the key fields, the sections and
   the mock data. Keep the parts that scripts/audit-cli.mjs --states --checks looks for:
   - the empty, loading and error states of every section that loads data, shown by ?state=empty|loading|error;
+  - the states of the whole record, shown by ?state=not-found|no-permission;
   - the confirmation dialog for destructive actions, the role="status" region and the print stylesheet.
   Breadcrumb ends with the record's number when records are known by number, otherwise with its name.
 -->
-<div id="page-content" class="flex min-h-screen">
-  <aside class="w-56 shrink-0 border-r border-slate-200 bg-slate-50">
-    <div class="flex h-12 items-center px-4 font-semibold">Acme ERP</div>
+<div id="page-content" class="min-h-screen md:flex">
+  <a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-2 focus:z-50 focus:rounded focus:bg-white focus:px-3 focus:py-2 print:hidden">Skip to main content</a>
+  <div class="flex h-12 items-center gap-2 border-b border-slate-200 px-2 md:hidden" data-no-print>
+    <button type="button" popovertarget="sidebar" aria-label="Main menu" title="Main menu" class="inline-flex size-8 items-center justify-center rounded hover:bg-slate-100"><svg class="size-4 shrink-0" aria-hidden="true"><use href="#i-menu"/></svg></button>
+    <span class="font-semibold">Acme ERP</span>
+  </div>
+  <aside id="sidebar" popover class="m-0 w-56 shrink-0 border-r border-slate-200 bg-slate-50 p-0 text-slate-900 backdrop:bg-slate-900/40 max-md:top-12 max-md:h-[calc(100%-3rem)] md:static md:block md:h-auto">
+    <div class="hidden h-12 items-center px-4 font-semibold md:flex">Acme ERP</div>
     <nav aria-label="Main" class="px-2 pb-4">
       <p class="px-2 pb-1 pt-3 text-xs font-medium text-slate-600">Sales</p>
       <a href="#" aria-current="page" class="flex h-8 items-center gap-2 rounded bg-slate-200 px-2 font-medium"><svg class="size-4 shrink-0" aria-hidden="true"><use href="#i-shopping-cart"/></svg>Orders</a>
@@ -54,13 +64,13 @@
     </nav>
   </aside>
 
-  <main class="min-w-0 flex-1 px-6 py-4">
+  <main id="main" tabindex="-1" data-region="page" class="min-w-0 flex-1 px-4 py-4 md:px-6">
     <nav aria-label="Breadcrumb" class="text-slate-600"><a href="#" class="hover:underline">Orders</a> <span aria-hidden="true">/</span> <span aria-current="page">SO-1043</span></nav>
 
-    <header class="mt-2 flex items-start justify-between gap-4">
+    <header data-state="ready" class="mt-2 flex flex-wrap items-start justify-between gap-4 sm:flex-nowrap">
       <div class="min-w-0">
         <div class="flex items-center gap-3">
-          <h1 class="text-xl font-semibold">SO-1043</h1>
+          <h1 tabindex="-1" class="text-xl font-semibold">SO-1043</h1>
           <span id="status" class="inline-flex h-6 items-center whitespace-nowrap rounded-full bg-blue-50 px-2 text-xs font-medium text-blue-800">Pending</span>
         </div>
         <dl class="mt-2 flex flex-wrap gap-x-6 gap-y-1 text-slate-700">
@@ -77,13 +87,13 @@
       </div>
     </header>
 
-    <div class="mt-5 grid grid-cols-1 gap-6 xl:grid-cols-3">
+    <div data-state="ready" class="mt-5 grid grid-cols-1 gap-6 xl:grid-cols-3">
       <div class="space-y-6 xl:col-span-2">
         <section aria-labelledby="h-lines">
           <h2 id="h-lines" class="text-base font-semibold">Lines</h2>
           <div data-region="lines" class="mt-2">
-            <div data-state="ready" class="overflow-x-auto rounded-md border border-slate-200">
-              <table class="w-full border-collapse">
+            <div data-state="ready" tabindex="0" role="region" aria-label="Order lines" class="relative overflow-x-auto rounded-md border border-slate-200">
+              <table class="w-full whitespace-nowrap border-collapse">
                 <caption class="sr-only">Order lines</caption>
                 <thead class="bg-slate-50 text-slate-700">
                   <tr class="h-10 border-b border-slate-200">
@@ -109,6 +119,7 @@
             <div data-state="error" hidden role="alert" class="rounded-md border border-red-200 bg-red-50 px-4 py-3 text-red-800">
               <p class="flex items-center gap-2 font-medium"><svg class="size-4 shrink-0" aria-hidden="true"><use href="#i-circle-exclamation-point"/></svg>Lines could not be loaded.</p>
               <button type="button" class="retry ml-6 mt-2 h-8 rounded border border-red-300 bg-white px-3 hover:bg-red-100">Retry</button>
+              <a href="#" class="ml-3 underline">Back to orders</a>
             </div>
           </div>
         </section>
@@ -126,6 +137,7 @@
             <div data-state="error" hidden role="alert" class="rounded-md border border-red-200 bg-red-50 px-4 py-3 text-red-800">
               <p class="flex items-center gap-2 font-medium"><svg class="size-4 shrink-0" aria-hidden="true"><use href="#i-circle-exclamation-point"/></svg>Activity could not be loaded.</p>
               <button type="button" class="retry ml-6 mt-2 h-8 rounded border border-red-300 bg-white px-3 hover:bg-red-100">Retry</button>
+              <a href="#" class="ml-3 underline">Back to orders</a>
             </div>
           </div>
         </section>
@@ -151,32 +163,45 @@
         </section>
       </div>
     </div>
+
+    <div data-state="not-found" hidden class="px-6 py-16 text-center">
+      <svg class="mx-auto mb-3 block size-10 text-slate-400" aria-hidden="true"><use href="#i-file-question-mark"/></svg>
+      <h1 class="text-base font-semibold">Order SO-1043 does not exist</h1>
+      <p class="mt-1 text-slate-600">It may have been deleted, or the link may be wrong.</p>
+      <a href="#" class="mt-3 inline-flex h-8 items-center text-blue-700 underline">Back to orders</a>
+    </div>
+    <div data-state="no-permission" hidden class="px-6 py-16 text-center">
+      <svg class="mx-auto mb-3 block size-10 text-slate-400" aria-hidden="true"><use href="#i-lock"/></svg>
+      <h1 class="text-base font-semibold">You don't have access to order SO-1043</h1>
+      <p class="mt-1 text-slate-600">Ask an administrator for the Sales role.</p>
+      <a href="#" class="mt-3 inline-flex h-8 items-center text-blue-700 underline">Back to orders</a>
+    </div>
   </main>
 </div>
 
 <div id="menu" role="menu" hidden class="fixed z-20 w-44 rounded-md border border-slate-200 bg-white py-1 shadow-md">
-  <button type="button" role="menuitem" data-act="duplicate" class="flex h-8 w-full items-center gap-2 px-3 text-left hover:bg-slate-100"><svg class="size-4 shrink-0" aria-hidden="true"><use href="#i-copy-plus"/></svg>Duplicate</button>
-  <button type="button" role="menuitem" data-act="cancel" class="flex h-8 w-full items-center gap-2 px-3 text-left text-red-700 hover:bg-slate-100"><svg class="size-4 shrink-0" aria-hidden="true"><use href="#i-ban"/></svg>Cancel order</button>
+  <button type="button" role="menuitem" tabindex="-1" data-act="duplicate" class="flex h-8 w-full items-center gap-2 px-3 text-left hover:bg-slate-100"><svg class="size-4 shrink-0" aria-hidden="true"><use href="#i-copy-plus"/></svg>Duplicate</button>
+  <button type="button" role="menuitem" tabindex="-1" data-act="cancel" class="flex h-8 w-full items-center gap-2 px-3 text-left text-red-700 hover:bg-slate-100"><svg class="size-4 shrink-0" aria-hidden="true"><use href="#i-ban"/></svg>Cancel order</button>
 </div>
 
 <div id="backdrop" hidden class="fixed inset-0 z-30 bg-slate-900/40"></div>
-<div id="confirm" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title" aria-describedby="confirm-text" hidden class="fixed left-1/2 top-24 z-40 w-[420px] -translate-x-1/2 rounded-lg border border-slate-200 bg-white p-5 shadow-lg">
+<div id="confirm" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title" aria-describedby="confirm-text" hidden class="fixed inset-x-4 top-4 z-40 mx-auto max-h-[calc(100%-2rem)] max-w-[420px] overflow-y-auto rounded-lg border border-slate-200 bg-white p-5 shadow-lg sm:top-24">
   <h2 id="confirm-title" class="text-base font-semibold">Cancel order SO-1043?</h2>
   <p id="confirm-text" class="mt-2 text-slate-700">The reserved stock is released and Minh Phat Co. is notified. A cancelled order cannot be shipped.</p>
-  <div class="mt-4 flex justify-end gap-2">
+  <div class="mt-4 flex flex-wrap justify-end gap-2">
     <button type="button" id="confirm-cancel" class="h-8 rounded border border-slate-300 bg-white px-3 hover:bg-slate-50">Keep order</button>
     <button type="button" id="confirm-ok" class="h-8 rounded bg-red-700 px-3 font-medium text-white hover:bg-red-800">Cancel order</button>
   </div>
 </div>
 
-<div id="toast" role="status" aria-live="polite" class="fixed bottom-4 right-4 z-50"></div>
+<div id="toast" role="status" aria-live="polite" class="fixed right-4 top-20 z-50 max-w-[calc(100%-2rem)]" data-no-print></div>
 
 <script>
   const LOCALE = 'en-US';
   const CURRENCY = 'USD';
   const decimals = new Intl.NumberFormat(LOCALE, { style: 'currency', currency: CURRENCY }).resolvedOptions().maximumFractionDigits;
   const fmtAmount = (n) => new Intl.NumberFormat(LOCALE, { minimumFractionDigits: decimals, maximumFractionDigits: decimals }).format(n);
-  const fmtNumber = (n) => new Intl.NumberFormat(LOCALE).format(n);
+  const fmtNumber = (n, options) => new Intl.NumberFormat(LOCALE, options).format(n);
   const fmtDate = (iso) => new Intl.DateTimeFormat(LOCALE, { day: '2-digit', month: '2-digit', year: 'numeric' }).format(new Date(iso));
   const fmtDateTime = (iso) => new Intl.DateTimeFormat(LOCALE, { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(iso));
   document.querySelectorAll('.cur').forEach((e) => (e.textContent = CURRENCY));
@@ -195,9 +220,36 @@
   ];
 
   const $ = (id) => document.getElementById(id);
-  const forced = new URLSearchParams(location.search).get('state'); // ?state=empty|loading|error
-  const show = (region, state) => document.querySelectorAll(`[data-region="${region}"] [data-state]`).forEach((e) => (e.hidden = e.dataset.state !== state));
-  const announce = (text) => { $('toast').innerHTML = `<div class="rounded-md border border-slate-200 bg-white px-4 py-3 shadow-md">${text}</div>`; setTimeout(() => ($('toast').innerHTML = ''), 6000); };
+  // Every value from the URL or from data goes through esc() on its way into HTML, so it shows as text and never runs.
+  const esc = (value) => String(value).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt()};`);
+  // An icon from the sprite at the top of <body> (references/icons.md).
+  const icon = (name) => `<svg class="size-4 shrink-0" aria-hidden="true"><use href="#i-${name}"/></svg>`;
+  // Controls are updated in place. Lists of records are redrawn with fill(): it leaves unchanged HTML alone and puts
+  // focus back on the control with the same id, so a redraw never drops focus to <body>.
+  function fill(el, html) {
+    if (el.drawn === html) return;
+    const inside = el.contains(document.activeElement), { id } = document.activeElement;
+    el.innerHTML = el.drawn = html;
+    if (inside) ($(id) || document.querySelector('h1')).focus();
+  }
+  const forced = new URLSearchParams(location.search).get('state'); // ?state=empty|loading|error|not-found|no-permission
+  const show = (region, state) => document.querySelectorAll(`[data-region="${region}"] > [data-state]`).forEach((e) => (e.hidden = e.dataset.state !== state));
+  // One toast at a time: 5 seconds. The clock stops while the pointer or focus is in it.
+  let clock, beforeToast;
+  function toast(text) {
+    $('toast').innerHTML = `<div class="flex items-center gap-3 rounded-md border border-slate-200 bg-white py-2 pl-4 pr-2 shadow-md"><span>${esc(text)}</span><button type="button" id="toast-close" aria-label="Close message" title="Close message" class="inline-flex size-6 shrink-0 items-center justify-center rounded hover:bg-slate-100">${icon('x')}</button></div>`;
+    $('toast-close').onclick = closeToast;
+    let left = 50;
+    clearInterval(clock);
+    clock = setInterval(() => { if (!$('toast').matches(':hover, :focus-within') && !--left) closeToast(); }, 100);
+  }
+  function closeToast() {
+    clearInterval(clock);
+    const inside = $('toast').contains(document.activeElement);
+    $('toast').innerHTML = '';
+    if (inside) (beforeToast?.offsetParent ? beforeToast : document.querySelector('h1')).focus();
+  }
+  $('toast').addEventListener('focusin', (e) => { if (!$('toast').contains(e.relatedTarget)) beforeToast = e.relatedTarget; });
 
   function render() {
     const subtotal = lines.reduce((s, l) => s + l.qty * l.price, 0);
@@ -205,49 +257,71 @@
     $('kf-date').textContent = fmtDate(order.date);
     $('kf-total').textContent = `${fmtAmount(subtotal + vat)} ${CURRENCY}`;
     $('due').textContent = `${fmtDate(order.due)} · in 28 days`;
-    $('lines').innerHTML = lines.map((l) => `<tr class="h-10 border-b border-slate-200"><td class="max-w-72 truncate px-3" title="${l.product}">${l.product}</td><td class="px-3">${l.code}</td><td class="tnum px-3 text-right">${fmtNumber(l.qty)}</td><td class="tnum px-3 text-right">${fmtAmount(l.price)}</td><td class="tnum px-3 text-right">${fmtAmount(l.qty * l.price)}</td></tr>`).join('');
-    $('totals').innerHTML = [['Subtotal', subtotal], [`VAT ${order.vatRate * 100}%`, vat], ['Total', subtotal + vat]].map(([k, v], i) => `<tr class="h-8 ${i === 2 ? 'font-semibold text-slate-900' : ''}"><th scope="row" colspan="4" class="px-3 text-right font-normal ${i === 2 ? 'font-semibold' : ''}">${k}</th><td class="tnum px-3 text-right">${fmtAmount(v)}</td></tr>`).join('');
-    $('activity').innerHTML = activity.map((a) => `<li><p><span class="font-medium">${a.who}</span> ${a.what}</p><p class="tnum text-slate-600"><time datetime="${a.at}">${fmtDateTime(a.at)}</time></p></li>`).join('');
+    fill($('lines'), lines.map((l) => `<tr class="h-10 border-b border-slate-200"><td class="max-w-72 truncate px-3" title="${esc(l.product)}">${esc(l.product)}</td><td class="px-3">${esc(l.code)}</td><td class="tnum px-3 text-right">${fmtNumber(l.qty)}</td><td class="tnum px-3 text-right">${fmtAmount(l.price)}</td><td class="tnum px-3 text-right">${fmtAmount(l.qty * l.price)}</td></tr>`).join(''));
+    fill($('totals'), [['Subtotal', subtotal], [`VAT ${fmtNumber(order.vatRate, { style: 'percent', maximumFractionDigits: 2 })}`, vat], ['Total', subtotal + vat]].map(([k, v], i) => `<tr class="h-8 ${i === 2 ? 'font-semibold text-slate-900' : ''}"><th scope="row" colspan="4" class="px-3 text-right font-normal ${i === 2 ? 'font-semibold' : ''}">${k}</th><td class="tnum px-3 text-right">${fmtAmount(v)}</td></tr>`).join(''));
+    fill($('activity'), activity.map((a) => `<li><p><span class="font-medium">${esc(a.who)}</span> ${esc(a.what)}</p><p class="tnum text-slate-600"><time datetime="${esc(a.at)}">${fmtDateTime(a.at)}</time></p></li>`).join(''));
     show('lines', lines.length ? 'ready' : 'empty');
     show('activity', activity.length ? 'ready' : 'empty');
   }
 
   $('btn-print').addEventListener('click', () => window.print());
-  $('btn-ship').addEventListener('click', () => { $('status').textContent = 'Shipped'; announce('Order SO-1043 marked as shipped.'); });
-  $('btn-more').addEventListener('click', (e) => {
-    const r = e.currentTarget.getBoundingClientRect();
-    Object.assign($('menu').style, { top: r.bottom + 4 + 'px', left: r.right - 176 + 'px' });
-    $('menu').hidden = false;
-    e.currentTarget.setAttribute('aria-expanded', 'true');
-    $('menu').querySelector('button').focus();
+  $('btn-ship').addEventListener('click', () => { $('status').textContent = 'Shipped'; toast('Order SO-1043 marked as shipped.'); });
+  // The menu (references/accessibility.md): arrows, Home and End move, Escape returns to the button; Tab, a click outside and scrolling close it.
+  const menu = $('menu');
+  let menuFor, menuTop;
+  const topOf = (id) => $(id)?.getBoundingClientRect().top;
+  function openMenu(button) {
+    closeMenu();
+    menuFor = button.id;
+    menuTop = topOf(menuFor);
+    button.setAttribute('aria-expanded', 'true');
+    menu.setAttribute('aria-label', button.getAttribute('aria-label'));
+    menu.hidden = false;
+    const b = button.getBoundingClientRect(), below = b.bottom + 4;
+    menu.style.top = (below + menu.offsetHeight <= innerHeight ? below : Math.max(4, b.top - 4 - menu.offsetHeight)) + 'px';
+    menu.style.left = Math.max(4, Math.min(b.right, innerWidth - 4) - menu.offsetWidth) + 'px';
+    menu.firstElementChild.focus();
+  }
+  function closeMenu(back) {
+    if (menu.hidden) return;
+    menu.hidden = true;
+    $(menuFor)?.setAttribute('aria-expanded', 'false');
+    if (back) $(menuFor)?.focus({ preventScroll: true });
+  }
+  menu.addEventListener('keydown', (e) => {
+    const items = [...menu.children], i = items.indexOf(document.activeElement);
+    const to = { ArrowDown: i + 1, ArrowUp: i - 1, Home: 0, End: -1 }[e.key];
+    if (to !== undefined) { e.preventDefault(); items.at(to % items.length).focus(); }
+    if (e.key === 'Tab' || e.key === 'Escape') { e.stopPropagation(); closeMenu(true); }
   });
-  $('menu').addEventListener('click', (e) => {
-    const a = e.target.closest('[data-act]');
-    if (!a) return;
-    $('menu').hidden = true;
-    $('btn-more').setAttribute('aria-expanded', 'false');
-    if (a.dataset.act === 'cancel') { $('backdrop').hidden = $('confirm').hidden = false; $('page-content').inert = true; $('confirm-cancel').focus(); }
-    else announce('Order duplicated as SO-1049.');
+  addEventListener('scroll', () => { if (!menu.hidden && topOf(menuFor) !== menuTop) closeMenu(true); }, true);
+  document.addEventListener('click', (e) => { if (!e.target.closest('#menu, #btn-more')) closeMenu(); });
+  $('btn-more').addEventListener('click', (e) => (menu.hidden ? openMenu(e.currentTarget) : closeMenu(true)));
+  menu.addEventListener('click', (e) => {
+    const act = e.target.closest('[data-act]')?.dataset.act;
+    if (!act) return;
+    closeMenu(true);
+    if (act === 'cancel') { $('backdrop').hidden = $('confirm').hidden = false; $('page-content').inert = true; $('confirm-cancel').focus(); }
+    else toast('Order duplicated as SO-1049.');
   });
   const closeConfirm = () => { $('backdrop').hidden = $('confirm').hidden = true; $('page-content').inert = false; $('btn-more').focus(); };
-  // The two demo actions form a single Tab cycle while the confirmation is open.
+  // The dialog has two buttons, so Tab and Shift+Tab both go to the other one. With more controls, cycle from the last to the first.
   $('confirm').addEventListener('keydown', (e) => {
-    if (e.key !== 'Tab') return;
-    const first = $('confirm-cancel'), last = $('confirm-ok');
-    const from = e.shiftKey ? first : last;
-    if (document.activeElement !== from) return;
-    e.preventDefault();
-    (e.shiftKey ? last : first).focus();
+    if (e.key === 'Tab') { e.preventDefault(); $(e.target.id === 'confirm-ok' ? 'confirm-cancel' : 'confirm-ok').focus(); }
   });
   $('confirm-cancel').addEventListener('click', closeConfirm);
-  $('confirm-ok').addEventListener('click', () => { $('status').textContent = 'Cancelled'; $('status').className = 'inline-flex h-6 items-center whitespace-nowrap rounded-full bg-red-50 px-2 text-xs font-medium text-red-800'; closeConfirm(); announce('Order SO-1043 cancelled.'); });
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { $('menu').hidden = true; if (!$('confirm').hidden) closeConfirm(); } });
-  document.addEventListener('click', (e) => { if (!e.target.closest('#menu, #btn-more')) $('menu').hidden = true; });
+  $('confirm-ok').addEventListener('click', () => { $('status').textContent = 'Cancelled'; $('status').className = 'inline-flex h-6 items-center whitespace-nowrap rounded-full bg-red-50 px-2 text-xs font-medium text-red-800'; closeConfirm(); toast('Order SO-1043 cancelled.'); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('confirm').hidden) closeConfirm(); });
   document.querySelectorAll('.retry').forEach((b) => b.addEventListener('click', () => { location.search = ''; }));
+
+  // Below 768px the sidebar is a popover: the browser opens it from the menu button and closes it on Escape or a click outside.
+  $('sidebar').addEventListener('beforetoggle', (e) => { $('main').inert = e.newState === 'open'; });
+  $('sidebar').addEventListener('click', (e) => { if (e.target.closest('a')) $('sidebar').hidePopover(); });
 
   if (forced === 'empty') { lines = []; activity.length = 0; }
   render();
   if (forced === 'loading' || forced === 'error') { show('lines', forced); show('activity', forced); }
+  show('page', forced === 'not-found' || forced === 'no-permission' ? forced : 'ready');
 </script>
 </body>
 </html>
