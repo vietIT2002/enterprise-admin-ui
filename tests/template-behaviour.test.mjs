@@ -32,8 +32,9 @@ async function open(name, { query = '', width = 1440, height = 900, clock = fals
   page.setDefaultTimeout(4000);
   try {
     await page.route('**/*', (route) => (route.request().url().startsWith('file:') ? route.continue() : route.abort('internetdisconnected')));
-    if (clock) await page.clock.install();
+    if (clock) await page.clock.install({ time: '2026-11-06T08:00:00' });
     await page.goto(pathToFileURL(join(DIR, `${name}.html`)).href + query);
+    if (clock) await page.clock.pauseAt('2026-11-06T09:00:00'); // from here only runFor() moves the time
     await check(page);
     assert.deepEqual(errors, []);
   } finally {
@@ -42,11 +43,14 @@ async function open(name, { query = '', width = 1440, height = 900, clock = fals
 }
 
 const focused = (page) => page.evaluate(() => document.activeElement.id || document.activeElement.tagName);
-const text = async (page, selector) => (await page.locator(selector).innerText()).trim();
+const text = async (page, selector) => (await page.locator(selector).innerText()).replace(/\s+/g, ' ').trim();
 const visible = (page, selector) => page.locator(selector).isVisible();
 const query = (page) => new URL(page.url()).search;
 const press = async (page, ...keys) => { for (const key of keys) await page.keyboard.press(key); };
-const search = async (page, value) => { await page.locator('#q').pressSequentially(value); await page.waitForTimeout(400); };
+const search = async (page, value) => {
+  await page.locator('#q').fill(value);
+  await page.waitForFunction((q) => new URLSearchParams(location.search).get('q') === q, value);
+};
 async function fillOrder(page) {
   await page.selectOption('#customer', { index: 1 });
   await page.fill('#email', 'binh@minhphat.example');
@@ -121,15 +125,19 @@ test('form: choosing a product and typing a quantity keep focus and the inputs',
     const select = page.locator('#lines select');
     await select.focus();
     await page.evaluate(() => { window.before = [...document.querySelectorAll('#lines select, #lines input')]; });
+    const products = await select.locator('option').evaluateAll((all) => all.map((el) => el.value));
     // On macOS an arrow key opens the list instead of changing the value; letters work everywhere.
-    for (const key of process.platform === 'darwin' ? ['s'] : ['ArrowDown', 'ArrowDown', 'ArrowDown', 's']) {
-      await press(page, key);
-      assert.equal(await page.evaluate(() => document.activeElement === window.before[0]), true, `${key} keeps focus on the product`);
+    for (const product of process.platform === 'darwin' ? [] : products.slice(1)) {
+      await press(page, 'ArrowDown');
+      assert.equal(await select.inputValue(), product);
+      assert.equal(await page.evaluate(() => document.activeElement === window.before[0]), true, 'focus stays on the product');
     }
-    assert.notEqual(await select.inputValue(), '');
+    await page.keyboard.type('ste');
+    assert.equal(await select.inputValue(), 'Steel shelf 120 cm');
+    assert.equal(await page.evaluate(() => document.activeElement === window.before[0]), true, 'focus stays on the product');
     await select.selectOption('Safety gloves (box of 50)');
     await page.locator('#lines input').focus();
-    await press(page, 'End', 'Backspace', '1', '2');
+    await press(page, 'ControlOrMeta+a', '1', '2');
     assert.ok((await text(page, '#lines')).includes('170.40'), 'the line amount follows');
     assert.ok((await text(page, '#totals')).includes('187.44'), 'the total follows');
     assert.equal(await page.evaluate(() => [...document.querySelectorAll('#lines select, #lines input')].every((el, i) => el === window.before[i])), true, 'the same inputs');
@@ -259,13 +267,18 @@ test('list: page sizes, the range on the left and a 24px hit area for the row ch
 });
 
 test('list: result and selection counts are announced once, from a region that is there from the start', async () => {
-  await open('list', {}, async (page) => {
+  await open('list', { clock: true }, async (page) => {
     await page.evaluate(() => {
       window.said = [];
       new MutationObserver(() => window.said.push(document.getElementById('live').textContent.trim())).observe(document.querySelector('#live[role=status]'), { childList: true, characterData: true, subtree: true });
     });
     const said = () => page.evaluate(() => window.said.splice(0));
-    await search(page, 'phat');
+    for (const key of 'phat') {
+      await page.locator('#q').press(key);
+      await page.clock.runFor(100);
+    }
+    assert.deepEqual(await said(), [], 'nothing while typing');
+    await page.clock.runFor(300);
     assert.deepEqual(await said(), ['6 orders match']);
     await page.locator('#rows input[type=checkbox]').first().check();
     assert.deepEqual(await said(), ['1 order selected']);
@@ -273,7 +286,8 @@ test('list: result and selection counts are announced once, from a region that i
     assert.deepEqual(await said(), ['No orders selected']);
     await page.click('#tabs button:nth-child(3)');
     assert.match((await said()).join(), /^(\d+ orders? match(es)?|No orders match)$/);
-    await search(page, 'zzz');
+    await page.fill('#q', 'zzz');
+    await page.clock.runFor(300);
     assert.deepEqual(await said(), ['No orders match']);
   });
 });
@@ -327,7 +341,9 @@ for (const [name, opener, label] of [['list', '#rows [data-menu] >> nth=0', 'Act
 
 test('list: the menu of the last row stays inside the window', async () => {
   await open('list', { width: 320, height: 600 }, async (page) => {
-    await page.locator('#rows [data-menu]').last().click();
+    const last = page.locator('#rows [data-menu]').last();
+    await last.evaluate((el) => el.scrollIntoView({ block: 'end' }));
+    await last.click();
     const box = await page.locator('#menu').boundingBox();
     assert.ok(box.x >= 0 && box.y >= 0 && box.x + box.width <= 320 && box.y + box.height <= 600, JSON.stringify(box));
   });
@@ -397,7 +413,6 @@ test('list: a toast with Undo stays 10 seconds, and Undo restores the order', as
 test('form: a field shows its message when it is left and drops it as soon as it is right', async () => {
   await open('form', {}, async (page) => {
     assert.equal(await page.locator('#form [aria-invalid=true]').count(), 0);
-    assert.match(await text(page, '#main'), /\* Required/);
     await page.focus('#email');
     await page.keyboard.type('binh');
     assert.equal(await visible(page, '#email-error'), false, 'not while typing');
@@ -406,11 +421,11 @@ test('form: a field shows its message when it is left and drops it as soon as it
     assert.equal((await page.locator('#email-error svg').boundingBox()).width, 16, 'with a 16px icon');
     assert.equal(await page.locator('#email').evaluate((el) => getComputedStyle(el).borderColor), 'rgb(220, 38, 38)', 'and a red border');
     await page.focus('#email');
-    await press(page, 'End');
     await page.keyboard.type('@minhphat.example');
     assert.equal(await visible(page, '#email-error'), false);
     assert.equal(await page.getAttribute('#email', 'aria-invalid'), 'false');
     assert.deepEqual(await page.$$eval('#main input:not([type=date]):not([data-field])', (all) => all.map((el) => el.autocomplete)), Array(5).fill('off'));
+    assert.match(await text(page, 'main'), /New order \* Required/);
   });
 });
 
@@ -500,7 +515,7 @@ test('form: loading, error and a failed save', async () => {
     assert.equal(await visible(page, '#save'), false);
   });
   await open('form', { query: '?state=error' }, async (page) => {
-    assert.match(await text(page, '[role=alert]:visible'), /could not be loaded[\s\S]*Retry[\s\S]*Back to orders/);
+    assert.match(await text(page, '[role=alert]:visible'), /could not be loaded.* Retry Back to orders/);
     assert.equal(await visible(page, '#customer'), false);
   });
   await open('form', { query: '?state=save-error' }, async (page) => {
@@ -543,9 +558,9 @@ test('form: the sticky bar never covers the focused control', async () => {
 // Detail
 
 test('detail: an order that does not exist, one without access, and an error each say what to do', async () => {
-  for (const [state, message, action] of [['not-found', /Order SO-1043 does not exist/, null], ['no-permission', /You don't have access to order SO-1043[\s\S]*Ask an administrator/, null], ['error', /could not be loaded/, 'Retry']]) {
+  for (const [state, message, action] of [['not-found', /Order SO-1043 does not exist/, null], ['no-permission', /You don't have access to order SO-1043 Ask an administrator/, null], ['error', /could not be loaded/, 'Retry']]) {
     await open('detail', { query: `?state=${state}` }, async (page) => {
-      assert.match(await text(page, '#main'), message);
+      assert.match(await text(page, 'main'), message);
       assert.ok(await page.getByRole('link', { name: 'Back to orders' }).count(), `${state}: a way back`);
       assert.equal(await page.getByRole('button', { name: 'Retry' }).count() > 0, action === 'Retry', state);
       assert.equal(await visible(page, '#btn-ship'), state === 'error', state);
