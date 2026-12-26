@@ -15,7 +15,7 @@
 (function (root) {
   'use strict';
 
-  const VERSION = '0.8.0';
+  const VERSION = '0.9.0';
   const WEIGHTS = { error: 10, warn: 4 };
   const MAX_EXAMPLES = 5;
 
@@ -44,6 +44,7 @@
     'hidden-overridden',
     'sticky-inert',
     'label-beside-field',
+    'placeholder-label',
     'input-type',
     'contact-link',
   ]);
@@ -1217,6 +1218,24 @@
     measured(ctx, 'label-beside-field', n);
   }
 
+  // Placeholders are hints, not lasting labels. Resolve the rendered field's actual HTML/ARIA label association.
+  function checkPlaceholderLabels(ctx) {
+    let n = 0;
+    for (const el of ctx.all) {
+      if (el.tagName !== 'TEXTAREA' && (el.tagName !== 'INPUT' || !['text', 'search', 'email', 'tel', 'url', 'password', 'number'].includes(el.type))) continue;
+      if (!(el.getAttribute('placeholder') || '').trim() || isClippedAway(ctx, el)) continue;
+      n++;
+      if ((el.getAttribute('aria-label') || '').trim() || (el.labels && el.labels.length)) continue;
+      const by = (el.getAttribute('aria-labelledby') || '').trim();
+      if (by && by.split(/\s+/).some((id) => {
+        const label = ctx.doc.getElementById(id);
+        return label && (label.textContent || '').trim();
+      })) continue;
+      report(ctx, 'placeholder-label', 'warn', 'A placeholder alone disappears when the field has a value. Give the field a label, or an accessible name for a search control', el, 'placeholder only', 'label or accessible name');
+    }
+    measured(ctx, 'placeholder-label', n);
+  }
+
   const EMAIL_HINT = /e-?mail|thư điện tử/i;
   const PHONE_HINT = /phone|mobile|\btel\b|điện thoại|dien.?thoai|\bsđt\b|\bsdt\b|hotline/i;
 
@@ -1317,7 +1336,7 @@
     measured(ctx, 'slot-name', n);
   }
 
-  const CHECKS = [checkTypography, checkRadius, checkTables, checkRowHeaders, checkPagination, checkControlNames, checkSlotNames, checkTargetSize, checkContrast, checkDecoration, checkPrimaryActions, checkHiddenOverridden, checkSticky, checkLabelPosition, checkInputTypes, checkContactLinks];
+  const CHECKS = [checkTypography, checkRadius, checkTables, checkRowHeaders, checkPagination, checkControlNames, checkSlotNames, checkTargetSize, checkContrast, checkDecoration, checkPrimaryActions, checkHiddenOverridden, checkSticky, checkLabelPosition, checkPlaceholderLabels, checkInputTypes, checkContactLinks];
 
   // ------------------------------------------------------------------ entry point
 

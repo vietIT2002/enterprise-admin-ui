@@ -151,7 +151,7 @@ Read this when a screen looks generic or AI-built, before you hand a screen over
 - **Looks like:** `<input placeholder="Customer name">` with no `<label>`, or a floating label that lives in the placeholder.
 - **Why it reads as a template:** The hint disappears when the user types or the browser autofills, and placeholder grey is faint; placeholders are never labels [NN/g, Carbon; WCAG 3.3.2].
 - **Build instead:** A visible label above each field, `<label for="customer" class="text-sm font-medium">Customer</label>`; a placeholder holds an example value ("name@company.com").
-- **Detect:** `rg -n '<(input|Input|textarea|Textarea)\b[^>]*placeholder=' src | rg -v ' id='` (fields no `<label for>` can point at); check the other placeholder fields for a matching `<label for>` or `htmlFor`. shadcn `<FormControl><Input placeholder=… /></FormControl>` is a false positive: `FormControl` passes the field the id that `FormLabel` points at, so skip hits inside a `FormItem` that has a `FormLabel`.
+- **Detect:** audit `placeholder-label`; `rg -n '<(input|Input|textarea|Textarea)\b[^>]*placeholder=' src | rg -v ' id='` (fields no `<label for>` can point at); check the other placeholder fields for a matching `<label for>` or `htmlFor`. shadcn `<FormControl><Input placeholder=… /></FormControl>` is a false positive: `FormControl` passes the field the id that `FormLabel` points at, so skip hits inside a `FormItem` that has a `FormLabel`.
 
 ### save-disabled-before-submit
 - **Looks like:** `<Button type="submit" disabled={!isValid}>`, `disabled={!isDirty}`, `save.disabled = !form.checkValidity()`.

@@ -210,7 +210,7 @@ Examples:
 
 **States and saving.** Every list and section that shows data gets an empty state with its next action, a skeleton while loading, and an error with Retry. Forms validate each field as people leave it, keep their input when saving fails, and warn before unsaved changes are lost.
 
-**An audit to check the result.** The skill ships a browser audit with no dependencies. `audit.js` has 25 rules for what a browser can check, such as text size, contrast, alignment, row height and template tells, and scores each page from 0 to 100. The skill has the agent run it before handing a page back, and a GitHub Action runs it in CI. See [the audit](docs/audit.md), which also lists what it runs on your machine.
+**An audit to check the result.** The skill ships a browser audit with no dependencies. `audit.js` has 26 rules for what a browser can check, such as text size, contrast, alignment, row height and template tells, and scores each page from 0 to 100. The skill has the agent run it before handing a page back, and a GitHub Action runs it in CI. See [the audit](docs/audit.md), which also lists what it runs on your machine.
 
 <details>
 <summary><b>What's inside</b></summary>
@@ -219,7 +219,7 @@ Examples:
 skills/enterprise-admin-ui/
 ├─ SKILL.md            263 lines: workflow, page recipes, states, saving, tables, foundations, Review mode
 ├─ references/         19 files, loaded only when the task needs them
-├─ scripts/audit.js    dependency-free browser audit, 25 rules, score 0–100
+├─ scripts/audit.js    dependency-free browser audit, 26 rules, score 0–100
 ├─ scripts/audit-cli.mjs  runs the audit from a terminal in headless Chrome or Edge, no dependencies; --states and --checks test the states and behaviour, --consistency compares pages
 └─ assets/
    ├─ templates/           optional list, detail and form pages; templates.css styles them offline

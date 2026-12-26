@@ -4,6 +4,9 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Added
+- `audit.js` 0.9.0: report visible text-like fields whose only label is a placeholder (`placeholder-label`).
+
 ### Docs
 - The GitHub Action example in `docs/audit.md` pins `@v0.8.0`.
 

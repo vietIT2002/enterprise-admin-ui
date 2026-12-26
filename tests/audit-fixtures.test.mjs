@@ -96,3 +96,33 @@ test('pager fixtures are measured, not clean because nothing was found', async (
     }
   }
 });
+
+
+test('placeholder-label measures visible text fields and honours rendered labels', async () => {
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  try {
+    await page.setContent(`<!doctype html><html lang="en"><body>
+      <style>input, textarea { display: block; width: 200px; min-height: 32px; } .gone { display: none; }</style>
+      <input id="unlabelled" placeholder="Code">
+      <textarea id="note" placeholder="Note"></textarea>
+      <input id="search-only" type="search" placeholder="Find">
+      <input id="bad-idref" aria-labelledby="missing" placeholder="Name">
+      <input id="named-search" type="search" aria-label="Search orders" placeholder="Find">
+      <label for="associated">Name</label><input id="associated" placeholder="Example">
+      <label>Address<input id="wrapped" placeholder="Example"></label>
+      <span id="name-label">Reference</span><input id="by-id" aria-labelledby="name-label" placeholder="Example">
+      <input id="hidden-field" class="gone" placeholder="Hidden">
+      <input id="not-text" type="checkbox" placeholder="Not a text field">
+      <input id="empty-hint" placeholder=" ">
+    </body></html>`);
+    await page.addScriptTag({ path: AUDIT });
+    const result = await page.evaluate(() => enterpriseAdminAudit({ pageType: 'form' }));
+    const finding = result.violations.find((v) => v.rule === 'placeholder-label');
+    assert.equal(finding.severity, 'warn');
+    assert.equal(result.metrics.applicable['placeholder-label'], 8);
+    assert.equal(finding.count, 4);
+    assert.deepEqual(finding.examples.map((v) => v.selector), ['input#unlabelled', 'textarea#note', 'input#search-only', 'input#bad-idref']);
+  } finally {
+    await page.close();
+  }
+});

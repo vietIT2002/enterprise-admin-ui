@@ -10,8 +10,8 @@ const t = audit._internals;
 
 const close = (actual, expected, digits = 2) => assert.equal(Number(actual.toFixed(digits)), expected);
 
-test('rules: 25 unique names, frozen, version is semver', () => {
-  assert.equal(audit.rules.length, 25);
+test('rules: 26 unique names, frozen, version is semver', () => {
+  assert.equal(audit.rules.length, 26);
   // in the order the checks run: row-header and pagination follow the table checks, slot-name follows icon-button-name
   assert.deepEqual(['row-header', 'pagination'].map((r) => audit.rules.indexOf(r)), [1, 2].map((n) => audit.rules.indexOf('table-above-fold') + n));
   assert.equal(audit.rules.indexOf('slot-name'), audit.rules.indexOf('icon-button-name') + 1);
