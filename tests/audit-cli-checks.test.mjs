@@ -67,6 +67,11 @@ test('--checks presses Enter when typing changes nothing: a key handler, a form,
   }
 });
 
+test('--checks waits for a search that the server answers after 9 s, and does not press Enter meanwhile', async () => {
+  const { search } = await checksOf('/checks-slow-search', 'list', []);
+  assert.deepEqual([search.status, search.note], ['pass', 'typing "zzqxwv" in "Search orders" empties the list and says so, and the count changes']);
+});
+
 test('--checks fails a search that ignores typing and Enter', async () => {
   const { search } = await checksOf('/checks-search-none', 'list', []);
   assert.equal(search.status, 'fail');
