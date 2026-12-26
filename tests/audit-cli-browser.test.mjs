@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { ROOT } from '../tools/build-adapters.mjs';
 import { FIXTURES } from './fixture-pages.mjs';
-import { CLEAN, CLI, FAKE_BROWSER, POSIX, base, ownTmp, profilesIn, run } from './helpers/audit-cli.mjs';
+import { CLEAN, CLI, ENV, FAKE_BROWSER, POSIX, base, ownTmp, profilesIn, run } from './helpers/audit-cli.mjs';
 
 test('a temp profile left by a killed run is removed by the next run', async () => {
   const own = ownTmp();
