@@ -1,1 +1,11 @@
 blank_issues_enabled: false
+contact_links:
+  - name: Problems with installing, loading or running
+    url: https://github.com/vietIT2002/enterprise-admin-ui/blob/main/docs/troubleshooting.md
+    about: Known problems and their fixes, from PowerShell to sandboxes and sign-ins.
+  - name: Questions, ideas and things you built
+    url: https://github.com/vietIT2002/enterprise-admin-ui/discussions
+    about: Ask how to do something, or show a screen.
+  - name: Security problems
+    url: https://github.com/vietIT2002/enterprise-admin-ui/security
+    about: Use "Report a vulnerability" there, so it stays private until it is fixed.
