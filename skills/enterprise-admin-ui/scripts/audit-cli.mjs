@@ -308,6 +308,15 @@ export function stateUrl(url, state) {
   return u.href;
 }
 
+// How often each action's name appears, with every number in it read as #: the tab "All 52" that became "All 0" is the
+// same tab, not an action of the empty state.
+const withoutNumbers = (name) => name.replace(/\d[\d.,\s]*\d|\d/g, '#');
+function tally(actions) {
+  const counts = {};
+  for (const [name, count] of Object.entries(actions)) counts[withoutNumbers(name)] = (counts[withoutNumbers(name)] || 0) + count;
+  return counts;
+}
+
 // Compares a state's snapshot with the page's own (both from snapshotInPage): the state must change the page, and
 // show what SKILL.md asks of it. Returns { state, ok, problems: string[], details }.
 export function checkState(state, base, snap) {
@@ -317,7 +326,8 @@ export function checkState(state, base, snap) {
   if (state === 'empty') {
     if (snap.rows > 0) problems.push(`${snap.rows} data row${snap.rows === 1 ? '' : 's'} still show`);
     // Its own action: a name that is new, or one that now appears more often (the header's "Create order" plus the empty state's).
-    const own = Object.keys(snap.actions).filter((name) => snap.actions[name] > (base.actions[name] || 0));
+    const [before, now] = [tally(base.actions), tally(snap.actions)];
+    const own = Object.keys(snap.actions).filter((name) => now[withoutNumbers(name)] > (before[withoutNumbers(name)] || 0));
     if (own.length) details.actions = own;
     else problems.push('no action of its own, such as "Create order" or "Clear filters"');
   } else if (state === 'error') {
@@ -1495,6 +1505,8 @@ function patternsInPage(SEARCH) {
   // Chrome (sidebar, navigation, menus) never holds the page's content, so a layout wrapper around <main> is not chrome;
   // a sidebar at the left edge whose only h1 is its brand or logo still is.
   const CHROME = 'aside, nav, [role="navigation"], [class*="sidebar" i], [class*="menu" i], [class*="topbar" i]';
+  // Tabs that filter the list by status can be a nav, too: <nav aria-label="Filter by status"> with pressed buttons.
+  const filtersList = (c) => c.matches('nav, [role="navigation"]') && main.contains(c) && (/status|filter|trạng thái|tình trạng|lọc/i.test(c.getAttribute('aria-label') || '') || c.querySelectorAll('[aria-pressed], [role="tab"]').length > 1);
   const chromeCache = new Map();
   const isChromeEl = (c) => {
     if (!chromeCache.has(c)) {
@@ -1504,7 +1516,7 @@ function patternsInPage(SEARCH) {
       };
       const heads = all(c, 'h1');
       const brandH1 = heads.length > 0 && c.matches('aside, nav') && rectOf(c).left <= 8 && heads.every(brandOnly);
-      chromeCache.set(c, c.matches(CHROME) && !c.contains(main) && !c.querySelector('main, [role="main"], table, [role="table"], [role="grid"], [role="row"]') && (!heads.length || brandH1));
+      chromeCache.set(c, c.matches(CHROME) && !filtersList(c) && !c.contains(main) && !c.querySelector('main, [role="main"], table, [role="table"], [role="grid"], [role="row"]') && (!heads.length || brandH1));
     }
     return chromeCache.get(c);
   };

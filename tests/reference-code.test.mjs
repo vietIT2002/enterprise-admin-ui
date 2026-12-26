@@ -522,3 +522,18 @@ test('Reports: no pie or donut, and the minus sign is the one that the formatter
   assert.ok(guide.includes(`"${printed} vs Oct 2025"`));
   for (const file of ['reports-print.md', 'tables.md', 'data-formatting.md']) assert.doesNotMatch(read(`references/${file}`), /\u2212\d/, `${file}: U+2212 before a digit`);
 });
+
+test('parseNumber: reads what people type in their locale, and never turns "1,000" into 1', () => {
+  const cases = [
+    // text, locale, decimals, the number or null
+    ['1,000', 'en-US', 0, 1000], ['1000', 'en-US', 0, 1000], ['1,250.5', 'en-US', 2, 1250.5], ['-1,250', 'en-US', 0, -1250], ['\u22125', 'en-US', 0, -5], ['.5', 'en-US', 1, 0.5], [' 12 ', 'en-US', 0, 12], ['0', 'en-US', 0, 0],
+    ['1,25', 'en-US', 2, null], ['1.5', 'en-US', 0, null], ['1.255', 'en-US', 2, null], ['1.2.3', 'en-US', 2, null], ['12 kg', 'en-US', 0, null], ['1e3', 'en-US', 0, null], ['5-3', 'en-US', 0, null], ['-', 'en-US', 0, null], ['.', 'en-US', 2, null], ['', 'en-US', 0, null], ['abc', 'en-US', 0, null],
+    ['1.000', 'vi-VN', 0, 1000], ['1,000', 'vi-VN', 0, null], ['1.250,5', 'vi-VN', 1, 1250.5], ['1.25', 'vi-VN', 2, null],
+    ['1.234.567,89', 'de-DE', 2, 1234567.89], ['1 250,5', 'fr-FR', 1, 1250.5], ['1\u202f250,5', 'fr-FR', 1, 1250.5], ['1.234', 'es-ES', 0, 1234], ['12,34,567', 'en-IN', 0, 1234567], ["1'000.50", 'de-CH', 2, 1000.5],
+  ];
+  for (const [text, locale, decimals, expected] of cases) assert.equal(format.parseNumber(text, locale, decimals), expected, `"${text}" in ${locale} with ${decimals} decimals`);
+  // What the formatters print is read back as the same number, in every locale of the profiles.
+  for (const [, locale] of read('references/data-formatting.md').matchAll(/^## ([a-z]{2}-[A-Z]{2}) profile/gm)) {
+    for (const value of [0, 7, 1000, -1250, 1234567.25]) assert.equal(format.parseNumber(format.formatNumber(value, locale), locale, 2), value, `${value} in ${locale}`);
+  }
+});

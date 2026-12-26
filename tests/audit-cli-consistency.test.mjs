@@ -3,7 +3,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { chromium } from 'playwright';
 import {
@@ -188,6 +189,25 @@ test('CLI --consistency: the page that departs from the shared pattern is named,
   assert.match(r.stdout, /✗ Page header: shipments differs from the pattern 3 of 4 pages share \(h1 20px, breadcrumb, action right\)/);
   assert.match(r.stdout, /^1 of 4 pages differs\./m);
   for (const row of ['orders', 'customers', 'invoices']) assert.doesNotMatch(r.stdout, new RegExp(`^${row} .*[✗≠]`, 'm'), row);
+});
+
+test('CLI --consistency: status tabs in a nav are a status filter, not part of the app frame', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'eaui-nav-'));
+  try {
+    const orders = readFileSync(join(SET, 'orders.html'), 'utf8');
+    for (const [file, label] of [['named.html', 'aria-label="Filter by status"'], ['pressed.html', 'aria-label="Orders"']]) {
+      const nav = `<nav ${label}>${['All 48', 'Pending 3', 'Shipped 40'].map((t, i) => `<button type="button" aria-pressed="${!i}">${t}</button>`).join('')}</nav>`;
+      const page = orders.replace(/<div role="tablist"[\s\S]*?<\/div>/, nav);
+      assert.notEqual(page, orders);
+      writeFileSync(join(dir, file), page);
+    }
+    const r = await run(['--consistency', join(SET, 'orders.html'), join(dir, 'named.html'), join(dir, 'pressed.html'), '--json']);
+    assert.equal(r.code, 0, r.output);
+    // Pressed buttons under another label are a filter, but nothing says that they are the status.
+    assert.deepEqual(JSON.parse(r.stdout).pages.map((p) => [p.signatures.filterBar.status, p.signatures.filterBar.others]), [['tabs', 'none'], ['chips', 'none'], ['none', 'inline']]);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test('CLI --consistency --json: signatures per page and a result per pattern', async () => {

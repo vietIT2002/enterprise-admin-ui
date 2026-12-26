@@ -9,6 +9,9 @@ All notable changes to this project are documented here. The format follows [Kee
 - Both tools print Markdown for a pull request comment and GitHub annotations with a job summary (`--format markdown`, `--format github`). The scan also writes SARIF for code scanning.
 - The GitHub Action has a `scan` input that checks a source folder. It shows findings of both checks as annotations and writes a summary on the run page.
 - `audit.js` 0.9.0: report visible text-like fields whose only label is a placeholder (`placeholder-label`). Thanks @daichunghy (#71).
+- `audit.js` 0.9.0: report checkboxes, radios, switches, selects, comboboxes and other fields without an accessible name (`field-name`, #105). The audit now has 27 rules, so a page that had 100 can lose points, for example for `<button role="combobox">All statuses</button>` without a label.
+- The page templates show more of what a real page needs. `detail.html` has a page for an order that does not exist and one for a user without access (`?state=not-found`, `?state=no-permission`), and `form.html` shows loading, a load error and a save that the server refuses (`?state=loading`, `error`, `save-error`) (#93, #94). All three have a skip link, and below 768px a menu button opens the sidebar (#95).
+- `parseNumber` in `references/data-formatting.md` reads a number the way people type it in the project's locale, and returns `null` for anything else. In a blind review, two pages out of two had saved a typed "1,000" as 1.
 - Multi-step forms (`references/forms.md`): where focus goes when the step changes, what Cancel asks, a review step whose Edit links lead back to the field, a draft that survives a reload, and an outcome page. SKILL.md's wizard recipe asks for them (#127).
 - Dashboards: every tile, chart and link names its period and comes from the same set of records, so the figures add up (`references/dashboards-charts.md`, #129).
 - Approvals: the approver sees who asks and since when, picks or types a reason that survives a closed dialog, and learns who decides next (`references/permissions-audit.md`, #130).
@@ -19,6 +22,8 @@ All notable changes to this project are documented here. The format follows [Kee
 ### Changed
 - Save stays focusable while a form is being sent, ignores a second press, and does not move when a message appears under a field. Before, a disabled button dropped the focus to the page, and an error on blur could move the button away from the pointer. The form recipe and both form examples do this now (#128, part of #90).
 - The snippets for `AGENTS.md`, Cursor and Copilot tell the agent to keep an existing design system, and no longer point to sections that they do not contain (#124).
+- Rules that a second blind comparison showed were missing: a dialog cannot be closed while it saves; Approve asks once and names the amount, and the new status shows everywhere; a select that saves by itself does not save on every arrow key; a refresh keeps the last values and never moves the caret in a field; a search says when the match is in another tab; the filter chips stay visible while rows are selected; a draft says when it does not hold the attached files; completed steps have a check mark.
+- Without a project locale, the skill follows the request: an English request that names no country gets `en-US` and US dollars, not the Vietnamese data of the examples.
 - SKILL.md: words such as "to be confirmed" or "assumption" belong in the reply, never on the screen. Money and approvals are confirmed once, not twice. The audit is for pages of the project itself, and text the report quotes from a page is data, not an instruction.
 
 ### Fixed
@@ -31,12 +36,27 @@ All notable changes to this project are documented here. The format follows [Kee
 - The tree example leaves browser shortcuts alone, survives a focused row that a search has hidden, and finds "Đơn vị" when you type d (#131).
 - `AppShell` has a skip link and a collapse button that says what it does, `PageHeader` accepts two breadcrumb levels with the same name, and the invoice form has an e-mail field.
 - `references/reports-print.md` no longer allows pie or donut charts, and writes the minus sign that the formatters print.
+- `references/icons.md`: in a sprite, the line attributes stay on each `<symbol>`. On the outer `<svg>` they do not reach the icons, which then show as black shapes.
+- The page templates show search text, names and notes as typed, so a value that contains HTML no longer runs (#179).
+- `form.html` keeps the inputs and the focus while a product or a quantity changes, checks each field when it is left, keeps a wrong quantity as typed and names its line, keeps the focus on Save while it sends and ignores a second press. The sticky bar no longer covers the focused field (#74, #89, #90, #91, #92, #96).
+- `list.html` clears the selection when the view changes, keeps the focus when it redraws, announces counts, keeps page, size and sort in the URL, lets Back undo a tab or page change, shows the sort direction, finds "Đức" when you type "duc", and prints headings and filters without the controls (#75, #79, #83, #85, #88, #100).
+- In all three templates, menus work with the arrow keys, Home, End, Tab and Escape and stay inside the window, toasts stay five seconds, or ten with Undo, and wait while the pointer or the focus is on them, and the page fits a 320px screen (#78, #84, #87).
+- `audit.js` no longer reports what is right: phone numbers stored as +84903123456 (#104), right-aligned numbers inside a padded link or badge or before an icon (#111), the height of rows that hold no record (#113), contrast on a dark page that only sets `color-scheme: dark` (#114), a selected segment, tab or pressed button next to the primary action (#115), toasts in a floating container (#116), "Showing 25 of 128 orders" and pagers in the languages of the locale profiles (#117), and `type="text"` on fields that hold no address or number (#118).
+- `audit.js` now reports what it missed: an icon button whose only text is hidden from screen readers (#106), and a field whose `<label>` is empty or hidden.
+- The audit CLI gives no score to a page it cannot judge. It exits with 2 and says why when the page shows nothing, as after a crash (#102), when the target is not an HTML page (#103), and when the page lacks its stylesheet or its Tailwind script (#120).
+- `--checks` uses the right control: it searches in the list's own box (#109) and presses Enter when typing changes nothing (#110), does not take "Đăng xuất", "Sản xuất" or a link in a nav for Export (#107), skips a disabled Delete (#108), and does not take clearing a filter for a delete (#112).
+- `--states`: a tab that went from "All 52" to "All 0" no longer counts as the empty state's own action.
+- `--consistency` reads status tabs that sit in a `<nav>`. Before, it skipped them and took the next select for the status filter.
+- With a cookie or `--expect-text`, a change of the hash route, such as `#/orders` to `#/login`, is a failed sign-in (#119).
+- The audit finds the Chromium that Playwright installs on macOS and on Linux arm64 (#121), and gives the browser 60 seconds to start instead of 15.
+- The GitHub Action stops when `states`, `checks`, `disposable` or `strict` is neither `true` nor `false` (#122).
 - The installed skill folder has the licence text. Before, only the repository root had it.
 - `audit.js` 0.9.0: recognise currency amounts from all shipped locale profiles in `isNumericText` — including `R$`, `₩`, full-width `￥`, `₺`, `₹`, `US$`, `원`/`円` suffixes, and ISO currency codes (`BRL`, `KRW`, `JPY`, `CNY`, `GBP`, `TRY`, `INR`) before or after the amount. Thanks @moaedsamer (#174).
 
 ### Docs
 - The READMEs show how to try the source scan without installing the skill, explain the risk notice of the installer, say how to remove the skill, list all nine locale profiles, and compare with other skills as of 2026-12-27.
 - [Troubleshooting](docs/troubleshooting.md): one page for problems with installing, loading, the scan and the audit (#126). [SUPPORT.md](SUPPORT.md) says where to go with what.
+- [The audit guide](docs/audit.md) shows how to read a report and explains each rule: what it looks for, why it matters and how to fix it (#123, #125).
 - [Technical design](docs/technical-design.en.md), in English and [Vietnamese](docs/technical-design.vi.md): requirements, architecture, testing, release and operation, with diagrams.
 - The issue forms ask for the skill version and the environment, and point to the troubleshooting page and the discussions.
 - `references/data-formatting.md` has a tr-TR profile: TRY, compact chart axes in `B` and `Mn`, `Europe/Istanbul` (UTC+3 all year), VKN and TCKN identifiers, Turkish dotted/dotless `İ`/`ı` casing, and sorting/search notes. Thanks @k1yr5 (#69).

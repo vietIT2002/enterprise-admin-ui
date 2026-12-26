@@ -102,6 +102,7 @@ Baseline without this skill: no list had a distinct no-results state.
 - Keep the filter bar, chips and table header visible so the user can adjust without starting over. The message sits in the table body.
 - Announce the result count after every filter or search change in a visually hidden live region: `<p role="status" className="sr-only">5 orders match</p>`. Use the same sentence visibly above the table ("5 orders") [Primer, WCAG 4.1.3].
 - For zero results, the announcement says "No orders match". Do not move focus.
+- When only the open tab or a filter hides the match, say where it is and offer it: "No match in Not counted · 1 in All" with `Show it`. Somebody who scans a code that exists must not read that it does not.
 - Loading and error are separate: an error never shows the no-results message.
 
 ## Code: useListParams and FilterChips

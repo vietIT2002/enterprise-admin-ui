@@ -156,6 +156,7 @@ A standalone page with no icon package uses an inline sprite of lucide paths, so
 ```
 
 - Copy each path from lucide (`icons/<name>.svg` in the `lucide-static` package, or lucide.dev). Put only the icons the page uses in the sprite, with ids `i-<lucide name>`.
+- Keep `fill`, `stroke` and the other line attributes on every `<symbol>`, as above, or write them once in CSS for the icons themselves: `svg:has(> use) { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }`. On the outer `<svg hidden>` they do not reach the icons, and each one turns into a black shape.
 - Keep the attribution comment: lucide is ISC licensed.
 
 ## What not to do
