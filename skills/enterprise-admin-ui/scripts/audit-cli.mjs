@@ -853,7 +853,7 @@ const consistencyGithub = (report) => {
 // ------------------------------------------------------------------ the browser
 
 const AUDIT_JS = fileURLToPath(new URL('./audit.js', import.meta.url));
-const START_TIMEOUT_MS = 15000;
+const START_TIMEOUT_MS = 60000; // the first start on a cold CI machine can take longer than 15 s
 const CALL_TIMEOUT_MS = 15000;
 const LOAD_TIMEOUT_MS = 30000;
 const NETWORK_IDLE = { quietMs: 500, timeoutMs: 15000 };
@@ -1007,7 +1007,8 @@ async function within(promise, ms) {
 // A DevTools-protocol connection to a browser started with --remote-debugging-pipe: JSON messages separated by
 // NUL bytes, written to the browser's fd 3 and read from its fd 4.
 class Browser {
-  static async launch(executable, { sandbox = true } = {}) {
+  // A browser that exits fails at once; one that says nothing, after startTimeoutMs.
+  static async launch(executable, { sandbox = true, startTimeoutMs = START_TIMEOUT_MS } = {}) {
     const profile = mkdtempSync(join(tmpdir(), PROFILE_PREFIX));
     let child;
     try {
@@ -1019,11 +1020,11 @@ class Browser {
     const browser = new Browser(child, profile);
     ACTIVE.add(browser);
     try {
-      await browser.send('Browser.getVersion', {}, undefined, START_TIMEOUT_MS);
+      await browser.send('Browser.getVersion', {}, undefined, startTimeoutMs);
       return browser;
     } catch (err) {
       await delay(100); // let the last stderr lines arrive
-      const reason = browser.exitCode ?? (err.timeout ? 'no answer in 15 s' : err.message);
+      const reason = browser.exitCode ?? (err.timeout ? `no answer in ${startTimeoutMs / 1000} s` : err.message);
       const tail = browser.stderr.trim().split(/\r?\n/).slice(-5).join('\n');
       await browser.close();
       const hint = sandbox && /sandbox/i.test(tail) ? '\nChrome could not start its sandbox here. If this is a container or a CI runner, pass --no-sandbox.' : '';
@@ -2209,10 +2210,10 @@ function readPatterns(browser, url, who = {}) {
 
 // One browser for a run, started now. limited(work) runs work(browser) for one tab, at most timeoutS; a tab that takes
 // longer may have hung the browser, so it is stopped and the next tab starts a new one. close() stops the last one.
-async function browserRunner(executable, timeoutS, sandbox = true) {
-  let browser = await Browser.launch(executable, { sandbox });
+async function browserRunner(executable, timeoutS, launch) {
+  let browser = await Browser.launch(executable, launch);
   const limited = async (work) => {
-    if (!browser) browser = await Browser.launch(executable, { sandbox });
+    if (!browser) browser = await Browser.launch(executable, launch);
     const running = work(browser);
     running.catch(() => {}); // it settles after the race once its browser is stopped
     let timer;
@@ -2258,12 +2259,12 @@ const pagesFor = (targets, fields) =>
 // With states, each page that was audited is also opened with ?state=empty, error and loading; with checks, it gets the
 // behaviour checks. Each page, state and check tab gets at most timeoutS; one that takes longer may have hung the
 // browser, so it is stopped and a new one started.
-export async function auditTargets(targets, { pageType = null, browser: executable, states = false, checks = false, require = [], notApplicable = [], disposable = false, cookies = [], expectText = [], timeoutS = DEFAULT_PAGE_TIMEOUT_S, sandbox = sandboxBlocked() === null }) {
+export async function auditTargets(targets, { pageType = null, browser: executable, states = false, checks = false, require = [], notApplicable = [], disposable = false, cookies = [], expectText = [], timeoutS = DEFAULT_PAGE_TIMEOUT_S, startTimeoutMs, sandbox = sandboxBlocked() === null }) {
   const pages = pagesFor(targets, { result: null, states: null, checks: null });
   const todo = pages.filter((p) => !p.error);
   if (!todo.length) return pages;
   const auditSource = readFileSync(AUDIT_JS, 'utf8');
-  const { limited, close } = await browserRunner(executable, timeoutS, sandbox);
+  const { limited, close } = await browserRunner(executable, timeoutS, { sandbox, startTimeoutMs });
   try {
     for (const page of todo) {
       let base;
@@ -2302,7 +2303,7 @@ export async function consistencyTargets(targets, { browser: executable, cookies
   const pages = pagesFor(targets, { signatures: null });
   const todo = pages.filter((p) => !p.error);
   if (todo.length) {
-    const { limited, close } = await browserRunner(executable, timeoutS, sandbox);
+    const { limited, close } = await browserRunner(executable, timeoutS, { sandbox });
     try {
       for (const page of todo) {
         try {
