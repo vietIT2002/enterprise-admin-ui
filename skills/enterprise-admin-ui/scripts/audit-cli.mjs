@@ -1289,7 +1289,7 @@ function contentInPage() {
     while (texts.nextNode()) if (texts.currentNode.nodeValue.trim() && shown(texts.currentNode.parentElement)) return true;
     return false;
   };
-  const mains = [...document.querySelectorAll('main, [role="main"]')];
+  const mains = [...document.querySelectorAll('main, [role="main"]')].filter((el) => el.checkVisibility()); // an empty one still has a box
   const frame = [...document.querySelectorAll('iframe[src], frame[src]')].find(shown);
   return { shows: (mains.length ? mains : [document.body]).some((root) => root && shows(root)), main: mains.length > 0, frame: frame ? frame.src : null };
 }
@@ -1407,7 +1407,7 @@ function countsInPage(patterns) {
 
 // Runs in the page: focuses the list's own search box and selects its text, so typing replaces it. A box in the app's
 // header, a nav or an aside searches something else, so it is taken only when there is no other; of the others, the one
-// nearest to the top of the table with the most rows. Returns null, or its name and the button that Enter would click (its
+// nearest to the top of the table with the most rows, or the first of those in one line. Returns null, or its name and the button that Enter would click (its
 // form's first submit button) when that button does not search.
 function focusSearchInPage(patterns) {
   const clean = (t) => String(t || '').replace(/\s+/g, ' ').trim();
@@ -1423,9 +1423,11 @@ function focusSearchInPage(patterns) {
   const aside = (el) =>
     Boolean(el.closest('nav, aside, [role="navigation"], [role="banner"], [role="complementary"]') || (el.closest('header') && !el.closest(`${MAIN}, section, article`)));
   const rank = (el) => (aside(el) ? 2 : 0) + (el.closest(MAIN) ? 0 : 1);
-  const [el] = [...document.querySelectorAll(patterns.search)]
-    .filter((box) => visible(box) && !box.disabled && !box.readOnly)
-    .sort((a, b) => rank(a) - rank(b) || far(a) - far(b));
+  const all = [...document.querySelectorAll(patterns.search)].filter((box) => visible(box) && !box.disabled && !box.readOnly);
+  const best = Math.min(...all.map(rank));
+  const boxes = all.filter((box) => rank(box) === best);
+  const nearest = Math.min(...boxes.map(far));
+  const el = boxes.find((box) => far(box) < nearest + 24);
   if (!el) return null;
   el.scrollIntoView({ block: 'center' });
   el.focus();
@@ -1928,7 +1930,13 @@ async function withPage(browser, url, { waitForPlaceholders = true, cookies = []
     const faults = { thrown: null, broken: new Map() };
     const requested = new Map(); // request id → the address first asked for, before any redirect
     const broke = ({ requestId, type }, reason) => {
-      if (/^(?:Script|Stylesheet)$/.test(type) && !faults.broken.has(requestId)) faults.broken.set(requestId, { type, url: requested.get(requestId), reason });
+      if (/^(?:Script|Stylesheet)$/.test(type) && requested.has(requestId) && !faults.broken.has(requestId)) faults.broken.set(requestId, { type, url: requested.get(requestId), reason });
+    };
+    // The browser refuses a stylesheet sent as another type, such as the app's own page that a server gives for every
+    // address it does not know. One sent without a type is fine.
+    const wrongType = ({ type, response: { headers } }) => {
+      const sent = type === 'Stylesheet' && Object.keys(headers).find((name) => name.toLowerCase() === 'content-type');
+      return sent && !/^\s*text\/css/i.test(headers[sent]) ? headers[sent].split(';')[0].trim() : null;
     };
     const inflight = new Set();
     const listeners = new Set();
@@ -1951,8 +1959,7 @@ async function withPage(browser, url, { waitForPlaceholders = true, cookies = []
       } else if (method === 'Network.responseReceived') {
         if (params.type === 'Document' && params.frameId === targetId) response = params.response; // the main frame's id is the target's id
         else if (params.response.status >= 400) broke(params, `HTTP ${params.response.status}`);
-        // A server that answers every address with the app's own page: the browser does not apply that as a stylesheet.
-        else if (params.type === 'Stylesheet' && params.response.mimeType !== 'text/css') broke(params, params.response.mimeType);
+        else if (wrongType(params)) broke(params, wrongType(params));
       }
     });
     const loaded = browser.waitFor((message) => navigating && ours(message) && message.method === 'Page.loadEventFired', LOAD_TIMEOUT_MS);
@@ -2068,13 +2075,13 @@ async function auditState(browser, target, state, base, who = {}) {
   return { state, url: target, ok, problems, details, error: null, status: ok ? 'pass' : 'fail' };
 }
 
-// After typing, pressing Enter or clicking: wait for a debounced handler, for the answers to what it asked the server (at
-// most 5 s), then for the page to settle again. When the action opens a new page, the old one's script is cut off: settle
+// After typing, pressing Enter or clicking: wait for a debounced handler, for the answers to what it asked the server (as
+// long as at load), then for the page to settle again. When the action opens a new page, the old one's script is cut off: settle
 // the new one.
 const AFTER_ACTION = { quietMs: 300, capMs: 3000 };
 async function settleAfterAction(send, ms, busy) {
   await delay(ms);
-  await waitForQuiet(busy, 200, 5000);
+  await waitForQuiet(busy, 200, NETWORK_IDLE.timeoutMs);
   const settle = () => evaluate(send, `(${settleInPage})(${JSON.stringify(AFTER_ACTION)})`, true, SETTLE_TIMEOUT_MS);
   await settle().catch((err) => {
     if (/did not respond/.test(err.message)) throw err;

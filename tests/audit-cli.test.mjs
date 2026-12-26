@@ -94,9 +94,9 @@ test('a page that shows nothing, as after a crash, is not audited: exit 2, with 
   assert.match(text.stdout, /✗ Could not audit: The page is empty: [^\n]*render failed/);
 });
 
-test('a page that shows little is audited: an empty state with an unrelated error, and a canvas', async () => {
-  const pages = JSON.parse((await run([`${base}/empty-state`, `${base}/canvas`, '--json'])).stdout);
-  assert.deepEqual(pages.map((p) => [p.error, p.result.score]), [[null, 100], [null, 100]]);
+test('a page that shows little is audited: an empty state with an unrelated error, a canvas, a message beside a hidden main', async () => {
+  const pages = JSON.parse((await run([`${base}/empty-state`, `${base}/canvas`, `${base}/hidden-main`, '--json'])).stdout);
+  assert.deepEqual(pages.map((p) => [p.error, p.result && p.result.score]), [[null, 100], [null, 100], [null, 100]]);
 });
 
 test('--consistency does not read a page that shows nothing', async () => {

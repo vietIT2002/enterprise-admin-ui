@@ -203,14 +203,15 @@ test('the Tailwind v4 browser script is handled like the v3 CDN', async () => {
   assert.equal(prebuilt.error, null);
 });
 
-test('a page that lacks its stylesheet exits 2 and names it: its own file, an @import, the app page in its place, a CSS framework', async () => {
-  const r = await run([`${base}/css-missing`, `${base}/css-import`, `${base}/css-fallback`, `${base}/css-framework`, '--json']);
+test('a page that lacks its stylesheet exits 2 and names it: its own file, an @import, the app page in its place, a wrong type, a CSS framework', async () => {
+  const r = await run([`${base}/css-missing`, `${base}/css-import`, `${base}/css-fallback`, `${base}/css-plain`, `${base}/css-framework`, '--json']);
   assert.equal(r.code, 2, r.output);
   const lost = (url, reason) => `Stylesheet did not load: ${url} (${reason}), so the page lacks its styles. Fix the address or the network and run again`;
-  const [missing, imported, fallback, framework] = JSON.parse(r.stdout).map((p) => p.error);
+  const [missing, imported, fallback, plain, framework] = JSON.parse(r.stdout).map((p) => p.error);
   assert.equal(missing, lost(`${base}/missing.css`, 'HTTP 404'));
   assert.equal(imported, lost(`${base}/missing-tokens.css`, 'HTTP 404'));
   assert.equal(fallback, lost(`${base}/clean`, 'text/html'));
+  assert.equal(plain, lost(`${base}/plain.css`, 'text/plain'));
   assert.match(String(framework), /^Stylesheet did not load: https:\/\/cdn\.example\.invalid\/framework\.min\.css \(net::ERR_[A-Z_]+\), so the page lacks its styles/);
 });
 

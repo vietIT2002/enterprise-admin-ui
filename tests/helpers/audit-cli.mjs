@@ -185,7 +185,9 @@ const PAGES = {
   '/checks-enter-get': () => checksPage({ search: 'get' }),
   '/checks-search-none': () => checksPage({ search: 'none' }),
   '/checks-search-unsafe': () => checksPage({ search: 'unsafe' }),
-  '/checks-global-search': () => checksPage({ shell: '<header><input type="search" aria-label="Search everything"></header><aside><input type="search" aria-label="Search help"></aside>' }),
+  // Beside the box of the list, a taller one that picks a customer.
+  '/checks-global-search': () =>
+    checksPage({ shell: '<header><input type="search" aria-label="Search everything"></header><aside><input type="search" aria-label="Search help"></aside>', bar: '<input aria-label="Search customers" style="height:44px">' }),
   '/checks-header-search': () => checksPage({ search: 'header' }),
   // Vietnamese words that hold "xuất" without exporting: sign out, production, a goods issue; and a nav link to exports.
   '/checks-xuat': () =>
@@ -213,6 +215,7 @@ const PAGES = {
   // Pages that show little but are complete: an empty state whose script logs an unrelated error, and a drawing.
   '/empty-state': () => html('<p>No orders yet.</p><script>throw new Error("analytics blocked")</script>'),
   '/canvas': () => html('<canvas width="600" height="400"></canvas>'),
+  '/hidden-main': () => '<!doctype html><html lang="en"><head><title>t</title><style>body{font:14px/20px system-ui,sans-serif}</style></head><body><main hidden></main><p>Your session has ended.</p></body></html>',
   '/clean': () => readFileSync(CLEAN, 'utf8'),
   '/new': () => readFileSync(CLEAN, 'utf8'),
   '/login-page': () => readFileSync(CLEAN, 'utf8'),
@@ -258,18 +261,19 @@ const PAGES = {
   // The same two pages with the Tailwind v4 browser build.
   '/tailwind4': () => html('<h1>Tổng quan</h1><p>Mọi chỉ số đều bình thường.</p><script src="/npm/@tailwindcss/browser@4"></script>'),
   '/tailwind4-prebuilt': () => html('<h1>Tổng quan</h1><p>Mọi chỉ số đều bình thường.</p><script src="/npm/@tailwindcss/browser@4"></script>', ':root{--default-font-family:system-ui}'),
-  // Stylesheets that do not load: the page's own (a 404, also through @import, and the app's page with status 200), and
-  // a CSS framework from a CDN, which leaves the classes of the page without styles.
+  // Stylesheets that do not load: the page's own (a 404, also through @import, the app's page with status 200, and a type
+  // that is not CSS), and a CSS framework from a CDN, which leaves the classes of the page without styles.
   '/css-missing': () => withHead('<link rel="stylesheet" href="/missing.css">'),
   '/css-import': () => withHead('<style>@import url("/missing-tokens.css");</style>'),
   '/css-fallback': () => withHead('<link rel="stylesheet" href="/clean">'),
+  '/css-plain': () => withHead('<link rel="stylesheet" href="/plain.css">'),
   '/css-framework': () => withHead('<link rel="stylesheet" href="https://cdn.example.invalid/framework.min.css"><style>.note{margin:0}</style>', '<h1 class="h4">Orders</h1><p class="note text-muted">48 orders</p><button class="btn btn-primary">Create order</button>'),
   // What a page can do without: a font stylesheet of another site, a font, an image, an analytics script and request, a
-  // print stylesheet, and a stylesheet that its fallback replaced.
+  // print stylesheet, and a stylesheet that its fallback replaced. One that comes without a type is applied.
   '/css-spare': () =>
     withHead(
       `<link rel="stylesheet" href="https://fonts.example.invalid/inter.css"><link rel="stylesheet" media="print" href="/missing-print.css">
-<link rel="stylesheet" href="/missing-theme.css" onerror="this.onerror=null;this.href='/theme.css'">
+<link rel="stylesheet" href="/missing-theme.css" onerror="this.onerror=null;this.href='/theme.css'"><link rel="stylesheet" href="/no-type.css">
 <style>@font-face{font-family:Inter;src:url(/missing.woff2)} body{font-family:Inter,sans-serif} .title{color:#0f172a} .note{margin:0}</style>`,
       '<h1 class="title">Orders</h1><p class="note">48 orders</p><img src="/missing.png" alt="" width="1" height="1"><script src="https://analytics.example.invalid/a.js"></script><script>fetch("https://analytics.example.invalid/collect").catch(function () {});</script>'
     ),
@@ -312,6 +316,8 @@ before(async () => {
     }
     if (path === '/old') return res.writeHead(302, { location: '/new' }).end();
     if (path === '/theme.css') return res.writeHead(200, { 'content-type': 'text/css' }).end('.title{font-weight:600}');
+    if (path === '/plain.css') return res.writeHead(200, { 'content-type': 'text/plain; charset=utf-8' }).end('.title{font-weight:600}');
+    if (path === '/no-type.css') return res.writeHead(200).end('.title{letter-spacing:0}');
     if (path === '/unauthorized.json') return res.writeHead(200, { 'content-type': 'application/json' }).end('{"error":"unauthorized"}');
     if (path === '/orders.csv') return res.writeHead(200, { 'content-type': 'text/csv' }).end('Order,Customer\n');
     if (path === '/xhtml') return res.writeHead(200, { 'content-type': 'application/xhtml+xml' }).end('<html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><title>t</title></head><body><main><h1>Orders</h1></main></body></html>');
