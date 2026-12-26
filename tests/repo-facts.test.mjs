@@ -14,11 +14,13 @@ const all = (text, re) => Array.from(text.matchAll(re), (m) => m[1]);
 const SKILL_DIR = 'skills/enterprise-admin-ui';
 const skill = read(`${SKILL_DIR}/SKILL.md`);
 require(join(ROOT, SKILL_DIR, 'scripts/audit.js'));
+const { RULES: scanRules } = await import('../skills/enterprise-admin-ui/scripts/scan.mjs');
 
 const facts = {
   references: readdirSync(join(ROOT, SKILL_DIR, 'references')).filter((f) => f.endsWith('.md')).sort(),
   skillLines: skill.split('\n').length - (skill.endsWith('\n') ? 1 : 0),
   rules: globalThis.enterpriseAdminAudit.rules.length,
+  scanRules: scanRules.length,
   antiPatterns: (() => {
     const text = read(`${SKILL_DIR}/references/anti-patterns.md`);
     const entries = text.slice(text.indexOf('\n## Entries'), text.indexOf('\n## ', text.indexOf('\n## Entries') + 1));
@@ -33,25 +35,28 @@ const READMES = {
     skillLines: /SKILL\.md`?\s+(?:is\s+)?(\d+) lines/g,
     references: /references\/\s+(\d+) files/g,
     rules: /audit\.js`?\s+.*?(\d+) rules/g,
+    scanRules: /scan\.mjs\s+.*?(\d+) rules/g,
     antiPatterns: /(\d+) "AI template" tells/g,
   },
   'README.vi.md': {
     skillLines: /SKILL\.md`?\s+(?:dài\s+)?(\d+) dòng/g,
     references: /references\/\s+(\d+) file/g,
     rules: /audit\.js`?\s+.*?(\d+) quy tắc/g,
+    scanRules: /scan\.mjs\s+.*?(\d+) quy tắc/g,
     antiPatterns: /(\d+) dấu hiệu "template AI"/g,
   },
   'README.zh-CN.md': {
     skillLines: /SKILL\.md`?\s+(?:共\s+)?(\d+) 行/g,
     references: /references\/\s+(\d+) 个文件/g,
     rules: /audit\.js`?\s+.*?(\d+) 条规则/g,
+    scanRules: /scan\.mjs\s+.*?(\d+) 条规则/g,
     antiPatterns: /(\d+) 个“AI 模板”痕迹/g,
   },
 };
 const BADGES = {
   version: /badge\/version-(\d+\.\d+\.\d+)-/g,
 };
-const DOCS_PAGES = ['docs/audit.md', 'docs/results.md'];
+const DOCS_PAGES = ['docs/audit.md', 'docs/results.md', 'docs/scan.md'];
 
 test('the measured facts look sane', () => {
   assert.ok(facts.references.length > 0 && facts.skillLines > 0 && facts.rules > 0 && facts.antiPatterns > 0, JSON.stringify(facts));
@@ -61,7 +66,7 @@ test('the measured facts look sane', () => {
 for (const [file, patterns] of Object.entries(READMES)) {
   test(`${file} states the current numbers`, () => {
     const text = read(file);
-    const expected = { skillLines: facts.skillLines, references: facts.references.length, rules: facts.rules, antiPatterns: facts.antiPatterns, version: facts.version };
+    const expected = { skillLines: facts.skillLines, references: facts.references.length, rules: facts.rules, scanRules: facts.scanRules, antiPatterns: facts.antiPatterns, version: facts.version };
     for (const [fact, re] of Object.entries({ ...patterns, ...BADGES })) {
       const found = all(text, re);
       assert.ok(found.length > 0, `${file}: no match for ${fact} (${re})`);
@@ -114,7 +119,7 @@ test('SKILL.md and every README name each file in scripts/ and assets/', () => {
 
 test('docs show the audit CLI with its skill folder, since it runs from the project, not from the skill', () => {
   const docs = ['README.md', 'README.vi.md', 'README.zh-CN.md', ...DOCS_PAGES, 'CHANGELOG.md', `${SKILL_DIR}/SKILL.md`, ...facts.references.map((f) => `${SKILL_DIR}/references/${f}`)];
-  for (const file of docs) assert.doesNotMatch(read(file), /node scripts\/audit-cli\.mjs/, `${file}: write node <skill folder>/scripts/audit-cli.mjs`);
+  for (const file of docs) assert.doesNotMatch(read(file), /node scripts\/(?:audit-cli|scan)\.mjs/, `${file}: write node <skill folder>/scripts/…`);
 });
 
 // The lines of a Markdown file outside fenced code blocks.
