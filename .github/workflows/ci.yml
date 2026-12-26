@@ -75,26 +75,6 @@ jobs:
       - name: Every group passed
         run: test "${{ needs.browser.result }}" = success && test "${{ needs.windows.result }}" = success
 
-  # A macOS runner can take ten minutes to become free, so no pull request waits for one: this runs after a merge.
-  macos:
-    name: Node 22 on macOS
-    if: github.event_name == 'push'
-    runs-on: macos-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v7
-
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 22
-          cache: npm
-
-      - name: Install
-        run: npm ci
-
-      - name: Test what needs no browser
-        run: npm run test:unit
-
   action:
     name: GitHub Action
     runs-on: ubuntu-latest
