@@ -600,6 +600,16 @@ test('samePath compares pathnames, ignoring one trailing slash, the query and th
   assert.equal(samePath('/orders', '/login'), false);
 });
 
+test('samePath compares the hash route when the requested URL has one; a plain anchor is not a route', () => {
+  assert.equal(samePath('http://h/app#/orders', 'http://h/app#/login'), false);
+  assert.equal(samePath('http://h/app#!/orders', 'http://h/app#!/login'), false);
+  assert.equal(samePath('http://h/app#/orders', 'http://h/app'), false, 'the route is gone');
+  assert.equal(samePath('http://h/app#/orders', 'http://h/app#/orders?page=1'), true);
+  assert.equal(samePath('http://h/app#/orders', 'http://h/app#/orders/'), true);
+  assert.equal(samePath('http://h/app', 'http://h/app#/orders'), true, 'the default route');
+  assert.equal(samePath('http://h/app#section-2', 'http://h/app#section-3'), true);
+});
+
 test('parseCli: --format names an output; --json is short for --format json', () => {
   assert.equal(parseCli(['a', '--format', 'markdown']).format, 'markdown');
   assert.equal(parseCli(['a', '--json']).format, 'json');

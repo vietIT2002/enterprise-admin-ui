@@ -1844,13 +1844,17 @@ const HTML_TYPES = ['text/html', 'application/xhtml+xml'];
 const notHtml = (url, type) =>
   new Error(`Not an HTML page (${type})${/^file:/i.test(url) ? '. To audit what a source file renders, run the app and give the URL of the page, such as http://localhost:3000/orders' : ` from ${url}`}`);
 
-// Whether two URLs (or paths) have the same pathname, ignoring one trailing slash, the query and the hash.
+// The route in a URL's hash, as "#/orders" in an app with hash routes, without its query; '' for a plain anchor.
+const hashRoute = (url) => (/^#!?\/[^?]*/.exec(new URL(url, 'http://x').hash) || [''])[0];
+// Where a URL leads, for a message: its path and hash route, without the query, which may hold a token.
+const placeOf = (url) => new URL(url, 'http://x').pathname + hashRoute(url);
+
+// Whether two URLs (or paths) have the same pathname and, when the first has a hash route, the same route, ignoring one
+// trailing slash, the query and a plain anchor.
 export function samePath(requested, final) {
-  const path = (u) => {
-    const p = new URL(u, 'http://x').pathname;
-    return p.length > 1 && p.endsWith('/') ? p.slice(0, -1) : p;
-  };
-  return path(requested) === path(final);
+  const trim = (p) => (p.length > 1 && p.endsWith('/') ? p.slice(0, -1) : p);
+  const path = (u) => trim(new URL(u, 'http://x').pathname);
+  return path(requested) === path(final) && (!hashRoute(requested) || trim(hashRoute(requested)) === trim(hashRoute(final)));
 }
 
 // Opens url in a new tab of its own browser context (no storage or cookies from other targets), waits for it to load
@@ -1859,8 +1863,8 @@ export function samePath(requested, final) {
 // the tab; faults: { thrown: the page's first uncaught error or null, broken: Map(request id → { type, url, reason }) of
 // the scripts and stylesheets that did not load }; busy(): whether a request sent since then has no answer yet. The tab
 // and its context close afterwards. With cookies (name=value),
-// each is set for url before navigating. With cookies or expectText, the page must stay on url's path (else a Setup error:
-// it redirected, e.g. to a login page) and show every expectText once settled (else a Setup error: wrong user, role or
+// each is set for url before navigating. With cookies or expectText, the page must stay on url's path and hash route (else
+// a Setup error: it redirected, e.g. to a login page) and show every expectText once settled (else a Setup error: wrong user, role or
 // page); nothing is graded then.
 async function withPage(browser, url, { waitForPlaceholders = true, cookies = [], expectText = [] } = {}, work) {
   const { browserContextId } = await browser.send('Target.createBrowserContext');
@@ -1933,11 +1937,11 @@ async function withPage(browser, url, { waitForPlaceholders = true, cookies = []
       const type = await evaluate(send, 'document.contentType');
       if (!HTML_TYPES.includes(type)) throw notHtml(url, type);
       const identity = cookies.length > 0 || expectText.length > 0;
-      // The final URL is the main frame's last Document response (a redirect gives no response of its own).
+      const redirected = (to) => new Error(`Setup: redirected to ${placeOf(to)} — sign in first (--cookie), or audit the page it redirected to`);
+      // The final URL is the main frame's last Document response (a redirect gives no response of its own). A response has
+      // no hash, so the hash route is compared once the page has settled.
       const finalUrl = identity ? (response ? response.url : await evaluate(send, 'location.href')) : url;
-      if (identity && !samePath(url, finalUrl)) {
-        throw new Error(`Setup: redirected to ${new URL(finalUrl).pathname} — sign in first (--cookie), or audit the page it redirected to`);
-      }
+      if (identity && !samePath(url.split('#')[0], finalUrl)) throw redirected(finalUrl);
       // Like the benchmark's goto(networkidle): no request in flight for 500 ms, or go on after 15 s.
       await waitForQuiet(() => inflight.size > 0, NETWORK_IDLE.quietMs, NETWORK_IDLE.timeoutMs);
 
@@ -1947,14 +1951,12 @@ async function withPage(browser, url, { waitForPlaceholders = true, cookies = []
       if (identity) {
         // A script may have navigated after load (location.replace): the page it is on now is the one that counts.
         landedUrl = await evaluate(send, 'location.href');
-        if (!samePath(url, landedUrl)) {
-          throw new Error(`Setup: redirected to ${new URL(landedUrl).pathname} — sign in first (--cookie), or audit the page it redirected to`);
-        }
+        if (!samePath(url, landedUrl)) throw redirected(landedUrl);
       }
       if (expectText.length) {
         const shown = await evaluate(send, 'document.body ? document.body.innerText : ""');
         const missing = expectText.find((text) => !shown.includes(text));
-        if (missing !== undefined) throw new Error(`Setup: "${missing}" not found on ${new URL(landedUrl).pathname} — wrong user, role or page`);
+        if (missing !== undefined) throw new Error(`Setup: "${missing}" not found on ${placeOf(landedUrl)} — wrong user, role or page`);
       }
       const open = inflight.size; // a long poll or an event stream, which never ends
       return await work(send, { loadingPlaceholders, dialogs: () => dialogs, on: (fn) => listeners.add(fn), faults, busy: () => inflight.size > open });

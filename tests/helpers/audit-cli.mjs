@@ -214,6 +214,10 @@ const PAGES = {
   '/new': () => readFileSync(CLEAN, 'utf8'),
   '/login-page': () => readFileSync(CLEAN, 'utf8'),
   '/js-redirect': () => readFileSync(CLEAN, 'utf8').replace('</body>', "<script>addEventListener('load', () => setTimeout(() => location.replace('/login-page'), 50))</script></body>"),
+  // An app with hash routes: without the session cookie, #/orders goes to #/login.
+  '/spa': () =>
+    html('<h1 id="t"></h1><p>Mọi chỉ số của kho Hà Nội đều bình thường.</p>') +
+    `<script>function route() { if (location.hash.indexOf('#/orders') === 0 && document.cookie.indexOf('sid=ok') < 0) location.hash = '#/login?next=orders'; document.getElementById('t').textContent = location.hash.indexOf('#/login') === 0 ? 'Sign in' : 'Orders'; } addEventListener('hashchange', route); route(); if (location.hash === '#/orders') location.hash = '#/orders?page=1';</script>`,
   // The only issue: one ALL-CAPS label, a warning.
   '/caps': () => html('<h1>Tổng quan</h1><p><span style="text-transform:uppercase">Trạng thái</span> của kho Hà Nội hôm nay.</p>'),
   // Mock data: a skeleton for 300 ms, then a table whose amounts are left-aligned (an error the audit must see).
