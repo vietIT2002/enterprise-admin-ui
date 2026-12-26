@@ -217,3 +217,10 @@ test('text-contrast on a page without a background uses the colour the browser p
   assert.deepEqual(found(await text('dark'), 'text-contrast'), ['p#dark']);
   assert.deepEqual(found(await text('light'), 'text-contrast'), ['p#light']);
 });
+
+test('single-primary-action counts filled actions, not selected segments', async () => {
+  const header = (buttons) => auditHtml(`<div><h1>Overview</h1>${buttons}</div>`, 'dashboard', '<style>.on { background: #1d4ed8; color: #fff }</style>');
+  const range = '<button aria-pressed="false">Today</button><button class="on" aria-pressed="true">7 days</button>';
+  assert.deepEqual(found(await header(`${range}<button class="on">Create report</button>`), 'single-primary-action'), []);
+  assert.deepEqual(found(await header(`${range}<button class="on">Create report</button><button id="second" class="on">Export</button>`), 'single-primary-action'), ['button#second']);
+});

@@ -1196,10 +1196,13 @@
     }
   }
 
+  // A button that shows a choice, such as the 7 days segment of a date range, is filled because it is selected.
+  const CHOICE = '[aria-pressed], [aria-selected], [aria-checked], [aria-current], [role="tab"], [role="radio"]';
+
   // Header actions: visible controls outside the title and outside navigation (breadcrumbs, tabs) that does not hold the title.
   function headerActions(ctx, container, h1) {
     return Array.from(container.querySelectorAll('button, a[href], [role="button"]')).filter((b) => {
-      if (!ctx.visible(b) || (h1 && h1.contains(b))) return false;
+      if (!ctx.visible(b) || b.matches(CHOICE) || (h1 && h1.contains(b))) return false;
       const nav = b.closest('nav, [role="navigation"]');
       return !nav || (!!h1 && nav.contains(h1));
     });
