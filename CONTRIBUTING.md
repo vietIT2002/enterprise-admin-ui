@@ -2,11 +2,13 @@
 
 Thanks for helping. You do not need to know the whole project to make a useful change. A small fixture, a locale or a short report all count, and each one makes the skill more reliable for the next person.
 
-To report a problem, [open an issue](https://github.com/vietIT2002/enterprise-admin-ui/issues/new/choose) with one of the templates: bug, audit false positive, rule proposal or tool compatibility. Report a security problem privately, as [SECURITY.md](SECURITY.md) describes.
+To report a problem, [open an issue](https://github.com/vietIT2002/enterprise-admin-ui/issues/new/choose) with one of the forms: bug, wrong finding, rule proposal or tool compatibility. Report a security problem privately, as [SECURITY.md](SECURITY.md) describes.
 
 Everyone taking part follows the [code of conduct](CODE_OF_CONDUCT.md).
 
 ## Good first contributions
+
+Issues labelled [good first issue](https://github.com/vietIT2002/enterprise-admin-ui/issues?q=is%3Aissue%20is%3Aopen%20label%3A%22good%20first%20issue%22%20no%3Aassignee) say what is wrong, what is expected and how to tell that it is done. Leave a comment before you start, so two people do not do the same work. Without an issue in mind, these always help:
 
 - **A locale profile.** Add one to `skills/enterprise-admin-ui/references/data-formatting.md`: number, date and currency formats for a market you know.
 - **An audit fixture for a false positive.** If the audit flagged a page wrongly, add that page as a clean fixture. See "Changing audit.js" below.
@@ -38,12 +40,17 @@ To try the audit on a page: `npm run audit -- tests/fixtures/list-clean.html --t
 | `tests/audit-cli-browser.test.mjs` | Redirects, HTTP errors, refused connections, skeletons, pages that never settle, and `--timeout`. On Linux and macOS also Ctrl+C and misbehaving browsers, with `tests/helpers/fake-browser.mjs` |
 | `tests/audit-cli-signed-in.test.mjs` | `--cookie` and `--expect-text` against the sign-in app in `tests/app/` |
 | `tests/audit-cli-consistency.test.mjs` | `--consistency`: how it reads each pattern, how it compares pages and what it prints, and the four pages in `tests/fixtures/consistency/` run as a command |
+| `tests/scan.test.mjs` | Every rule of `scan.mjs` on a source that makes the mistake and one that does not, the report formats, the exit codes, and `docs/scan.md` listing the same rules |
 | `tests/adapters.test.mjs` | `adapters/` is what `tools/build-adapters.mjs` builds from `SKILL.md` |
 | `tests/repo-facts.test.mjs` | The numbers and names in the three READMEs, the plugin manifests and `CHANGELOG.md` match the files, and `audit.js` reports the right version |
 | `tests/action.test.mjs` | `action.yml` and `tools/audit-action.mjs` agree on the inputs, and the action exits as the CLI does |
 | `tests/templates.test.mjs` | `templates.css` is built from the page templates, and each template keeps its styles and has no ✗ error with the network blocked |
+| `tests/template-icons.test.mjs` | The page templates use icons as `references/icons.md` says |
+| `tests/icons-guidance.test.mjs` | `SKILL.md`, `references/icons.md` and `DESIGN.template.md` agree on icons |
+| `tests/app.test.mjs` | The sign-in app in `tests/app/` that other tests and agent runs use |
+| `tests/consistency-eval.test.mjs`, `tests/consistency-theme.test.mjs`, `tests/one-screen-check.test.mjs` | The five-page test app and the graders in `tests/agent-eval/consistency/` |
 
-CI runs all of them on every push to `main` and every pull request, spread over four machines, and the ones that need no browser also on Windows and macOS with Node 22 (`npm run test:unit`). A failing test shows as an annotation on the pull request. The check named "Tests" is green only when all of them pass.
+CI runs all of them on every push to `main` and every pull request, spread over four machines, and the ones that need no browser also with Node 22 on Windows and, after a merge, on macOS (`npm run test:unit`). A failing test shows as an annotation on the pull request. The check named "Tests" is green only when all of them pass.
 
 ## Changing SKILL.md
 

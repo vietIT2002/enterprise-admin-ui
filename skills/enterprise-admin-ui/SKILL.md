@@ -29,7 +29,7 @@ People use management software all day to find records, change them safely and s
    - **Business rules** (pay and tax, prices and discounts, approval limits, masking, who may see or export what) come from the prompt and DESIGN.md's Business rules; apply every rule recorded there. When a screen needs one that neither states, ask. If you go on without an answer, show the assumed value on the screen (the rate, the limit) and name the assumption in the reply.
 4. **Pick the page type** below and build its anatomy in order.
 5. **Apply** States, Saving, Tables and Foundations.
-6. **Verify** with the audit and the checklist at the end.
+6. **Verify** with the source scan, the audit and the checklist at the end.
 
 ## Every screen ships with
 
@@ -213,7 +213,7 @@ Use these values when the project has no design system; `assets/tokens.css` impl
 
 When the user asks to review or audit existing screens, report findings instead of rewriting code:
 
-1. Run the audit (see Verify) on each screen and map every violation to its source line.
+1. Run the source scan on the screens' folder, then the audit on each screen you can open (see Verify). Map every audit violation to its source line. Open each scan warning before you report it.
 2. Walk the page recipe for the screen type, the manual checklist and `references/anti-patterns.md`; each miss is a finding. Compare the screens with each other: a shared pattern built differently on two screens is one `layout` finding that names both files.
 3. Write one finding per line: `path/to/file.tsx:42 — <rule> — <fix>`, for example `app/orders/page.tsx:88 — numeric-align — add text-right tabular-nums to the Total header and cells`.
 4. Group the findings by level, most severe first: `data` (lost or wrong data: saving, destructive actions) → `states` (missing states) → `a11y` (contrast, names, targets) → `layout` (density and alignment) → `tells` (template tells).
@@ -221,6 +221,7 @@ When the user asks to review or audit existing screens, report findings instead 
 
 ## Verify
 
+- **Source scan:** run `node <this skill's folder>/scripts/scan.mjs <the files or folder you changed>`. It needs no browser and prints `path:line — rule — fix`. Fix every ✗ error and look at every ! warning. Keep a finding on purpose only with a comment on its line: `eaui-ignore <rule>: <why>`.
 - **Audit:** run `node <this skill's folder>/scripts/audit-cli.mjs <url or file.html> --type list` (or `detail`, `form`, `dashboard`, `settings`, `wizard`, `report`, `document`, `calendar`, `board`, `tree`). It opens the page in a headless Chrome or Edge at 1440×900 and prints the score; exit code 1 means an ✗ error, a failed state or check, or a required check not verified. With mock data, add `--states`: it also opens `?state=empty`, `?state=error` and `?state=loading` and checks each one. Add `--checks` to use the page as a person would: a search that matches nothing, Export, Print and Delete are each checked, and a check the page has no control for prints `?` (not verified), never a pass. Pass check names (comma-separated: `search,export,print,confirm,live-region`) to `--require` for what the task asks the screen to do (a missing control then fails) and to `--not-applicable` for what it rules out. It clicks Delete only with `--disposable`. Add `--disposable` only for mock data or a test copy you can reset, never for a page connected to real data: a localhost frontend can still call a production API. Without it, `? confirm` means Delete was not checked, not that it passed.
   - In a browser console, paste `scripts/audit.js`, then run `enterpriseAdminAudit({ pageType: 'list' })`.
   - With Playwright, use `page.addScriptTag({ path })` then `page.evaluate(...)`.
