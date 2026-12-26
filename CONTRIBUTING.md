@@ -39,6 +39,7 @@ To try the audit on a page: `npm run audit -- tests/fixtures/list-clean.html --t
 | `tests/audit-cli-signed-in.test.mjs` | `--cookie` and `--expect-text` against the sign-in app in `tests/app/` |
 | `tests/audit-cli-consistency.test.mjs` | `--consistency`: how it reads each pattern, how it compares pages and what it prints, and the four pages in `tests/fixtures/consistency/` run as a command |
 | `tests/scan.test.mjs` | Every rule of `scan.mjs` on a source that makes the mistake and one that does not, the report formats, the exit codes, and `docs/scan.md` listing the same rules |
+| `tests/reference-code.test.mjs` | The code in `references/*.md`, cut out of the Markdown and run: forms, lists, print marks, CSV, calendars, trees, tokens |
 | `tests/adapters.test.mjs` | `adapters/` is what `tools/build-adapters.mjs` builds from `SKILL.md` |
 | `tests/repo-facts.test.mjs` | The numbers and names in the three READMEs, the plugin manifests and `CHANGELOG.md` match the files, and `audit.js` reports the right version |
 | `tests/action.test.mjs` | `action.yml` and `tools/audit-action.mjs` agree on the inputs, and the action exits as the CLI does |

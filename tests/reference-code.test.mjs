@@ -471,17 +471,47 @@ test('PageHeader: two levels of the breadcrumb may have the same name', () => {
   assert.equal(text(all(nodes, (n) => n.type === 'ol')), 'Hà Nội/Hà Nội');
 });
 
-test('InvoiceForm: the e-mail field opens the e-mail keyboard', () => {
+// Renders one of the two form examples; `form` is what useForm() returns.
+function showForm(file, name, form) {
   const chain = new Proxy(() => chain, { get: () => chain }); // z.string().min(…)
   const { react } = useReact();
-  const { InvoiceForm } = run(block('react-shadcn.md', 'export function InvoiceForm'), {
+  const example = run(block(file, `export function ${name}`), {
     react, zod: { z: chain }, '@hookform/resolvers/zod': { zodResolver: () => {} }, 'react-router': { useBlocker: () => ({}) }, sonner: {}, 'lucide-react': ui,
-    'react-hook-form': { useForm: () => ({ formState: { errors: {} }, handleSubmit: () => {} }) },
-    '@/components/ui/button': { Button: 'Button', buttonVariants: () => '' }, '@/components/ui/alert-dialog': ui, '@/components/ui/input': ui, '@/components/error-summary': ui,
-    '@/components/ui/form': { ...Object.fromEntries(['Form', 'FormControl', 'FormItem', 'FormLabel', 'FormMessage'].map((name) => [name, name])), FormField: ({ name, render: field }) => field({ field: { name } }) },
+    'react-hook-form': { useForm: () => ({ handleSubmit: () => {}, register: (field) => ({ name: field }), ...form }) },
+    '@/components/ui/button': { Button: 'Button', buttonVariants: () => '' }, '@/components/ui/alert-dialog': ui, '@/components/ui/input': ui, '@/components/ui/label': ui, '@/components/error-summary': ui,
+    '@/components/ui/form': { ...Object.fromEntries(['Form', 'FormControl', 'FormItem', 'FormLabel', 'FormMessage'].map((part) => [part, part])), FormField: ({ name: field, render: show }) => show({ field: { name: field } }) },
   });
-  const inputs = all(render(h(InvoiceForm, { invoice: 'INV-1043' })), (n) => n.type === 'Input');
+  return render(h(example[name], { invoice: 'INV-1043' }));
+}
+const FORMS = [['forms.md', 'CustomerForm'], ['react-shadcn.md', 'InvoiceForm']];
+
+test('InvoiceForm: the e-mail field opens the e-mail keyboard', () => {
+  const inputs = all(showForm('react-shadcn.md', 'InvoiceForm', { formState: { errors: {} } }), (n) => n.type === 'Input');
   assert.deepEqual(inputs.map((n) => [n.props.name, n.props.type]), [['customer', 'text'], ['email', 'email'], ['taxCode', 'text']]);
+});
+
+test('Both form examples: Save keeps its focus while sending and ignores a second press', () => {
+  for (const [file, name] of FORMS) {
+    for (const isSubmitting of [true, false]) {
+      const calls = [];
+      const nodes = showForm(file, name, { formState: { errors: {}, isSubmitting, submitCount: 1 }, handleSubmit: () => () => calls.push('sent') });
+      const [save] = all(nodes, (n) => n.type === 'Button' && n.props.type === 'submit');
+      assert.deepEqual([save.props.disabled, save.props['aria-disabled']], [undefined, isSubmitting], `${name}: a disabled button drops the focus to the page`);
+      all(nodes, (n) => n.type === 'form')[0].props.onSubmit({ preventDefault: () => calls.push('ignored') });
+      assert.deepEqual(calls, [isSubmitting ? 'ignored' : 'sent'], `${name}, isSubmitting: ${isSubmitting}`);
+    }
+  }
+});
+
+test('Both form examples: an error message has its line before it appears, and the summary changes only on submit', () => {
+  for (const [file, name] of FORMS) {
+    const nodes = showForm(file, name, { formState: { errors: {}, submitCount: 2 } });
+    const lines = all(nodes, (n) => /\bmin-h-5\b/.test(n.props.className ?? ''));
+    assert.equal(lines.length, all(nodes, (n) => n.type === 'Input').length, `${name}: one line per field, also without an error`);
+    const status = all(nodes, (n) => n.props.role === 'status' && all(n.children, (c) => c.type === 'ErrorSummary').length === 1);
+    assert.equal(status.length, 1, `${name}: the summary stands in a live region`);
+    assert.equal(all(status, (n) => n.type === 'ErrorSummary')[0].props.key, 2, `${name}: a new summary per submit`);
+  }
 });
 
 test('Reports: no pie or donut, and the minus sign is the one that the formatters print', () => {

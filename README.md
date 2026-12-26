@@ -281,7 +281,7 @@ The skills work together. Use an aesthetics skill for the marketing site and thi
 
 **Will it fight my design system?** No. A design system from a library or an internal kit always wins. A theme your project defines itself is kept too, apart from its template-tell values, as [Scope](#scope-and-your-design-system) describes. A `DESIGN.md` in the project records your accent, density and status vocabulary, and the skill reads it first.
 
-**How many tokens does it cost?** `SKILL.md` is 270 lines (about 26 KB, roughly 6k tokens). References load only when the task needs them, for example `tables.md` for a table.
+**How many tokens does it cost?** `SKILL.md` is 270 lines (about 28 KB, roughly 7k tokens). References load only when the task needs them, for example `tables.md` for a table.
 
 **What does it run on my machine, and does any data leave it?** The skill is Markdown that your agent reads. The audit it asks the agent to run starts your installed Chrome or Edge in headless mode with a throwaway profile, sends nothing to any address of its own, and prints its report in the terminal. It clicks Delete only with `--disposable`, for mock data. The page templates load Tailwind from its CDN when online; `templates.css` beside them styles them without it. [What runs on your machine](docs/audit.md#what-runs-on-your-machine)
 

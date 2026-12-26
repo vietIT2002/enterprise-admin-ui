@@ -234,7 +234,7 @@ export function OrdersList({ locale, timeZone, onCreate }: { locale: string; tim
 
 ## Forms, leave guard and confirmations
 
-- `useForm({ resolver: zodResolver(schema), mode: 'onTouched' })` validates a field on blur, then on each keystroke until it is fixed; submit validates every field (`forms.md`). `FormControl` wires `id`, `aria-invalid` and `aria-describedby`. Only `isSubmitting` disables Save. "* Required" appears once, above the fields.
+- `useForm({ resolver: zodResolver(schema), mode: 'onTouched' })` validates a field on blur, then on each keystroke until it is fixed; submit validates every field (`forms.md`). `FormControl` wires `id`, `aria-invalid` and `aria-describedby`. While `isSubmitting`, Save ignores presses but keeps focus (`aria-disabled`, not `disabled`). The line for a field's message is always there, so an error never moves the button under the pointer. "* Required" appears once, above the fields.
 - Three or more errors show `ErrorSummary` (`forms.md`). Focus goes to the first invalid field, not to the summary [SKILL.md Saving]: `shouldFocusError` (on by default) does it for client errors, `setFocus` for server errors. Server errors map to fields with `setError(name, { type: 'server', message })`; an error with no field, or a request that fails outright, goes to `root.server` and one banner. The user's input stays.
 - `isDirty` drives `beforeunload` (reload, tab close, typed URL), the router guard and "Unsaved changes"; `reset(values)` after a save clears it. React Router's `useBlocker(isDirty)` works only under a data router and sees only router navigation, so in-app links use its `Link`. Next.js App Router has no blocker: intercept your `Link` wrapper and `popstate` (`forms.md`) `[inferred]`. Cancel only navigates; a dirty form gets the dialog from the blocker. The footer is `sticky bottom-0 border-t bg-card`, no shadow, with "Unsaved changes" in an always-rendered `role="status"` beside Cancel then Save; `scroll-pb-20` on the scroll container keeps it off the focused field [WCAG 2.4.11].
 - **Destructive confirmation**, the leave dialog included: `AlertDialogCancel` comes first and Radix focuses it on open, so Enter never deletes; `AlertDialogAction className={buttonVariants({ variant: 'destructive' })}` comes last with a verb + object label. Neither takes a `variant` prop. The title names the object and the impact ("Delete role Sales staff?" · "12 users will lose these permissions."), the buttons read `Keep role` and `Delete role` (`feedback-states.md`), and danger-zone actions also require typing the name. For a request, `onClick={(e) => { e.preventDefault(); void confirm() }}` keeps the dialog open with a spinner, closes it on success and shows a failure inside it in an always-rendered `role="alert"`.
@@ -261,7 +261,7 @@ const fields = [['customer', 'Customer'], ['email', 'Billing email'], ['taxCode'
 type Props = { invoice: string; defaults: Values; save: (v: Values) => Promise<SaveResult>; onCancel: () => void }
 export function InvoiceForm({ invoice, defaults, save, onCancel }: Props) {
   const form = useForm<Values>({ resolver: zodResolver(schema), mode: 'onTouched', defaultValues: defaults })
-  const { errors, isDirty, isSubmitting } = form.formState, leaveDialog = useLeaveGuard(isDirty)
+  const { errors, isDirty, isSubmitting, submitCount } = form.formState, leaveDialog = useLeaveGuard(isDirty)
   const onSubmit = form.handleSubmit(async (values) => {
     const res = await save(values).catch((): SaveResult => ({ ok: false, message: "Couldn't save the invoice. Check your connection and try again." }))
     if (res.ok) { form.reset(values); toast.success(`Invoice ${invoice} saved`); return }
@@ -270,13 +270,13 @@ export function InvoiceForm({ invoice, defaults, save, onCancel }: Props) {
     if (failed[0]) form.setFocus(failed[0]) // the first invalid field, in form order
     if (res.message) form.setError('root.server', { message: res.message })
   })
-  return (<Form {...form}><form onSubmit={onSubmit} noValidate className="space-y-6">
+  return (<Form {...form}><form onSubmit={(e) => { if (isSubmitting) e.preventDefault(); else void onSubmit(e) }} noValidate className="space-y-3">
     <div role="alert">{errors.root?.server && <p className="rounded-md bg-danger-subtle p-3 text-sm text-danger-subtle-foreground">{errors.root.server.message}</p>}</div>
-    <ErrorSummary errors={errors} fields={fields} onJump={form.setFocus} />
+    <div role="status"><ErrorSummary key={submitCount} errors={errors} fields={fields} onJump={form.setFocus} /></div>
     <p className="text-sm text-muted-foreground">* Required</p>
     {fields.map(([name, label]) => <FormField key={name} control={form.control} name={name} render={({ field }) => (
       <FormItem className="max-w-xl"><FormLabel>{label} <span aria-hidden="true">*</span></FormLabel>
-        <FormControl><Input type={name === 'email' ? 'email' : 'text'} aria-required="true" {...field} /></FormControl><FormMessage /></FormItem>)} />)}
+        <FormControl><Input type={name === 'email' ? 'email' : 'text'} aria-required="true" {...field} /></FormControl><div className="min-h-5"><FormMessage /></div></FormItem>)} />)}
     <FormFooter isDirty={isDirty} isSubmitting={isSubmitting} onCancel={onCancel} />
   </form>{leaveDialog}</Form>)
 }
@@ -296,7 +296,7 @@ function FormFooter({ isDirty, isSubmitting, onCancel }: { isDirty: boolean; isS
   return (<div className="sticky bottom-0 flex items-center justify-end gap-3 border-t border-border bg-card px-6 py-3">
     <span role="status" className="text-sm text-muted-foreground">{isDirty && <><span aria-hidden="true" className="mr-1.5 inline-block size-1.5 rounded-full bg-warning" />Unsaved changes</>}</span>
     <Button type="button" variant="outline" onClick={onCancel}>Cancel</Button>
-    <Button type="submit" disabled={isSubmitting}>{isSubmitting && <LoaderCircle className="animate-spin motion-reduce:animate-none" aria-hidden="true" />}Save</Button></div>)
+    <Button type="submit" aria-disabled={isSubmitting} className="aria-disabled:opacity-70">{isSubmitting && <LoaderCircle className="animate-spin motion-reduce:animate-none" aria-hidden="true" />}Save</Button></div>)
 }
 ```
 
