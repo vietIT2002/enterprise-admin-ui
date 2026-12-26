@@ -26,6 +26,14 @@ Then try a prompt:
 
 [See every screen without and with the skill](https://vietit2002.github.io/enterprise-admin-ui-benchmark/?suite=v070). More moments from the orders page above: [a search with no results](docs/img/same-data-orders-2-no-results.png) and [deleting an order](docs/img/same-data-orders-3-delete.png).
 
+## See it work
+
+The request was one line: *Build the orders list page for our ERP: filters, bulk actions, pagination.* With the skill and a file of 128 fictional orders, Claude Sonnet 5.6 built this page. The recording shows the page as it is:
+
+[![An orders page in use. A search without a match offers Clear filters. Selecting the page offers all 128 orders. Cancelling them asks first and names how many change. Filters stay in the address](docs/img/orders-demo.gif)](https://vietit2002.github.io/enterprise-admin-ui-benchmark/video/)
+
+**[Watch the video](https://vietit2002.github.io/enterprise-admin-ui-benchmark/video/)** (5 minutes, narration and subtitles in English): what is in the skill, how to install it, what the checks find, and where it does not help.
+
 ## Try it on the screens you have
 
 The skill's source scan runs without installing anything. Point it at the folder with your screens (HTML, JSX, TSX, Vue, Svelte, Angular or server templates):
@@ -50,6 +58,7 @@ It reads your files and sends nothing anywhere. On Windows PowerShell, use `npx.
 ## Measured, not claimed
 
 - **Blind result:** 27% → 60% of what each screen needed, without and with the skill, on 12 screens it was never tuned for (Claude Sonnet 5.5, skill v0.7.0, three pages per screen; 57–63% across the three page sets). That is more than double, but about 40% of what a screen needs is still missing, so review what it builds. The checklists were written independently and the pages reviewed blind. [How it was measured](docs/results.md#two-kinds-of-numbers)
+- **On a newer model:** Claude Sonnet 5.6 gets more right on its own. In a small blind check on three screens that no change to the skill was based on, its pages met 60% of the checklist without the skill and 80% with it. That is one page per screen, so take it as a hint. [Details](docs/results.md#a-small-check-on-a-newer-model)
 - **Consistency result:** on a five-page test app, version 0.7.0 of the skill kept pagination and the filter bar the same on every page in 8 of 8 runs, four of them on a variant with its own theme; an earlier version of the skill did in 0 of 4. All six shared patterns, the page header included, matched in 7 of 8. Measured on 2026-12-09 with one model, one test app and its variant, and a grader the project built. [Details and limits](docs/results.md#consistency-across-pages)
 - **Limits:** the skill does not know your business. On the same 12 screens, rules the prompt did not state, such as statutory payroll deductions, went from 33% to 46%. When the prompt states them, the skill applies them: six stated rules on two screens appeared on 3 of 3 pages each. Put them in your prompt or in the Business rules section of `DESIGN.md`. [Where it helps, and where it cannot](docs/results.md#where-it-helps-and-where-it-cannot)
 
