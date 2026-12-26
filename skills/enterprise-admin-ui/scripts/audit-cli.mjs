@@ -26,14 +26,18 @@
  * DevTools protocol on a pipe, with a throwaway profile. Chrome's sandbox stays on, except on Linux as root, in a
  * container or on CI, where it cannot start, and with --no-sandbox.
  *
- * Each check ends with a status: pass, fail, not_verified (no matching control, or Delete not clicked without
- * --disposable: an absent control is never a pass), not_applicable (declared with --not-applicable; the check is not
- * run) or error. --require makes a check that finds no control fail, and one that is not_verified exit 1.
+ * Each check ends with a status: pass, fail, not_verified (no matching control, every Delete disabled, or Delete not
+ * clicked without --disposable: an absent control is never a pass), not_applicable (declared with --not-applicable; the
+ * check is not run) or error. --require makes a check that finds no control fail, and one that is not_verified exit 1.
  *
  * --cookie <name=value> sets a cookie before each page, state and check tab opens (http(s) targets). Command lines are
  * visible to other local processes, so --cookie-file <path> and --cookie-env <name> read the cookies from a file or an
  * environment variable instead. With a cookie or --expect-text (the page must show that text), a page that redirects
- * away from the requested path, or lacks the text, is a setup failure: exit 2, not graded.
+ * away from the requested path or hash route, or lacks the text, is a setup failure: exit 2, not graded.
+ *
+ * A page that could not be measured is never scored: a target that is not HTML, a page that shows nothing (as after a
+ * crash), and a page that lacks its stylesheet exit 2. A stylesheet from another site is only named in the report when
+ * most classes on the page still have styles without it.
  *
  * Exit code: 0 nothing failed; 1 an ✗ error (or any violation with --strict), a failed state, a check with status
  * fail, or a required check that is not_verified; 2 a usage error, or a page, state or check that could not run.
@@ -2337,11 +2341,12 @@ Audits each page with enterprise-admin-ui's audit.js in a headless Chrome, Edge 
                      a changed page; empty: no data rows and an action of its own; error: a role="alert" message
                      and Retry; loading: a skeleton. For pages with mock data, as SKILL.md asks
   --checks           also use the page as a person would and check what SKILL.md asks of its behaviour: a search that
-                     matches nothing empties the list, says so and (on a list) changes the count; Export names its
-                     count; Print hides navigation and buttons and keeps the title; Delete opens a dialog first (only
-                     with --disposable); a role="status" region exists. A check the page gives no control for is
-                     "? not verified", never a pass, unless you declare it with --require or --not-applicable. Each
-                     check ends as pass, fail, not_verified, not_applicable or error; an error has evidence null
+                     matches nothing (typed, then Enter if typing changes nothing) empties the list, says so and (on a
+                     list) changes the count; Export names its count; Print hides navigation and buttons and keeps the
+                     title; Delete opens a dialog first (only with --disposable); a role="status" region exists. A check
+                     the page gives no control for is "? not verified", never a pass, unless you declare it with
+                     --require or --not-applicable. Each check ends as pass, fail, not_verified, not_applicable or
+                     error; an error has evidence null
   --require <checks> with --checks: the checks (comma-separated: ${CHECKS.join(', ')})
                      this page must have. One with no matching control fails; one still not verified (Delete
                      without --disposable) exits 1
@@ -2370,7 +2375,8 @@ Audits each page with enterprise-admin-ui's audit.js in a headless Chrome, Edge 
                      or when CI is set, where the sandbox cannot start; everywhere else it stays on
 
 Exit code: 0 nothing failed; 1 an ✗ error (or any violation with --strict), a failed state, a check that failed, or a
-required check that is not verified; 2 a usage error, or a page, state or check that could not run.
+required check that is not verified; 2 a usage error, or a page, state or check that could not run. That includes a target
+that is not HTML, a page that shows nothing and a page that lacks its stylesheet.
 
 --consistency compares two or more pages instead of auditing them. For each page it reads the pagination (range,
 page size, page numbers, prev/next, load more, and its side of the table), the filter bar (the search box's side, a
