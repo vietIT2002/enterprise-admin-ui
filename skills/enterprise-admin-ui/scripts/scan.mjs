@@ -454,6 +454,8 @@ const hasEmoji = (s) => EMOJI.test(s.replace(/[©®™]/g, ''));
 const GREETING = /\bgood (?:morning|afternoon|evening)\b|\bwelcome back\b|xin chào|chào mừng|早上好|下午好|欢迎回来/i;
 const VAGUE = /\bare you (?:really )?sure(?: (?:that )?you want to (?:continue|proceed|do this|(?:delete|remove|cancel) (?:this|it)(?: (?:item|record|entry|row))?))?\s*\?|bạn có chắc(?: chắn)?(?: muốn (?:xóa|xoá|tiếp tục))?(?: (?:mục|bản ghi) này)?(?: không)?\s*\?/i;
 const FORMATTER = /\b(?:format(?:Money|Currency|Number|Amount|Price)|toCurrency)\s*\(|\.toFixed\(|Intl\.NumberFormat|style:\s*['"]currency['"]|\|\s*currency\b/;
+// The same without a helper: a money field printed with toLocaleString or toFixed, or a value beside a currency sign.
+const AMOUNT = /(?:total|amount|price|balance|revenue|cost|salary|debit|credit)\w*\)?\??\.to(?:LocaleString|Fixed)\(|\}\s*(?:₫|€|£|¥|₩|₹|zł|kr|VND|USD|EUR)(?![\w])/i;
 const RIGHT = /^(?:text-(?:right|end)|justify-end|num\w*|.*(?:numeric|amount|money|right|-end).*)$/i;
 const CHROMATIC = 'red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose';
 
@@ -518,7 +520,7 @@ function elementRules(file, report) {
     // --- layout
     if (/^(?:td|TableCell)$/.test(el.name) && el.closed) {
       const code = inner(text, el);
-      if (cls.sure && FORMATTER.test(code) && !/<\w/.test(code) && !cls.has(RIGHT) && !attr(el, 'align', 'numeric', 'isNumeric', 'style')) here('numeric-align');
+      if (cls.sure && (FORMATTER.test(code) || AMOUNT.test(code)) && !/<\w/.test(code) && !cls.has(RIGHT) && !attr(el, 'align', 'numeric', 'isNumeric', 'style')) here('numeric-align');
       const lines = el.children.filter((c) => c.start >= el.openEnd && /^(?:div|p)$/.test(c.name) && c.closed && inner(text, c).trim());
       const control = /<(?:input|select|textarea|Input|Select|Textarea|Combobox)\b/.test(code);
       const alternate = lines.some((c) => classesOf(c).has(/^(?:hidden|sr-only)$|^text-(?:red|destructive|danger)/));

@@ -45,15 +45,11 @@ jobs:
       - name: Test
         run: npm run test:ci -- --test-shard=${{ matrix.group }}/4 "tests/*.test.mjs"
 
-  # The skill's scripts run on the reader's own machine: the same code on the oldest supported Node, on Windows and macOS.
-  platforms:
-    name: Node 22 on ${{ matrix.os }}
-    runs-on: ${{ matrix.os }}
+  # The skill's scripts run on the reader's own machine: the same code on the oldest supported Node, on Windows.
+  windows:
+    name: Node 22 on Windows
+    runs-on: windows-latest
     timeout-minutes: 10
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [windows-latest, macos-latest]
     steps:
       - uses: actions/checkout@v7
 
@@ -72,12 +68,32 @@ jobs:
   test:
     name: Tests
     if: always()
-    needs: [browser, platforms]
+    needs: [browser, windows]
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
       - name: Every group passed
-        run: test "${{ needs.browser.result }}" = success && test "${{ needs.platforms.result }}" = success
+        run: test "${{ needs.browser.result }}" = success && test "${{ needs.windows.result }}" = success
+
+  # A macOS runner can take ten minutes to become free, so no pull request waits for one: this runs after a merge.
+  macos:
+    name: Node 22 on macOS
+    if: github.event_name == 'push'
+    runs-on: macos-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      - name: Test what needs no browser
+        run: npm run test:unit
 
   action:
     name: GitHub Action

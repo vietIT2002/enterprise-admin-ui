@@ -93,11 +93,15 @@
   }
 
   // Amounts, percents and counts. Rejects ids, phone numbers (leading 0) and dates.
-  // Currency: symbol or code before (USD 1,250.00, $151,000) or after (1.250.000 VNĐ, 1.250,00 €), any case.
+  // Currency: symbol or code before (USD 1,250.00, $151,000, R$ 1.250,40, ₩1,250, ￥1,250, ₺1.250,40)
+  // or after (1.250.000 VNĐ, 1.250,00 €, 1,250원, 1,250円, 1.250,40 BRL), any case.
+  const CURRENCY_CODE = 'VN\\u0110|VND|USD|EUR|GBP|CNY|BRL|KRW|JPY|TRY|INR';
+  const CURRENCY_PREFIX = 'R\\$|US\\$|[$\\u20ac\\u00a3\\u00a5\\uffe5\\u20ab\\u20a9\\u20ba\\u20b9]';
+  const CURRENCY_SUFFIX = 'R\\$|US\\$|[$\\u20ac\\u00a3\\u00a5\\uffe5\\u20ab\\u0111\\u0110\\u20a9\\u20ba\\u20b9\\uc6d0\\u5186]';
   const NUMERIC_RE = new RegExp(
-    '^[+\\-\\u2212(]?\\s*(?:(?:VN\\u0110|VND|USD|EUR)\\s?|[$\\u20ac\\u00a3\\u00a5\\u20ab]\\s?)?' +
-      '(?:\\d{1,3}([., ])\\d{3}(?:\\1\\d{3})*(?:[.,]\\d+)?|[1-9]\\d*(?:[.,]\\d+)?|0(?:[.,]\\d+)?)' +
-      '(?:\\s*(?:%|\\u20ab|\\u0111|\\u0110|VN\\u0110|VND|USD|EUR|[$\\u20ac\\u00a3\\u00a5]|tr|tri\\u1ec7u|t\\u1ef7|k|M|B))*\\)?$',
+    `^[+\\-\\u2212(]?\\s*(?:(?:${CURRENCY_CODE})\\s?|(?:${CURRENCY_PREFIX})\\s?)?` +
+      '(?:\\d{1,3}([., ])\\d{3}(?:\\1\\d{3})*(?:[.,]\\d+)?|[1-9]\\d?(?:,\\d{2})*,\\d{3}(?:\\.\\d+)?|[1-9]\\d*(?:[.,]\\d+)?|0(?:[.,]\\d+)?)' +
+      `(?:\\s*(?:%|${CURRENCY_SUFFIX}|${CURRENCY_CODE}|tr|tri\\u1ec7u|t\\u1ef7|k|M|B))*\\)?$`,
     'i'
   );
 

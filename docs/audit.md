@@ -1,6 +1,6 @@
 # The audit
 
-[README](../README.md) · [Results](results.md)
+[README](../README.md) · [The source scan](scan.md) · [Results](results.md)
 
 A page can look finished and still be hard to use: text too small to read, low contrast, numbers that do not line up, a table pushed below the first screen. The audit finds these in a real browser, with no dependencies, so an agent can check its own page before you review it, and a CI job can do the same on every change. It measures what a browser can check. Whether a screen does its job, such as the right filters, a confirmation before deleting or your business rules, is judged by an acceptance checklist. [Results](results.md) explains how the two differ.
 
@@ -16,7 +16,11 @@ node <skill folder>/scripts/audit-cli.mjs http://localhost:3000/orders --type li
 - The CLI opens the page at 1440×900 in an installed Chrome, Edge or Chromium and prints a score from 0 to 100.
 - It exits with 1 on an ✗ error, a failed state or a failed check, so an agent or a CI job can act on it. It exits with 2 when a page, state or check could not run.
 
-Run it with `--help` for every flag, including `--json`, `--strict`, `--expect-text`, `--timeout` and `--no-sandbox`.
+`--format markdown` prints a table for a pull request comment, `--format json` (or `--json`) prints data for a script, and `--format github` adds annotations and a job summary on GitHub Actions.
+
+Run it with `--help` for every flag, including `--strict`, `--expect-text`, `--timeout` and `--no-sandbox`.
+
+To find mistakes in the source without opening a page, use [the source scan](scan.md).
 
 ## Pages behind a sign-in
 
@@ -104,6 +108,8 @@ The repository is also a GitHub Action. Start your app in an earlier step, then 
 
 - The step fails on an ✗ error, like the CLI. Add `strict: true` to fail on warnings too.
 - `states: true` and `checks: true` turn on `--states` and `--checks`. `require`, `not-applicable`, `disposable` and `expect-text` work as the flags do. `args` takes any other flag, such as `--timeout 120`.
+- `scan: src` also runs [the source scan](scan.md) on a folder of the checkout, and `scan-args` takes its options. With `scan` alone, no app has to run. This input is on `@main` and not in a release yet.
+- Each finding shows as an annotation, and the run page gets a summary with every page and rule.
 - For pages behind a sign-in, pass `cookie: ${{ secrets.AUDIT_COOKIE }}`. The action hands it to the audit through an environment variable, never on a command line.
 - It uses the runner's Chrome. It needs Node.js 22 or later and sets up Node.js 24 when the runner has an older one.
 - `@v0.8.0` pins this release, so a later change to the audit cannot fail your build on its own. `@main` follows the latest changes, including ones not yet released.
@@ -134,6 +140,7 @@ The skill asks your agent to run `audit-cli.mjs` before it hands a page back. He
 - a table pushed below the first screen on list pages;
 - list pagination: a pager that lacks the range or total, or lacks a page-size select, or "Load more" below a record list;
 - control names and target size;
+- a field whose only label is its placeholder;
 - text contrast;
 - gradients, glass and card shadows;
 - ALL-CAPS labels;

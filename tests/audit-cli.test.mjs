@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { rmSync } from 'node:fs';
+import { createServer } from 'node:http';
 import { join } from 'node:path';
 import { FIXTURES, loadFixtures } from './fixture-pages.mjs';
 import { CLEAN, CLI, base, ownTmp, profilesIn, run } from './helpers/audit-cli.mjs';

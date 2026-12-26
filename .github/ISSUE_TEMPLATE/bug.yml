@@ -1,12 +1,15 @@
 name: Bug or documentation error
-description: Something in the skill, audit.js or the docs is wrong or broken
+description: Something in the skill, a script, a page template or the docs is wrong or broken
 labels: [bug]
 body:
+  - type: markdown
+    attributes:
+      value: Trouble with installing, loading or running? [Troubleshooting](https://github.com/vietIT2002/enterprise-admin-ui/blob/main/docs/troubleshooting.md) may already have the fix.
   - type: textarea
     id: what
     attributes:
       label: What is wrong
-      description: The file and line (for example skills/enterprise-admin-ui/references/forms.md:42) and what it says or does.
+      description: The file and line (for example skills/enterprise-admin-ui/references/forms.md:42) or the command, and what it says or does.
     validations:
       required: true
   - type: textarea
@@ -15,8 +18,22 @@ body:
       label: What you expected
     validations:
       required: true
+  - type: input
+    id: version
+    attributes:
+      label: Skill version
+      description: A release such as 0.8.0, or the commit. `scripts/audit.js` in the installed skill folder names it as VERSION.
+      placeholder: "0.8.0"
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      description: What applies of your operating system, Node.js version, browser, and agent with its model.
+      placeholder: Windows 11, Node 24.12, Edge 143, Claude Code with Sonnet 5.6
   - type: textarea
     id: context
     attributes:
-      label: Context
-      description: Agent and version, install channel, error output or screenshot if any.
+      label: Anything else
+      description: Error output, a screenshot or the smallest page that shows it. Please leave out customer data, tokens and internal addresses.
