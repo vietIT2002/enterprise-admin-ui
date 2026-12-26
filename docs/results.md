@@ -36,6 +36,23 @@ An agent that never read the skill then wrote three new document screens: a good
 - **The delivery note:** 59% with v0.7.1.
 - **The payslip:** 59%, against 67% with v0.7.0. That is two items of 27, within the spread between page sets.
 
+## A small check on a newer model
+
+A result on one model says little about the next one. On 2026-12-27, Claude Sonnet 5.6 built seven new screens, once without and once with the skill. An agent that had not read the skill wrote each brief with a checklist of ten items. One reviewer per screen used both pages without knowing which was which.
+
+| | Without | With the skill |
+|---|---|---|
+| Three screens that no change to the skill was based on (30 items) | 60% | **80%** |
+| Four screens whose first round was used to improve the skill (40 items) | 65% | 85% |
+| All seven (70 items) | 63% (44) | 83% (58) |
+
+- **Newer models need less help.** They get more right on their own, so there is less for the skill to add. Do not compare these percentages with the 27% and 60% above: the screens and the checklists are different.
+- **Version 0.8.0 helped little here.** In the first round it passed 30 of 40 items against 28 without the skill, and the reviewer preferred two pages of each. The misses led to the rules that are on `main` since then ([CHANGELOG](../CHANGELOG.md)). With them the same four screens pass 34 of 40.
+- **What it still gets wrong.** 12 of 70 items, among them an approval without a question, two changes that a screen reader does not hear about, and figures without a definition. The list is in the run's README.
+- **Three list pages by three agents.** Orders, customers and invoices, each built by an agent that did not know about the other two. With the skill, `--consistency` finds no page that differs, and all three score 100 on the audit. Without it, one page of three differs in its filter bar and header, and the scores are 100, 92 and 82. With the skill a page took about twice as long and used 88,000 to 116,000 tokens instead of about 50,000.
+
+**Limits:** one page per screen and side, so another run gives other numbers, and a difference of one or two items on one screen means little. One reviewer per screen, which is a language model. The project's own agent changed the skill and set up the review; the reviewers did not know which page was which. Pages, prompts, reviews and tool output are in the benchmark repository under [`2026-12-27-sonnet56-check`](https://github.com/vietIT2002/enterprise-admin-ui-benchmark/tree/main/benchmark/runs/2026-12-27-sonnet56-check).
+
 ## The benchmark data
 
 Every page, screenshot, audit and review, with the briefs, prompts and tools, is in [enterprise-admin-ui-benchmark](https://github.com/vietIT2002/enterprise-admin-ui-benchmark), and the [gallery](https://vietit2002.github.io/enterprise-admin-ui-benchmark/) shows the pages side by side. The suite behind the numbers above is [V070](https://github.com/vietIT2002/enterprise-admin-ui-benchmark/blob/main/benchmark/runs/2026-12-10-v070-claude-green/V070.md), and the printed documents run is [V071](https://github.com/vietIT2002/enterprise-admin-ui-benchmark/blob/main/benchmark/runs/2026-12-10-v071-docs-claude-green/V071.md). The v0.5.8 suites are [HELDOUT3](https://github.com/vietIT2002/enterprise-admin-ui-benchmark/blob/main/benchmark/runs/2026-11-06-heldout3-claude-green/HELDOUT3.md) and [HELDOUT4](https://github.com/vietIT2002/enterprise-admin-ui-benchmark/blob/main/benchmark/runs/2026-11-06-heldout4-new-claude-green/HELDOUT4.md).
