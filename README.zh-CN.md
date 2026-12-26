@@ -233,7 +233,7 @@ agy plugin install https://github.com/vietIT2002/enterprise-admin-ui
 
 **扫描源码，指出具体的行。** `scan.mjs` 读取 HTML、JSX、TSX、Vue、Svelte、Angular 模板和 CSS，以 `路径:行号 — 规则 — 修复方法` 的形式报告问题：没有确认的删除、缺少错误状态的表格、没有名称的图标按钮。它不需要浏览器，也不需要安装，并可为 CI 输出 SARIF 和 GitHub 注释。详见[源码扫描](docs/scan.md)。
 
-**用审计检查结果。** 本技能附带一个无依赖的浏览器审计。`audit.js` 有 27 条规则，测量浏览器能检查的内容，例如字号、对比度、对齐、行高和模板痕迹，并为每个页面打 0 到 100 分。技能会让 Agent 在交还页面之前运行它，在 CI 中可以用 GitHub Action 运行。详见[审计](docs/audit.md)，其中也说明了它在你的机器上运行什么。
+**用审计检查结果。** 本技能附带一个无依赖的浏览器审计。`audit.js` 有 [27 条规则](docs/audit.md#rules)，测量浏览器能检查的内容，例如字号、对比度、对齐、行高和模板痕迹，并为每个页面打 0 到 100 分。技能会让 Agent 在交还页面之前运行它，在 CI 中可以用 GitHub Action 运行。详见[审计](docs/audit.md)，其中也说明了它在你的机器上运行什么。
 
 <details>
 <summary><b>包含内容</b></summary>

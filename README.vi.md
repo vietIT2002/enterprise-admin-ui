@@ -233,7 +233,7 @@ Ví dụ:
 
 **Quét mã nguồn, chỉ đúng dòng cần sửa.** `scan.mjs` đọc HTML, JSX, TSX, Vue, Svelte, template Angular và CSS, rồi báo lỗi dạng `đường dẫn:dòng — quy tắc — cách sửa`: nút Xóa không hỏi lại, bảng thiếu trạng thái lỗi, nút chỉ có icon mà không có tên. Không cần trình duyệt, không cần cài đặt, và xuất được SARIF cùng annotation của GitHub cho CI. Xem [trang về quét mã nguồn](docs/scan.md).
 
-**Audit để kiểm tra kết quả.** Skill đi kèm một audit chạy trên trình duyệt, không cần thư viện ngoài. `audit.js` có 27 quy tắc cho những gì trình duyệt kiểm tra được, như cỡ chữ, độ tương phản, căn lề, chiều cao hàng và các dấu hiệu template, rồi chấm mỗi trang từ 0 đến 100. Skill yêu cầu agent chạy audit trước khi trả trang về cho bạn, và một GitHub Action chạy audit trong CI. Xem [trang về audit](docs/audit.md); trang này cũng nêu audit chạy những gì trên máy bạn.
+**Audit để kiểm tra kết quả.** Skill đi kèm một audit chạy trên trình duyệt, không cần thư viện ngoài. `audit.js` có [27 quy tắc](docs/audit.md#rules) cho những gì trình duyệt kiểm tra được, như cỡ chữ, độ tương phản, căn lề, chiều cao hàng và các dấu hiệu template, rồi chấm mỗi trang từ 0 đến 100. Skill yêu cầu agent chạy audit trước khi trả trang về cho bạn, và một GitHub Action chạy audit trong CI. Xem [trang về audit](docs/audit.md); trang này cũng nêu audit chạy những gì trên máy bạn.
 
 <details>
 <summary><b>Bên trong có gì</b></summary>
