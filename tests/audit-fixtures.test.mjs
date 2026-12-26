@@ -256,3 +256,17 @@ for (const type of ['list', 'detail', 'form']) {
     }
   });
 }
+
+test('input-type asks for email or tel only where the field holds one', async () => {
+  const result = await auditHtml(`
+    <label for="a">Email</label><input id="a">
+    <label>Work email <input id="b" type="text"> <small>We send the invoice here</small></label>
+    <label for="c">Contact phone</label><input id="c" type="text">
+    <label for="d">Số điện thoại</label><input id="d" type="text">
+    <label for="e">Contact</label><input id="e" name="contact_email">
+    <label for="f">Email subject</label><input id="f" name="email">
+    <label for="g">Email or phone</label><input id="g" name="login">
+    <label for="h">Email</label><input id="h" type="email">`, 'form');
+  assert.deepEqual(found(result, 'input-type'), ['input#a', 'input#b', 'input#c', 'input#d', 'input#e']);
+  assert.equal(result.metrics.applicable['input-type'], 6);
+});

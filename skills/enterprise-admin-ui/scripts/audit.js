@@ -141,6 +141,30 @@
     return digits >= 9 && digits <= 13;
   }
 
+  // What a label or field name says the field holds: 'email', 'tel' or null. The word alone does not say it: "Email subject"
+  // and "Phone model" hold something else, and "Email or phone" takes either.
+  const CONTACT_WORDS = [
+    ['email', /^(.*?[^\p{L}])(?:thư điện tử|\p{L}*email(?:address|id)?)([^\p{L}].*)$/u],
+    ['tel', /^(.*?[^\p{L}])(?:điện thoại|dien ?thoai|sđt|sdt|(?!(?:micro|head|ear|smart)phone)\p{L}*phone(?:number|no)?|mobile(?:number|no)?|tel|hotline)([^\p{L}].*)$/u],
+  ];
+  function contactKind(text, locale) {
+    const words = String(text || '').replace(/(\p{Ll})(\p{Lu})/gu, '$1 $2').toLowerCase().replace(/[\s_\-.[\]]+/g, ' ').replace(/(^| )e mail/g, '$1email');
+    if (/(?:^| )(?:or|hoặc) /.test(words)) return null;
+    for (const [kind, re] of CONTACT_WORDS) {
+      const m = re.exec(' ' + words + ' ');
+      if (!m) continue;
+      const before = m[1].trim();
+      const after = m[2].trim();
+      if (/[/,&]$/.test(before) || /^[/,&]/.test(after)) return null;
+      // Vietnamese names the thing first: "Email khách hàng" is an address, "Tiêu đề email" is not.
+      if (/[ăđĩũơư\u1ea0-\u1ef9]/.test(words) || (/^vi\b/i.test(locale || '') && /[^\x00-\x7f]/.test(words))) return !before || /(?:[^\p{L}]|số|chỉ|nhập)$/u.test(before) ? kind : null;
+      // Elsewhere it comes last: "Work email". Only a word such as "address" or "for" may follow, and "of the" may not come before.
+      if (/(?:^| )(?:of|the|for|in|per|by|via|d(?:e[lrs]?|[aou]))$/.test(before) && !/num[eé]ro de$/.test(before)) return null;
+      return !after || /^(?:[^\p{L}]|(?:address|adresse|number|no|id|phone|mobile|national|input|field|for|of|to|d(?:e[lrs]?|[aou])|optional|required)(?!\p{L}))/u.test(after) ? kind : null;
+    }
+    return null;
+  }
+
   function looksLikeEmail(text) {
     return /^[\w.+-]+@[\w-]+(\.[\w-]+)+$/.test(String(text == null ? '' : text).trim());
   }
@@ -1376,12 +1400,11 @@
     measured(ctx, 'placeholder-label', n);
   }
 
-  const EMAIL_HINT = /e-?mail|thư điện tử/i;
-  const PHONE_HINT = /phone|mobile|\btel\b|điện thoại|dien.?thoai|\bsđt\b|\bsdt\b|hotline/i;
+  const CONTACT_HINT = /e-?mail|thư điện tử|phone|mobile|\btel\b|điện thoại|dien.?thoai|sđt|sdt|hotline/i;
 
   // An email or phone field uses type="email" or type="tel", which give autofill and the right mobile keyboard.
-  // The purpose is read from name, id, autocomplete, aria-label and the label text. Dates are not checked:
-  // a text field with a date picker is a valid pattern.
+  // The purpose is read from the first of these that mentions an email or a phone: the label, aria-label, autocomplete,
+  // name, id. Dates are not checked: a text field with a date picker is a valid pattern.
   function checkInputTypes(ctx) {
     let n = 0;
     for (const el of ctx.all) {
@@ -1389,9 +1412,10 @@
       if (el.tagName !== 'INPUT' || el.readOnly || el.disabled || el.closest('[role="search"]')) continue;
       const type = (el.getAttribute('type') || 'text').toLowerCase();
       if (!['text', 'email', 'tel'].includes(type)) continue;
-      const label = el.labels ? Array.from(el.labels).map((l) => l.textContent).join(' ') : '';
-      const hints = [el.name, el.id, el.getAttribute('autocomplete'), el.getAttribute('aria-label'), label].filter(Boolean).join(' ');
-      const want = EMAIL_HINT.test(hints) ? 'email' : PHONE_HINT.test(hints) ? 'tel' : null;
+      const label = Array.from(el.labels || []).flatMap((l) => [l, ...l.querySelectorAll('*')]).map((n) => ownText(n));
+      const hints = [...label, el.getAttribute('aria-label'), el.getAttribute('autocomplete'), el.name, el.id];
+      const lang = el.closest('[lang]');
+      const want = contactKind(hints.find((hint) => CONTACT_HINT.test(hint || '')), lang && lang.getAttribute('lang'));
       if (!want) continue;
       n++;
       if (type !== want) {
@@ -1529,6 +1553,7 @@
     median,
     looksLikePhone,
     looksLikeEmail,
+    contactKind,
     hasRangeOrTotal,
     isNextPageName,
     isLoadMoreName,

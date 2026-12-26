@@ -50,6 +50,14 @@ test('looksLikePhone and looksLikeEmail', () => {
   for (const text of ['an.tran@', '@minhphat.vn', 'an tran@minhphat.vn', 'minhphat.vn']) assert.equal(t.looksLikeEmail(text), false, text);
 });
 
+test('contactKind: a field for an email address or a phone number, not one that only mentions them', () => {
+  for (const text of ['Email', 'E-mail *', 'Work email', 'Billing email address', 'Email (optional)', 'Email for invoices', 'customerEmail', 'email_address', 'user[email]', 'Địa chỉ email', 'Email người nhận']) assert.equal(t.contactKind(text), 'email', text);
+  for (const text of ['Phone', 'Contact phone', 'Phone number', 'Mobile', 'Tel.', 'phoneNumber', 'tel-national', 'Số điện thoại', 'Điện thoại giao hàng', 'SĐT']) assert.equal(t.contactKind(text), 'tel', text);
+  for (const text of ['Email subject', 'Email template name', 'Phone model', 'Mobile app version', 'emailSubject', 'Subject of the email', 'Email or phone', 'Username or email', 'Email / SĐT', 'Tiêu đề email', 'Dòng điện thoại', 'Email hoặc số điện thoại', 'Microphone', 'Automobile', 'Customer', '', undefined]) assert.equal(t.contactKind(text), null, text);
+  assert.equal(t.contactKind('Email khách hàng', 'vi-VN'), 'email', 'Vietnamese names the thing first');
+  assert.equal(t.contactKind('Email subject', 'vi-VN'), null, 'an English label on a Vietnamese page');
+});
+
 test('parseCssColor: hex, rgb() in both syntaxes, transparent; null for other syntaxes', () => {
   assert.deepEqual(t.parseCssColor('#fff'), { r: 255, g: 255, b: 255, a: 1 });
   assert.deepEqual(t.parseCssColor('#1D4ED8'), { r: 29, g: 78, b: 216, a: 1 });
