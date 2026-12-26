@@ -4,6 +4,8 @@
 
 **第一天就能用的管理后台界面。** enterprise-admin-ui 是一个 Agent Skill，适用于 Claude Code、Codex、Cursor 和 GitHub Copilot，让你的编程 Agent 了解成熟的商业软件是怎样运作的。可用于管理后台、后台工具、ERP、CRM，以及其他登录后才能使用的界面。
 
+[![CI](https://github.com/vietIT2002/enterprise-admin-ui/actions/workflows/ci.yml/badge.svg)](https://github.com/vietIT2002/enterprise-admin-ui/actions/workflows/ci.yml) ![许可证：MIT](https://img.shields.io/badge/license-MIT-blue) ![版本 0.8.0](https://img.shields.io/badge/version-0.8.0-blue)
+
 [![同一提示词、同一数据生成的同一订单页。未使用本技能：表格上方的 KPI 卡片、全大写的列标题。使用本技能：带数量的状态标签页、带合计金额的结果数、首字母大写的列标题、行选择和导出按钮](docs/img/same-data-orders-1-first-screen.png)](https://vietit2002.github.io/enterprise-admin-ui-benchmark/?suite=v070)
 
 在项目目录中安装：
@@ -24,15 +26,34 @@ Windows PowerShell 中运行 `npx.cmd skills add vietIT2002/enterprise-admin-ui 
 
 [查看每个界面未使用与使用本技能的对比](https://vietit2002.github.io/enterprise-admin-ui-benchmark/?suite=v070)。上面这个订单页的更多时刻：[没有结果的搜索](docs/img/same-data-orders-2-no-results.png)和[删除订单](docs/img/same-data-orders-3-delete.png)。
 
+## 先在你现有的界面上试一试
+
+技能自带的源码扫描无需安装即可运行。把它指向存放界面的文件夹（HTML、JSX、TSX、Vue、Svelte、Angular 或服务端模板）：
+
+```bash
+npx -y github:vietIT2002/enterprise-admin-ui scan src
+```
+
+它会指出具体的行和修复方法。下面是它对[一份 36 行的订单页初稿](tests/fixtures/scan/OrdersPage.tsx)给出的部分结果：
+
+```text
+data
+  ! OrdersPage.tsx:26 — delete-without-confirm — Open a dialog that names the record and the consequence, with focus on Cancel, or delete at once and offer Undo
+states
+  ! OrdersPage.tsx:8 — missing-state — Add the missing states: error (what failed, with Retry); loading (skeleton rows); empty (what belongs here, with its next action)
+a11y
+  ✗ OrdersPage.tsx:26 — icon-button-name — Name it after its object: aria-label="Edit order DH-1043"
+```
+
+它只读取你的文件，不向任何地方发送数据。Windows PowerShell 中请使用 `npx.cmd`。[全部规则和选项](docs/scan.md)
+
 ## 实测，而非自称
 
 - **盲评结果：** 在 12 个从未针对其调优的界面上（Claude Sonnet 5.5，技能 v0.7.0，每个界面 3 个页面；三组页面分别为 57%–63%），不使用本技能时，页面完成了每个界面所需内容的 27%；使用后为 60%。提升超过一倍，但一个界面所需内容仍有约 40% 缺失，因此它构建的内容需要你审查。验收清单为独立编写，页面经盲评。[测量方法](docs/results.md#two-kinds-of-numbers)
 - **一致性结果：** 在一个五页的测试应用中，技能 0.7.0 版本在 8/8 次运行中（其中 4 次在一个自带主题的变体上）让所有页面的分页和筛选栏保持一致，而技能的早期版本为 0/4 次。包括页面标题区在内的全部 6 种共享模式在 7/8 次运行中一致。测量于 2026-12-09，使用一个模型、一个测试应用及其变体，以及项目自己构建的评分器。[详情与局限](docs/results.md#consistency-across-pages)
 - **局限：** 本技能不了解你的业务。在同样 12 个界面上，提示词没有说明的规则（例如工资单上的法定扣款）从 33% 提高到 46%。提示词写明的规则，技能会照此应用：两个界面上写明的 6 条规则，在 3/3 个页面上都得到体现。请把它们写进提示词，或写进 `DESIGN.md` 的 Business rules 部分。[它能帮上什么，帮不上什么](docs/results.md#where-it-helps-and-where-it-cannot)
 
-[![CI](https://github.com/vietIT2002/enterprise-admin-ui/actions/workflows/ci.yml/badge.svg)](https://github.com/vietIT2002/enterprise-admin-ui/actions/workflows/ci.yml) ![许可证：MIT](https://img.shields.io/badge/license-MIT-blue) ![版本 0.8.0](https://img.shields.io/badge/version-0.8.0-blue)
-
-**目录：** [界面的变化](#你的界面会有什么变化) · [安装](#安装) · [使用](#使用) · [工作原理](#工作原理) · [与同类技能对比](#与同类技能对比) · [常见问题](#常见问题) · [参与贡献](#参与贡献)
+**目录：** [界面的变化](#你的界面会有什么变化) · [安装](#安装) · [使用](#使用) · [工作原理](#工作原理) · [与同类技能对比](#与同类技能对比) · [常见问题](#常见问题) · [文档](#文档) · [参与贡献](#参与贡献)
 
 ## 你的界面会有什么变化
 
@@ -44,7 +65,7 @@ Windows PowerShell 中运行 `npx.cmd skills add vietIT2002/enterprise-admin-ui 
 | 加载时一片空白，请求失败时毫无反应 | 加载时的骨架屏、带“重试”的错误提示，以及带下一步操作的空状态 |
 | 每页都有灰色小号全大写标签和 KPI 卡片 | 易读的 14px 常规大小写文字，表格位于首屏，工作从这里开始 |
 
-按主题，在同样 12 个经盲评的界面上：空状态、加载状态和错误状态 12% → 59%；搜索、筛选和计数 16% → 54%；删除前确认 25% → 63%。
+按主题，使用 v0.5.8 在 12 个经盲评的界面上测得：空状态、加载状态和错误状态 12% → 59%；搜索、筛选和计数 16% → 54%；删除前确认 25% → 63%。[来源](docs/results.md#where-it-helps-and-where-it-cannot)
 
 ## 安装
 
@@ -66,7 +87,7 @@ npx.cmd skills add vietIT2002/enterprise-admin-ui --copy
 - `--copy` 会写入真实文件。不加它时，如果为多个 Agent 安装，CLI 会用指向绝对路径的 junction 链接它们，项目移动或被克隆后链接就会失效。
 
 <details>
-<summary><b>参数、所有项目、更新</b></summary>
+<summary><b>参数、所有项目、更新、卸载</b></summary>
 
 常用参数，各系统相同：
 - `-a claude-code` 直接指定 Agent，不再询问（还有 `codex`、`cursor`、`github-copilot`、`antigravity` 等）；`-y` 跳过所有确认。
@@ -84,7 +105,7 @@ npx skills add vietIT2002/enterprise-admin-ui -g -a claude-code -y
 npx.cmd skills add vietIT2002/enterprise-admin-ui -g -a claude-code -y --copy
 ```
 
-以后更新时，运行 `npx skills update`（Windows 上为 `npx.cmd skills update`）。
+以后更新时，运行 `npx skills update`（Windows 上为 `npx.cmd skills update`）。要卸载技能，运行 `npx skills remove enterprise-admin-ui`；如果当初是为所有项目安装的，请加上 `-g`。
 
 </details>
 
@@ -210,6 +231,8 @@ agy plugin install https://github.com/vietIT2002/enterprise-admin-ui
 
 **状态与保存。** 每个显示数据的列表和区块，都有带下一步操作的空状态、加载时的骨架屏，以及带“重试”的错误提示。表单在用户离开字段时逐项校验，保存失败时保留输入内容，并在未保存的更改即将丢失前给出提醒。
 
+**扫描源码，指出具体的行。** `scan.mjs` 读取 HTML、JSX、TSX、Vue、Svelte、Angular 模板和 CSS，以 `路径:行号 — 规则 — 修复方法` 的形式报告问题：没有确认的删除、缺少错误状态的表格、没有名称的图标按钮。它不需要浏览器，也不需要安装，并可为 CI 输出 SARIF 和 GitHub 注释。详见[源码扫描](docs/scan.md)。
+
 **用审计检查结果。** 本技能附带一个无依赖的浏览器审计。`audit.js` 有 26 条规则，测量浏览器能检查的内容，例如字号、对比度、对齐、行高和模板痕迹，并为每个页面打 0 到 100 分。技能会让 Agent 在交还页面之前运行它，在 CI 中可以用 GitHub Action 运行。详见[审计](docs/audit.md)，其中也说明了它在你的机器上运行什么。
 
 <details>
@@ -217,8 +240,9 @@ agy plugin install https://github.com/vietIT2002/enterprise-admin-ui
 
 ```
 skills/enterprise-admin-ui/
-├─ SKILL.md            263 行：工作流程、页面规范做法、状态、保存、表格、基础规范、审查模式
+├─ SKILL.md            270 行：工作流程、页面规范做法、状态、保存、表格、基础规范、审查模式
 ├─ references/         19 个文件，仅在任务需要时加载
+├─ scripts/scan.mjs    源码扫描：按文件和行号指出问题，无需浏览器和依赖，34 条规则
 ├─ scripts/audit.js    无依赖的浏览器审计脚本，26 条规则，评分 0–100
 ├─ scripts/audit-cli.mjs  在终端中用无头 Chrome 或 Edge 运行审计，无需依赖；--states 和 --checks 检查状态与行为，--consistency 比较多个页面
 └─ assets/
@@ -238,7 +262,7 @@ skills/enterprise-admin-ui/
 | `icons.md` | 项目图标集、哪些控件带图标、操作与图标对照表、图标字体 |
 | `dashboards-charts.md` | 运营仪表盘、KPI 卡片、图表选型 |
 | `tokens.md` | 在 shadcn、Tailwind v3/v4 或纯 CSS 中应用 token |
-| `data-formatting.md` | 数字、金额、日期、时区、空值，以及一套 vi-VN 配置 |
+| `data-formatting.md` | 数字、金额、日期、时区、空值，以及九个 locale 的配置 |
 | `bulk-import-export.md` | 全选所有匹配项、部分失败、CSV 导入、导出 |
 | `accessibility.md` | 面向管理后台界面的 WCAG 2.2 AA 检查清单 |
 | `anti-patterns.md` | 24 个“AI 模板”痕迹，每个都附带修复方法和检测方式 |
@@ -259,14 +283,15 @@ skills/enterprise-admin-ui/
 
 ## 与同类技能对比
 
-以下对比基于各技能截至 2026-12-09 的代码仓库。
+以下对比基于各技能截至 2026-12-27 的代码仓库。
 
 | 技能 | 侧重点 | 管理类界面工作流 |
 |---|---|---|
 | `anthropics/skills` · `frontend-design` | 独特而有意图的视觉设计 | 不是它的目标 |
-| `nextlevelbuilder/ui-ux-pro-max-skill` | 可检索的 UI/UX 设计数据，覆盖 23 种技术栈 | 较少（表单与状态规则，一行提到批量操作；没有分页、角色和审计日志） |
-| `Leonxlnx/taste-skill` | 公司官网，在浏览器中检查 | 不是它的目标 |
-| `pbakaus/impeccable` | 设计命令与检测器（62 条规则），面向应用界面的“Operate”模式 | 部分覆盖（状态、分页、按 locale 格式化；没有批量操作、审计日志和审批） |
+| `nextlevelbuilder/ui-ux-pro-max-skill` | 可检索的 UI/UX 设计数据，覆盖 23 种技术栈 | 较少（表单与状态规则，一行提到批量操作，部分技术栈有分页和权限提示；没有审批和变更历史） |
+| `Leonxlnx/taste-skill` | 网站，另有一种用于 Web 仪表盘的风格 | 较少（一段关于仪表盘的说明） |
+| `vercel-labs/web-interface-guidelines` | 用于审查界面代码的规则 | 部分覆盖（标签、焦点、未保存的更改、确认、URL 状态、`Intl` 格式化；没有批量操作、角色、审批、导入和打印） |
+| `pbakaus/impeccable` | 设计命令，以及针对源码和页面的检测器（63 条规则），面向应用界面的“Operate”模式 | 部分覆盖（状态、分页、按 locale 格式化；没有批量操作、审计日志和审批） |
 | `thienanblog/awesome-ai-agent-skills` · `office-web-ui-system` | 仪表盘、管理后台、CRM/ERP 和 CRUD 界面 | 部分覆盖（页面类型、筛选栏、表格、状态；没有角色、审计日志、审批和按 locale 格式化） |
 | **enterprise-admin-ui** | 刻意朴素的业务界面 | 列表、筛选、批量操作、带明细行的表单、权限、审计记录、审批、导入、按 locale 格式化、所有状态 |
 
@@ -278,11 +303,13 @@ skills/enterprise-admin-ui/
 
 **它会和我的设计系统冲突吗？** 不会。来自组件库或内部套件的设计系统始终优先。项目自行定义的主题同样会保留，只有其中的模板痕迹取值例外，详见[适用范围](#适用范围与你的设计系统)。项目中的 `DESIGN.md` 记录了你的强调色、密度和状态用语，技能会首先读取它。
 
-**会消耗多少 token？** `SKILL.md` 共 263 行（约 26 KB，大约 6k token）。参考文档只在任务需要时加载，例如做表格时才加载 `tables.md`。
+**会消耗多少 token？** `SKILL.md` 共 270 行（约 28 KB，大约 7k token）。参考文档只在任务需要时加载，例如做表格时才加载 `tables.md`。
 
 **它会在我的机器上运行什么？数据会离开我的机器吗？** 技能本身是供 Agent 阅读的 Markdown。它让 Agent 运行的审计会以无头模式启动你已安装的 Chrome 或 Edge，使用一次性的临时配置文件，自身不向任何地址发送数据，并把报告打印在终端里。只有加上 `--disposable`（用于模拟数据）时，它才会点击“删除”。页面模板在联网时从 CDN 加载 Tailwind；旁边的 `templates.css` 让它们离线也有样式。[它在你的机器上运行什么](docs/audit.md#what-runs-on-your-machine)
 
-**支持越南语和其他语言与地区吗？** 支持。格式化统一通过 `Intl` 并使用项目的 locale。`data-formatting.md` 中有一套 vi-VN 配置：`1.250.000 ₫`、`dd/MM/yyyy HH:mm`、`Asia/Ho_Chi_Minh` 和忽略变音符号的搜索。
+**支持中文和其他语言与地区吗？** 支持。格式化统一通过 `Intl` 并使用项目的 locale。`data-formatting.md` 中有 zh-CN、vi-VN、en-GB、de-DE、fr-FR、tr-TR、pt-BR、ja-JP 和 ko-KR 的配置，涵盖金额、日期、税号、排序和搜索。以 zh-CN 为例：图表坐标轴使用万和亿，搜索支持拼音。没有你需要的 locale？[添加一套配置](CONTRIBUTING.md#good-first-contributions)是很好的首次贡献。
+
+**安装程序显示 “Medium” 风险，为什么？** `npx skills add` 会显示三个扫描工具的评估。对 0.8.0 版本，其中两个认为安全。Snyk 提醒：审计会打开你指定的页面，并且可以在模拟数据上点击“删除”。[各扫描工具的结论，以及这两点受到的限制](docs/troubleshooting.md#the-installer-shows-a-medium-risk)
 
 **如何更新？** 取决于你的安装方式：
 - `npx skills add`：运行 `npx skills update`（Windows 上为 `npx.cmd skills update`）。
@@ -294,9 +321,22 @@ skills/enterprise-admin-ui/
 
 **不用 React 也能用吗？** 可以。规则本身与技术栈无关，示例使用的是 React、Tailwind 和 shadcn/ui。`component-libraries.md` 介绍了 Ant Design、MUI、使用 Element Plus 的 Vue 以及 Angular Material，使用 Tailwind CDN 的单文件 HTML 同样适用。
 
+## 文档
+
+| 页面 | 回答什么问题 |
+|---|---|
+| [源码扫描](docs/scan.md) | 每条规则查找什么，如何在终端和 CI 中运行 |
+| [审计](docs/audit.md) | 如何运行、需要登录的页面、GitHub Action，以及它在你的机器上做什么 |
+| [故障排查](docs/troubleshooting.md) | 安装、加载、扫描和审计中的问题 |
+| [测量结果](docs/results.md) | 每一次测量，及其方法和局限 |
+| [技术设计](docs/technical-design.en.md) | 需求、架构、测试、发布和运维 |
+| [更新日志](CHANGELOG.md) | 每个版本的变化 |
+
+这些页面为英文。问题和想法欢迎发到 [discussions](https://github.com/vietIT2002/enterprise-admin-ui/discussions)。[获取帮助](SUPPORT.md)说明了什么问题该去哪里问。
+
 ## 参与贡献
 
-欢迎提交缺陷报告、审计误报、规则建议和工具兼容性报告：[提交 issue](https://github.com/vietIT2002/enterprise-admin-ui/issues/new/choose)。
+欢迎提交缺陷报告、误报、规则建议和工具兼容性报告：[提交 issue](https://github.com/vietIT2002/enterprise-admin-ui/issues/new/choose)。想从小处开始，可以挑一个 [good first issue](https://github.com/vietIT2002/enterprise-admin-ui/issues?q=is%3Aissue%20is%3Aopen%20label%3A%22good%20first%20issue%22%20no%3Aassignee)。
 
 如需修改技能、审计或文档，请先阅读 [CONTRIBUTING.md](CONTRIBUTING.md)，其中介绍了环境搭建、测试，以及各类改动需要做什么。
 

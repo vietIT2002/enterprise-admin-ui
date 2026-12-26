@@ -90,7 +90,7 @@ Keep filters, search, sort, page, page size and view in the query string, so Bac
 - Use `router.replace` for typing and quick filters (no history entry per keystroke); use `router.push` for page changes and tab switches so Back works.
 - Dates use ISO (`from=2026-11-01&to=2026-11-04`), never the display format.
 - Dashboard drill-down links use the same parameters: "7 late shipments" links to `/shipments?status=late` and the list opens with the chip shown.
-- Validate params on read: unknown status values are ignored, not rendered; a non-numeric `page` falls back to 1.
+- Validate params on read. Unknown status values are ignored, not rendered. A `page` that is not a whole number from 1 up becomes 1, and a `size` that is not offered becomes the default. A page past the end (an old link, or its last row was deleted) is replaced with the last page, so the range always describes the rows on screen.
 
 ## No-results state
 
@@ -144,7 +144,7 @@ export function useListParams() {
 
   return {
     q: sp.get('q') ?? '', sort: sp.get('sort') ?? '-created_at',
-    page: Math.max(1, Number(sp.get('page')) || 1),
+    page: /^[1-9]\d*$/.test(sp.get('page') ?? '') ? Number(sp.get('page')) : 1, // 0, -3, 2.5 and abc are page 1
     getAll: (key: string) => sp.getAll(key), update, clearAll,
   }
 }
