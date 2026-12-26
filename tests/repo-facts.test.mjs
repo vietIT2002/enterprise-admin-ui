@@ -56,7 +56,8 @@ const READMES = {
 const BADGES = {
   version: /badge\/version-(\d+\.\d+\.\d+)-/g,
 };
-const DOCS_PAGES = ['docs/audit.md', 'docs/results.md', 'docs/scan.md'];
+const DOCS_PAGES = ['docs/audit.md', 'docs/results.md', 'docs/scan.md', 'docs/troubleshooting.md', 'docs/technical-design.en.md', 'docs/technical-design.vi.md'];
+const COMMUNITY = ['CONTRIBUTING.md', 'SUPPORT.md', 'SECURITY.md', 'CODE_OF_CONDUCT.md'];
 
 test('the measured facts look sane', () => {
   assert.ok(facts.references.length > 0 && facts.skillLines > 0 && facts.rules > 0 && facts.antiPatterns > 0, JSON.stringify(facts));
@@ -156,8 +157,8 @@ const anchors = (text) => {
   return slugs;
 };
 
-test('relative links and in-page anchors in the READMEs and docs pages resolve', () => {
-  for (const doc of [...Object.keys(READMES), ...DOCS_PAGES]) {
+test('relative links and in-page anchors in the READMEs, docs and community pages resolve', () => {
+  for (const doc of [...Object.keys(READMES), ...DOCS_PAGES, ...COMMUNITY]) {
     const text = prose(read(doc)).join('\n').replace(/`[^`\n]*`/g, '');
     for (const target of all(text, /\]\(\s*<?([^)\s>]+)>?(?:\s+"[^"]*")?\s*\)/g)) {
       if (/^(?:https?|mailto):/i.test(target)) continue;
@@ -171,6 +172,56 @@ test('relative links and in-page anchors in the READMEs and docs pages resolve',
       assert.ok(anchors(read(file)).has(anchor), `${doc}: ${target} names no heading in ${file}`);
     }
   }
+});
+
+// A number in a README without a line in docs/results.md is a claim nobody can check.
+test('every percentage the READMEs state is in docs/results.md', () => {
+  // "57–63%" is two numbers, and the %22 in a link's address is none.
+  const percentages = (file) => new Set(all(prose(read(file)).join('\n').replace(/\]\([^)]*\)/g, ']').replace(/(\d+)%?[–-](\d+)%/g, '$1% $2%'), /(\d+)%/g));
+  const results = percentages('docs/results.md');
+  for (const file of Object.keys(READMES)) assert.deepEqual([...percentages(file)].filter((n) => !results.has(n)), [], `${file}: not in docs/results.md`);
+});
+
+test('the scan output in the READMEs is what the scan prints', () => {
+  const sample = new Set(read('docs/scan.md').split('\n')); // tests/scan.test.mjs holds this page to the real output
+  for (const file of Object.keys(READMES)) {
+    const lines = read(file).split('\n').filter((line) => /^ {2}[✗!] \S+:\d+ — /.test(line));
+    assert.ok(lines.length >= 3, `${file}: shows ${lines.length} findings`);
+    for (const line of lines) assert.ok(sample.has(line), `${file}: "${line.trim()}" is not in docs/scan.md`);
+  }
+});
+
+test('the READMEs name every locale profile', () => {
+  const profiles = all(read(`${SKILL_DIR}/references/data-formatting.md`), /^## ([a-z]{2}-[A-Z]{2}) profile/gm);
+  assert.ok(profiles.length >= 9);
+  for (const file of Object.keys(READMES)) for (const locale of profiles) assert.ok(read(file).includes(locale), `${file} does not name ${locale}`);
+});
+
+test('the design document says the same in both languages', () => {
+  // What a translation keeps: the outline, the tables, the diagrams' shape, the numbers, code and link targets.
+  const shape = (file) => {
+    const text = read(file);
+    const body = prose(text).join('\n');
+    return {
+      outline: all(body, /^(#{1,6}) /gm).join(' '),
+      tables: body.split('\n').filter((line) => line.startsWith('|')).map((line) => line.split(/(?<!\\)\|/).length).join(' '),
+      bullets: body.split('\n').filter((line) => /^(?:- |\d+\. )/.test(line)).length,
+      diagrams: all(text, /```mermaid\n([\s\S]*?)```/g).map((code) => (code.match(/-->>|->>|-\.->|-->|-\. /g) || []).length).join(' '),
+      percentages: all(body, /(\d+)%/g).join(' '),
+      requirements: all(body, /^\| ((?:FR|NFR|UC)-\d+) \|/gm).join(' '),
+      targets: all(body, /\]\(([^)#]+)\)/g).filter((t) => !/technical-design|README/.test(t)).join(' '),
+    };
+  };
+  assert.deepEqual(shape('docs/technical-design.vi.md'), shape('docs/technical-design.en.md'));
+});
+
+test('the installed skill carries the licence text', () => {
+  assert.equal(read(`${SKILL_DIR}/LICENSE`), read('LICENSE'));
+});
+
+test('CONTRIBUTING describes every test file', () => {
+  const text = read('CONTRIBUTING.md');
+  for (const file of readdirSync(join(ROOT, 'tests')).filter((f) => f.endsWith('.test.mjs'))) assert.ok(text.includes(`tests/${file}`), `CONTRIBUTING.md does not list tests/${file}`);
 });
 
 test('plugin manifests agree on name and version', () => {
