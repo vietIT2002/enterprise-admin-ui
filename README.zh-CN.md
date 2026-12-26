@@ -240,7 +240,7 @@ agy plugin install https://github.com/vietIT2002/enterprise-admin-ui
 
 ```
 skills/enterprise-admin-ui/
-├─ SKILL.md            264 行：工作流程、页面规范做法、状态、保存、表格、基础规范、审查模式
+├─ SKILL.md            270 行：工作流程、页面规范做法、状态、保存、表格、基础规范、审查模式
 ├─ references/         19 个文件，仅在任务需要时加载
 ├─ scripts/scan.mjs    源码扫描：按文件和行号指出问题，无需浏览器和依赖，34 条规则
 ├─ scripts/audit.js    无依赖的浏览器审计脚本，27 条规则，评分 0–100
@@ -303,7 +303,7 @@ skills/enterprise-admin-ui/
 
 **它会和我的设计系统冲突吗？** 不会。来自组件库或内部套件的设计系统始终优先。项目自行定义的主题同样会保留，只有其中的模板痕迹取值例外，详见[适用范围](#适用范围与你的设计系统)。项目中的 `DESIGN.md` 记录了你的强调色、密度和状态用语，技能会首先读取它。
 
-**会消耗多少 token？** `SKILL.md` 共 264 行（约 26 KB，大约 6k token）。参考文档只在任务需要时加载，例如做表格时才加载 `tables.md`。
+**会消耗多少 token？** `SKILL.md` 共 270 行（约 28 KB，大约 7k token）。参考文档只在任务需要时加载，例如做表格时才加载 `tables.md`。
 
 **它会在我的机器上运行什么？数据会离开我的机器吗？** 技能本身是供 Agent 阅读的 Markdown。它让 Agent 运行的审计会以无头模式启动你已安装的 Chrome 或 Edge，使用一次性的临时配置文件，自身不向任何地址发送数据，并把报告打印在终端里。只有加上 `--disposable`（用于模拟数据）时，它才会点击“删除”。页面模板在联网时从 CDN 加载 Tailwind；旁边的 `templates.css` 让它们离线也有样式。[它在你的机器上运行什么](docs/audit.md#what-runs-on-your-machine)
 
