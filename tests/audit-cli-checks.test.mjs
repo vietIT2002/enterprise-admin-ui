@@ -53,6 +53,33 @@ test('--checks marks what a page does not have as not verified, and does not tak
   assert.equal(form.confirm.skipped, true, JSON.stringify(form.confirm));
 });
 
+test('--checks types in the search box of the list, not in the one of the app header, and names it', async () => {
+  const both = await checksOf('/checks-global-search', 'list', []);
+  assert.deepEqual([both.search.status, both.search.note], ['pass', 'typing "zzqxwv" in "Search orders" empties the list and says so, and the count changes']);
+  const only = await checksOf('/checks-header-search', 'list', []);
+  assert.equal(only.search.status, 'pass', JSON.stringify(only.search));
+});
+
+test('--checks presses Enter when typing changes nothing: a key handler, a form, and a GET form that loads the page again', async () => {
+  for (const path of ['/checks-enter-key', '/checks-enter-form', '/checks-enter-get']) {
+    const c = await checksOf(path, 'list', []);
+    assert.deepEqual([c.search.status, c.search.note], ['pass', 'typing "zzqxwv" in "Search orders" and pressing Enter empties the list and says so, and the count changes'], path);
+  }
+});
+
+test('--checks fails a search that ignores typing and Enter', async () => {
+  const { search } = await checksOf('/checks-search-none', 'list', []);
+  assert.equal(search.status, 'fail');
+  assert.match(search.problems[0], /^after a search that matches nothing \(typing "zzqxwv" in "Search orders" and pressing Enter\), 3 data rows still show$/);
+});
+
+test('--checks does not press Enter when that would click a button that does not search', async () => {
+  beacons.length = 0;
+  const { search } = await checksOf('/checks-search-unsafe', 'list', []);
+  assert.deepEqual(beacons, [], '"Delete selected" was not clicked');
+  assert.deepEqual([search.status, search.note], ['not_verified', 'typing "zzqxwv" in "Search orders" changed nothing, and Enter was not pressed because it would click "Delete selected"']);
+});
+
 test('--checks: sign out, a goods issue and a nav link are not Export controls; "Xuất Excel" is', async () => {
   const none = await checksOf('/checks-xuat', 'list', []);
   assert.deepEqual([none.export.status, none.export.note], ['not_verified', 'no Export control']);

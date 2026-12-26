@@ -336,6 +336,8 @@ const NO_MATCH_QUERY = 'zzqxwv';
 export const PATTERNS = Object.freeze({
   search:
     'input[type="search"], [role="searchbox"], input[aria-label*="search" i], input[placeholder*="search" i], input[aria-label*="tìm" i], input[placeholder*="tìm" i], input[aria-label*="搜索"], input[placeholder*="搜索"]',
+  // The names of a button that applies a search. Enter clicks a form's first submit button, whatever that one does.
+  applyRe: String.raw`\b(search|find|filter|apply|go)\b|tìm|lọc|tra cứu|áp dụng|搜索|查询|查找|筛选`,
   // "Xuất" exports data only at the start of a name, before a number, a file format or what data is called: "Đăng xuất" is
   // sign out, "Sản xuất" production, "Xuất kho" a goods issue. Another "Xuất …" is ambiguous, so it is not judged.
   exportRe: String.raw`\bexport\b|导出|(?:^|[^\p{L}\s]\s*)(?:(?:kết|trích) )?xuất(?!\p{L}|[^\p{L}\p{N}]*(?:kho|khẩu|nhập|hàng|bản|xứ)(?!\p{L}))(?=[^\p{L}\p{N}]*$|.*\d|[^\p{L}\p{N}]*(?:ra|file|tệp|tập tin|dữ liệu|báo cáo|bảng|danh sách|đơn hàng|khách hàng|tất cả|excel|xlsx?|csv|pdf)(?!\p{L}))`,
@@ -384,19 +386,30 @@ export function notApplicable(check) {
   return { ...outcome(check, { skipped: true, note, evidence: evidence('manual', 'manual', note) }), status: 'not_applicable', required: false };
 }
 
+// Whether a search was applied: it matches nothing, so the data rows went, or on a page without rows the message came.
+export const searchApplied = (before, after) => (before.rows > 0 ? after.rows < before.rows : after.noResults && !before.noResults);
+
 // before and after the search: { rows, numbers, noResults } from the page (data rows; short texts with a number outside
-// the table body and the controls; whether it says nothing matches). Only a list must show a count that changes.
-export function judgeSearch({ found, before, after, pageType = null }) {
+// the table body and the controls; whether it says nothing matches). Only a list must show a count that changes. box: the
+// search box's name; enter: Enter was pressed, since typing changed nothing; unsafe: the button Enter would have clicked,
+// which does not search, so Enter was not pressed.
+export function judgeSearch({ found, box = '', enter = false, unsafe = null, before, after, pageType = null }) {
   if (!found) return outcome('search', { skipped: true, note: 'no search box', evidence: absent('search box') });
+  const how = `typing "${NO_MATCH_QUERY}"${box ? ` in "${box}"` : ''}${enter ? ' and pressing Enter' : ''}`;
+  if (unsafe) {
+    const note = `${how} changed nothing, and Enter was not pressed because it would click "${unsafe}"`;
+    return outcome('search', { skipped: true, unverified: true, note, evidence: evidence('interaction', 'heuristic', note, 'whether the search works is not established') });
+  }
   const problems = [];
-  if (after.rows > 0) problems.push(`${after.rows} data row${after.rows === 1 ? '' : 's'} still show after a search that matches nothing`);
+  if (after.rows > 0) problems.push(`${after.rows} data row${after.rows === 1 ? '' : 's'} still show`);
   if (!after.noResults) problems.push('no "no results" message, such as "No orders match this search" with Clear search');
   const changed = [...before.numbers].sort().join('\n') !== [...after.numbers].sort().join('\n');
   if (!changed && pageType === 'list') problems.push('no count changed: show how many records match ("12 of 48 orders") and update it on every search');
+  if (problems.length) problems[0] = `after a search that matches nothing (${how}), ${problems[0]}`;
   return outcome('search', {
     problems,
-    note: `a search for "${NO_MATCH_QUERY}" empties the list and says so${changed ? ', and the count changes' : ''}`,
-    evidence: evidence('interaction', 'direct', `a search for "${NO_MATCH_QUERY}" left ${after.rows} data row${after.rows === 1 ? '' : 's'}${after.noResults ? ' and a no-results message' : ' and no no-results message'}`, 'only one no-match query; real matching is not checked'),
+    note: problems.length ? `searched by ${how}` : `${how} empties the list and says so${changed ? ', and the count changes' : ''}`,
+    evidence: evidence('interaction', 'direct', `${how} left ${after.rows} data row${after.rows === 1 ? '' : 's'}${after.noResults ? ' and a no-results message' : ' and no no-results message'}`, 'only one no-match query; real matching is not checked'),
   });
 }
 
@@ -1314,7 +1327,7 @@ function controlsInPage(patterns) {
   const destructive = destructives.find(enabled);
   if (destructive) destructive.setAttribute('data-eaui-confirm', '');
   return {
-    search: [...document.querySelectorAll(patterns.search)].some(visible),
+    search: [...document.querySelectorAll(patterns.search)].some((el) => visible(el) && !el.disabled && !el.readOnly),
     exports: controls.map(name).filter((n) => re(patterns.exportRe).test(n)),
     print: controls.some((el) => re(patterns.printRe).test(name(el))),
     destructive: destructive ? name(destructive) : null,
@@ -1344,18 +1357,39 @@ function countsInPage(patterns) {
   return { numbers, noResults: new RegExp(patterns.noResultsRe, 'i').test(root.innerText) };
 }
 
-// Runs in the page: focuses the first visible search box and selects its text, so typing replaces it.
-function focusSearchInPage(selector) {
+// Runs in the page: focuses the list's own search box and selects its text, so typing replaces it. A box in the app's
+// header, a nav or an aside searches something else, so it is taken only when there is no other; of the others, the one
+// nearest to the top of the table with the most rows. Returns null, or its name and the button that Enter would click (its
+// form's first submit button) when that button does not search.
+function focusSearchInPage(patterns) {
+  const clean = (t) => String(t || '').replace(/\s+/g, ' ').trim();
   const visible = (el) => {
     const r = el.getBoundingClientRect();
     return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== 'hidden';
   };
-  const el = [...document.querySelectorAll(selector)].find(visible);
-  if (!el) return false;
+  const middle = (el) => el.getBoundingClientRect().top + el.getBoundingClientRect().height / 2;
+  const rows = (table) => table.querySelectorAll('tr, [role="row"]').length;
+  const [table] = [...document.querySelectorAll('table, [role="table"], [role="grid"]')].filter(visible).sort((a, b) => rows(b) - rows(a));
+  const far = (el) => (table ? Math.abs(middle(el) - table.getBoundingClientRect().top) : 0);
+  const MAIN = 'main, [role="main"]';
+  const aside = (el) =>
+    Boolean(el.closest('nav, aside, [role="navigation"], [role="banner"], [role="complementary"]') || (el.closest('header') && !el.closest(`${MAIN}, section, article`)));
+  const rank = (el) => (aside(el) ? 2 : 0) + (el.closest(MAIN) ? 0 : 1);
+  const [el] = [...document.querySelectorAll(patterns.search)]
+    .filter((box) => visible(box) && !box.disabled && !box.readOnly)
+    .sort((a, b) => rank(a) - rank(b) || far(a) - far(b));
+  if (!el) return null;
   el.scrollIntoView({ block: 'center' });
   el.focus();
   if (typeof el.select === 'function') el.select();
-  return document.activeElement === el;
+  if (document.activeElement !== el) return null;
+  const labelledBy = document.getElementById(el.getAttribute('aria-labelledby') || '');
+  const labels = [labelledBy && labelledBy.innerText, el.getAttribute('aria-label'), ...[...(el.labels || [])].map((l) => l.innerText), el.placeholder, el.title];
+  const submits = el.form ? [...document.querySelectorAll('button, input')].filter((b) => b.form === el.form && /^(submit|image)$/.test(b.type)) : [];
+  const button = submits.length ? clean(submits[0].getAttribute('aria-label') || submits[0].innerText || submits[0].value || submits[0].alt || submits[0].title) : '';
+  // An icon button without a name is taken for the search only when the form has no other.
+  const searches = !submits.length || (button ? new RegExp(patterns.applyRe, 'iu').test(button) : submits.length === 1);
+  return { name: clean(labels.find((t) => clean(t))).slice(0, 80), unsafe: searches ? null : button || 'a button without a name' };
 }
 
 // Runs in the page: the centre of the action controlsInPage marked, scrolled into view.
@@ -1820,10 +1854,11 @@ export function samePath(requested, final) {
 }
 
 // Opens url in a new tab of its own browser context (no storage or cookies from other targets), waits for it to load
-// and settle, and returns work(send, { loadingPlaceholders, dialogs, on, faults }); dialogs() counts the alert(), confirm()
+// and settle, and returns work(send, { loadingPlaceholders, dialogs, on, faults, busy }); dialogs() counts the alert(), confirm()
 // and prompt() dialogs the page has opened (each is dismissed); on(fn) calls fn(method, params) for each later event of
 // the tab; faults: { thrown: the page's first uncaught error or null, broken: Map(request id → { type, url, reason }) of
-// the scripts and stylesheets that did not load }. The tab and its context close afterwards. With cookies (name=value),
+// the scripts and stylesheets that did not load }; busy(): whether a request sent since then has no answer yet. The tab
+// and its context close afterwards. With cookies (name=value),
 // each is set for url before navigating. With cookies or expectText, the page must stay on url's path (else a Setup error:
 // it redirected, e.g. to a login page) and show every expectText once settled (else a Setup error: wrong user, role or
 // page); nothing is graded then.
@@ -1921,7 +1956,8 @@ async function withPage(browser, url, { waitForPlaceholders = true, cookies = []
         const missing = expectText.find((text) => !shown.includes(text));
         if (missing !== undefined) throw new Error(`Setup: "${missing}" not found on ${new URL(landedUrl).pathname} — wrong user, role or page`);
       }
-      return await work(send, { loadingPlaceholders, dialogs: () => dialogs, on: (fn) => listeners.add(fn), faults });
+      const open = inflight.size; // a long poll or an event stream, which never ends
+      return await work(send, { loadingPlaceholders, dialogs: () => dialogs, on: (fn) => listeners.add(fn), faults, busy: () => inflight.size > open });
     } finally {
       loaded.cancel();
       offEvents();
@@ -1975,11 +2011,18 @@ async function auditState(browser, target, state, base, who = {}) {
   return { state, url: target, ok, problems, details, error: null, status: ok ? 'pass' : 'fail' };
 }
 
-// After typing or clicking: wait for a debounced handler, then for the page to settle again.
+// After typing, pressing Enter or clicking: wait for a debounced handler, for the answers to what it asked the server (at
+// most 5 s), then for the page to settle again. When the action opens a new page, the old one's script is cut off: settle
+// the new one.
 const AFTER_ACTION = { quietMs: 300, capMs: 3000 };
-async function settleAfterAction(send, ms) {
+async function settleAfterAction(send, ms, busy) {
   await delay(ms);
-  await evaluate(send, `(${settleInPage})(${JSON.stringify(AFTER_ACTION)})`, true, SETTLE_TIMEOUT_MS);
+  await waitForQuiet(busy, 200, 5000);
+  const settle = () => evaluate(send, `(${settleInPage})(${JSON.stringify(AFTER_ACTION)})`, true, SETTLE_TIMEOUT_MS);
+  await settle().catch((err) => {
+    if (/did not respond/.test(err.message)) throw err;
+    return settle();
+  });
 }
 
 const controlsOf = (send) => evaluate(send, `(${controlsInPage})(${JSON.stringify(PATTERNS)})`);
@@ -1997,18 +2040,36 @@ function readControls(browser, url, { print = true, ...who } = {}) {
   });
 }
 
-// Types a search that matches nothing into the first search box, as a person would, and compares the page before and after.
+const ENTER = Object.freeze({ key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 });
+
+// Types a search that matches nothing into the list's search box, as a person would, and compares the page before and
+// after. When typing changes nothing, it presses Enter: a list may search on Enter, in place or by loading a new page.
 function searchCheck(browser, url, pageType, who = {}) {
-  return withPage(browser, url, who, async (send) => {
+  return withPage(browser, url, who, async (send, { busy }) => {
     const read = async () => ({
       ...(await evaluate(send, `(${countsInPage})(${JSON.stringify(PATTERNS)})`)),
       rows: (await evaluate(send, `(${snapshotInPage})()`)).rows,
     });
+    const focus = () => evaluate(send, `(${focusSearchInPage})(${JSON.stringify(PATTERNS)})`);
     const before = await read();
-    if (!(await evaluate(send, `(${focusSearchInPage})(${JSON.stringify(PATTERNS.search)})`))) return judgeSearch({ found: false });
+    const box = await focus();
+    if (!box) return judgeSearch({ found: false });
     await send('Input.insertText', { text: NO_MATCH_QUERY });
-    await settleAfterAction(send, 700);
-    return judgeSearch({ found: true, before, after: await read(), pageType });
+    await settleAfterAction(send, 700, busy);
+    let after = await read();
+    let enter = false;
+    if (!searchApplied(before, after)) {
+      const again = await focus(); // the form may have changed, and its button with it
+      if (again && again.unsafe) return judgeSearch({ found: true, box: box.name, unsafe: again.unsafe });
+      enter = Boolean(again);
+    }
+    if (enter) {
+      await send('Input.dispatchKeyEvent', { type: 'keyDown', ...ENTER, text: '\r' });
+      await send('Input.dispatchKeyEvent', { type: 'keyUp', ...ENTER }).catch(() => {}); // the page may be gone
+      await settleAfterAction(send, 700, busy);
+      after = await read();
+    }
+    return judgeSearch({ found: true, box: box.name, enter, before, after, pageType });
   });
 }
 
@@ -2019,7 +2080,7 @@ const READ_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 // the browser, and listed. That is a safeguard, not isolation: a GET, a WebSocket, a service worker or a frame of its
 // own can still change data, which is why the click needs --disposable.
 function confirmCheck(browser, url, who = {}) {
-  return withPage(browser, url, who, async (send, { dialogs, on }) => {
+  return withPage(browser, url, who, async (send, { dialogs, on, busy }) => {
     const { destructive } = await controlsOf(send);
     const point = destructive ? await evaluate(send, `(${confirmTargetInPage})()`) : null;
     if (!point) return judgeConfirm({ label: null });
@@ -2039,7 +2100,7 @@ function confirmCheck(browser, url, who = {}) {
     await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: point.x, y: point.y });
     await send('Input.dispatchMouseEvent', { type: 'mousePressed', x: point.x, y: point.y, button: 'left', clickCount: 1 });
     await send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: point.x, y: point.y, button: 'left', clickCount: 1 });
-    await settleAfterAction(send, 400);
+    await settleAfterAction(send, 400, busy);
     const dialog = await evaluate(send, `(${dialogInPage})()`);
     return judgeConfirm({ label: destructive, dialog, native: dialogs() > before, blocked });
   });

@@ -27,6 +27,7 @@ import {
   notApplicable,
   parseCli,
   samePath,
+  searchApplied,
   stateUrl,
   sandboxBlocked,
   sweepStaleProfiles,
@@ -308,6 +309,27 @@ test('judgeSearch: a search that matches nothing must clear the rows, say so, an
   // Only a list must show a count; a tree or a board with a search box need not.
   const tree = judgeSearch({ found: true, before, after: { rows: 0, numbers: ['3'], noResults: true }, pageType: 'tree' });
   assert.equal(tree.ok, true, tree.problems.join('; '));
+});
+
+test('judgeSearch names the search box and what applied the search, or why Enter was not pressed', () => {
+  const before = { rows: 3, numbers: ['3'], noResults: false };
+  const after = { rows: 0, numbers: ['0'], noResults: true };
+  assert.equal(judgeSearch({ found: true, box: 'Search orders', before, after }).note, 'typing "zzqxwv" in "Search orders" empties the list and says so, and the count changes');
+  assert.match(judgeSearch({ found: true, box: 'Search orders', enter: true, before, after }).note, /^typing "zzqxwv" in "Search orders" and pressing Enter empties the list/);
+  const bad = judgeSearch({ found: true, box: 'Search orders', enter: true, before, after: before });
+  assert.match(bad.problems[0], /^after a search that matches nothing \(typing "zzqxwv" in "Search orders" and pressing Enter\), 3 data rows still show$/);
+  assert.equal(bad.note, 'searched by typing "zzqxwv" in "Search orders" and pressing Enter', 'the note of a failed search does not say that it worked');
+  const unsafe = withRequirement(judgeSearch({ found: true, box: 'Search orders', unsafe: 'Save' }), { required: true });
+  assert.equal(unsafe.status, 'not_verified');
+  assert.match(unsafe.note, /Enter was not pressed because it would click "Save"/);
+});
+
+test('searchApplied: rows that went, or on a page without rows a message that came', () => {
+  const page = (rows, noResults = false) => ({ rows, numbers: [], noResults });
+  assert.equal(searchApplied(page(25), page(0)), true);
+  assert.equal(searchApplied(page(25), page(25, true)), false, '"No suggestions" in a popover does not filter the list');
+  assert.equal(searchApplied(page(0), page(0, true)), true, 'cards or a board');
+  assert.equal(searchApplied(page(0), page(0)), false);
 });
 
 test('judgeExport: an Export control names what it exports, with a number', () => {

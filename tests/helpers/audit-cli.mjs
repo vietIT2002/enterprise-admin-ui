@@ -96,8 +96,23 @@ else slot.innerHTML = ${JSON.stringify(lines)};</script>`,
 // region. Each option breaks one part. native: Delete asks with the browser's confirm() instead of a dialog. api: a
 // delete also sends DELETE /api/orders/<id> to the test server, which records it in `mutations`. beacon: it also
 // sends GET /api/beacon?delete=<id>, which --disposable does not block; the server records it in `beacons`. shell: what
-// stands before <main>, such as the app's header; bar: what follows the search box, before the table.
-function checksPage({ count = true, exportCount = true, confirmDelete = true, native = false, printCss = true, live = true, noResults = true, api = false, beacon = false, shell = '', bar = '' } = {}) {
+// stands before <main>, such as the app's header; bar: what follows the search box, before the table. search: how the
+// search is applied: on input; on Enter, by a key handler (key), a form (form) or a GET form that loads the page again
+// (get); not at all (none); the same with a form whose first button deletes (unsafe); or on input in the app's header.
+function checksPage({ count = true, exportCount = true, confirmDelete = true, native = false, printCss = true, live = true, noResults = true, api = false, beacon = false, shell = '', bar = '', search = 'input' } = {}) {
+  const field = '<input type="search" id="q" name="q" aria-label="Search orders">';
+  const box = {
+    form: `<form onsubmit="event.preventDefault(); find(this.q.value)">${field}<button>Search</button></form>`,
+    get: `<form method="get">${field}<button><svg width="16" height="16"></svg></button></form>`,
+    unsafe: `<form onsubmit="event.preventDefault()">${field}<button onclick="fetch('/api/beacon?delete=all')">Delete selected</button></form>`,
+    header: '',
+  }[search] ?? field;
+  const apply = {
+    input: "q.addEventListener('input', function () { find(q.value); });",
+    header: "q.addEventListener('input', function () { find(q.value); });",
+    key: "q.addEventListener('keydown', function (e) { if (e.key === 'Enter') find(q.value); });",
+    get: "find(new URLSearchParams(location.search).get('q') || '');",
+  }[search] ?? '';
   const data = JSON.stringify([{ id: 'SO-1', c: 'Minh Phat' }, { id: 'SO-2', c: 'Hoa Binh' }, { id: 'SO-3', c: 'An Khang' }]);
   const send = (api ? "fetch('/api/orders/' + id, { method: 'DELETE' });" : '') + (beacon ? "fetch('/api/beacon?delete=' + id);" : '');
   const onDelete = native
@@ -110,7 +125,7 @@ function checksPage({ count = true, exportCount = true, confirmDelete = true, na
 <h1>Orders</h1>
 <button type="button">Print</button>
 <button type="button">${exportCount ? 'Export <span id="ec">3</span> orders' : 'Export'}</button>
-<input type="search" id="q" aria-label="Search orders">
+${box}
 ${bar}
 ${count ? '<p><span id="n">3</span> orders</p>' : ''}
 <table><thead><tr><th>Order</th><th>Customer</th><th>Actions</th></tr></thead><tbody id="rows"></tbody></table>
@@ -129,10 +144,12 @@ function render(list) {
   document.querySelectorAll('.del').forEach(function (b) { b.addEventListener('click', function () { var id = b.getAttribute('data-id'); ${onDelete} }); });
 }
 render(data);
-document.getElementById('q').addEventListener('input', function (e) { var q = e.target.value.toLowerCase(); render(data.filter(function (r) { return (r.id + r.c).toLowerCase().indexOf(q) >= 0; })); });
+var q = document.getElementById('q');
+function find(text) { render(data.filter(function (r) { return (r.id + r.c).toLowerCase().indexOf(text.toLowerCase()) >= 0; })); }
+${apply}
 </script>`,
     `${printCss ? '@media print { nav, button, input { display: none !important } }' : ''} button,input{font:inherit;height:32px;padding:0 12px} table{border-collapse:collapse;margin-top:12px} th,td{height:40px;padding:0 12px;text-align:left;white-space:nowrap}`,
-    shell
+    search === 'header' ? `<header>${field}</header>` : shell
   );
 }
 
@@ -159,6 +176,14 @@ const PAGES = {
   // Removing a form line or a filter chip is undone in place and needs no confirmation.
   '/checks-remove-line': () =>
     html('<h1>New order</h1><button type="button" aria-label="Remove line 1" onclick="this.remove()">×</button><button type="button" onclick="this.remove()">Remove filter: Online</button><div role="status"></div>'),
+  // The search of each list: on Enter, never, in a form whose first button deletes, and beside or in the app's header.
+  '/checks-enter-key': () => checksPage({ search: 'key' }),
+  '/checks-enter-form': () => checksPage({ search: 'form' }),
+  '/checks-enter-get': () => checksPage({ search: 'get' }),
+  '/checks-search-none': () => checksPage({ search: 'none' }),
+  '/checks-search-unsafe': () => checksPage({ search: 'unsafe' }),
+  '/checks-global-search': () => checksPage({ shell: '<header><input type="search" aria-label="Search everything"></header><aside><input type="search" aria-label="Search help"></aside>' }),
+  '/checks-header-search': () => checksPage({ search: 'header' }),
   // Vietnamese words that hold "xuất" without exporting: sign out, production, a goods issue; and a nav link to exports.
   '/checks-xuat': () =>
     html('<h1>Kho Hà Nội</h1><button type="button">Xuất kho</button><button type="button">Phiếu xuất kho</button><div role="status"></div>', '', '<header><button type="button">Đăng xuất</button></header><nav aria-label="Menu"><a href="#sx">Sản xuất</a><a href="#ex">Export</a></nav>'),
