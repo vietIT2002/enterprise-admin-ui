@@ -52,44 +52,53 @@
 
   // ------------------------------------------------------------------ pure helpers (no DOM; exported as audit._internals)
 
+  // The pager words below are in the languages of references/data-formatting.md: English, Vietnamese, German, French,
+  // Portuguese, Turkish, Chinese, Japanese and Korean.
+
   // Words around "1 of 12" that make it a position in the pages, not a number of records.
-  const PAGE_WORD = /^(?:pages?|steps?|next|prev(?:ious)?|first|last|go|trang|bước|sau|trước|tiếp|kế|đầu|cuối)$/iu;
+  const PAGE_WORD = /^(?:pages?|steps?|next|prev(?:ious)?|first|last|go|trang|bước|sau|trước|tiếp|kế|đầu|cuối|seiten?|suivante?|páginas?|próxim[ao]|sayfa|[页頁]|ページ|페이지)$/iu;
+  // Two numbers with "of" between them, the word before and the word after, on the same line. The parts of a date
+  // ("04/11/2026") are not a pair.
+  const PAIR_RE = /(?:(\p{L}{1,20})[^\p{L}\d/]*|^|[^\p{L}\d/.,])\d[\d.,\s]{0,20}(?:of|của|trong|trên|von|sur|de|\/)\s*\d[\d.,\u00a0\u202f ]*\+?[^\S\n]*(?!rows per)(\p{L}+)/giu;
+  const RANGE_RE = /\d\s*(?:[–—~〜-]|\s(?:to|đến|bis|à|a|até)\s)\s*\d[\d.,\u00a0\u202f ]*?\s*(?:件|条|건|개)?\s*(?:of|của|trong|trên|von|sur|de|\/)\s*\d/iu;
+  const TOTAL_RE = /(?:^|[^\p{L}])(?:total|tổng|insgesamt|gesamt|toplam)(?:\s+(?:số|cộng|of|de))?[^\p{L}\d]*\d/iu;
+  const COUNT_RE = /\d\s*(?:results?|items?|entries|records?|kết quả|bản ghi|mục|einträgen?|ergebnissen?|résultats?|éléments?|enregistrements?|resultados?|registros?|itens|kayıt(?:tan)?|sonuç(?:tan)?)(?!\p{L})/iu;
+  // "共 128 条", "全128件", "총 128건" and "128件中 1–25件", but not "共 12 页".
+  const TOTAL_CJK_RE = /(?:共|全|合计|合計|총|전체)\s*[:：]?\s*\d[\d.,]*(?![\d.,]|\s*(?:页|頁|ページ|페이지))|\d\s*(?:件中|건\s*중|개\s*중)/u;
 
   // "1–25 of 1,284", "1-10 trên 57", "Showing 1 to 10 of 57 entries", "25 of 128 orders", "Total 128 items", "Tổng: 1 284".
   // A bare number, "Page 2", "Page 1 of 12" or "1 of 12 pages" is not a range or a total.
   function hasRangeOrTotal(text) {
     const s = String(text || '');
-    // The word before the numbers and the word after them, on the same line. The parts of a date ("04/11/2026") are not a pair.
-    const pairs = s.matchAll(/(?:(\p{L}{1,20})[^\p{L}\d/]*|^|[^\p{L}\d/.,])\d[\d.,\s]{0,20}(?:of|của|trong|trên|\/)\s*\d[\d.,\u00a0\u202f ]*\+?[^\S\n]*(?!rows per)(\p{L}+)/giu);
-    for (const [, before, after] of pairs) if (!PAGE_WORD.test(before || '') && !PAGE_WORD.test(after)) return true;
-    if (/\d\s*(?:[–—-]|\bto\b)\s*\d[\d.,   ]*?\s*(?:of|của|trong|trên|\/)\s*\d/iu.test(s)) return true;
-    if (/(?:^|[^\p{L}])(?:total|tổng)(?:\s+(?:số|cộng|of))?[^\p{L}\d]*\d/iu.test(s)) return true;
-    return /\d\s*(?:results?|items?|entries|records?|kết quả|bản ghi|mục)(?![\p{L}])/iu.test(s);
+    for (const [, before, after] of s.matchAll(PAIR_RE)) if (!PAGE_WORD.test(before || '') && !PAGE_WORD.test(after)) return true;
+    return [RANGE_RE, TOTAL_RE, COUNT_RE, TOTAL_CJK_RE].some((re) => re.test(s));
   }
 
   // A control that goes to the next page: "Next", "Next ›", "Go to next page", "Trang sau", "Kế tiếp", "›". Arrow glyphs
   // around the words are ignored. "Next step" is not one.
+  const NEXT_RE = /^(?:(?:go to )?next(?: page)?|(?:(?:tới|đến) )?(?:trang )?(?:sau|(?:kế )?tiếp(?: theo)?)|nächste(?: seite)?|weiter|(?:page )?suivante?|(?:página )?seguinte|próxim[ao](?: página)?|sonraki(?: sayfa)?|下一[页頁]|次(?:へ|のページ(?:へ)?)|다음(?: 페이지)?)$/iu;
   function isNextPageName(name) {
     const s = String(name || '').trim();
     if (/^[›»→>]$/.test(s)) return true;
-    const words = s.replace(/^[\s‹›«»←→<>]+|[\s‹›«»←→<>]+$/g, '');
-    return /^(?:go to )?next(?: page)?$|^(?:(?:tới|đến) )?(?:trang )?(?:sau|(?:kế )?tiếp(?: theo)?)$/iu.test(words);
+    return NEXT_RE.test(s.replace(/^[\s‹›«»←→<>]+|[\s‹›«»←→<>]+$/g, ''));
   }
 
   // "Load more", "Load 20 more", "Show more (10)", "Xem thêm 10". "Show more filters" is a different control.
+  const LOAD_MORE_RE = /^(?:(?:load|show|view|see)\s+(?:\d+\s+)?more|xem thêm|tải thêm|mehr (?:laden|anzeigen)|(?:charger|afficher|voir) plus|(?:carregar|mostrar|ver) mais|daha fazla(?: göster| yükle)?|(?:加载|查看|显示)更多|(?:もっと|さらに)(?:見る|表示|読み込む)|더\s?보기)(?:\s+\d+)?(?:\s*\([^)]*\))?[\s….]*$/iu;
   function isLoadMoreName(name) {
-    return /^(?:(?:load|show|view|see)\s+(?:\d+\s+)?more|xem thêm|tải thêm)(?:\s+\d+)?(?:\s*\([^)]*\))?[\s….]*$/iu.test(String(name || '').trim());
-  }
-
-  // "Rows per page", "25 per page", "10 / trang", "Số dòng mỗi trang", "Hiển thị".
-  function isPageSizeLabel(text) {
-    return /per page|page size|\/\s*(?:page|trang)|số dòng|hiển thị|mỗi trang/iu.test(String(text || ''));
+    return LOAD_MORE_RE.test(String(name || '').trim());
   }
 
   // Text that states a page size outright: "Rows per page:", "10 / page", "Số dòng mỗi trang". Bare "Hiển thị" is not enough here
   // (it also opens range text such as "Hiển thị 1–10 trên 48"); a control labelled "Hiển thị" is judged by isPageSizeLabel.
+  const PAGE_SIZE_RE = /per page|page size|\/\s*(?:page|trang|seite|página|sayfa|页|頁|ページ|페이지)|số dòng|mỗi trang|pro seite|par page|por página|sayfa (?:başına|boyutu)|每[页頁]|表示件数|ページ(?:あたり|当たり)|페이지당/iu;
   function isPageSizeText(text) {
-    return /per page|page size|\/\s*(?:page|trang)|số dòng|mỗi trang/iu.test(String(text || ''));
+    return PAGE_SIZE_RE.test(String(text || ''));
+  }
+
+  // "Rows per page", "25 per page", "10 / trang", "Số dòng mỗi trang", "Hiển thị".
+  function isPageSizeLabel(text) {
+    return isPageSizeText(text) || /hiển thị/iu.test(String(text || ''));
   }
 
   // Amounts, percents and counts. Rejects ids, phone numbers (leading 0) and dates.

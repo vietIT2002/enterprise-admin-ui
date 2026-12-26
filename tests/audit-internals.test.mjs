@@ -188,3 +188,24 @@ test('isPageSizeText: explicit page-size wording only', () => {
   for (const text of ['Rows per page:', '10 / page', '10 / trang', 'Số dòng mỗi trang', '25 per page', 'Page size']) assert.equal(t.isPageSizeText(text), true, text);
   for (const text of ['Hiển thị 1–10 trên 48', 'Hiển thị', '1–25 of 128', 'Status', '']) assert.equal(t.isPageSizeText(text), false, text);
 });
+
+// One pager per locale profile in references/data-formatting.md, as people write it there.
+const PAGERS = {
+  'de-DE': { total: ['1–25 von 128', '1 bis 25 von 128 Einträgen', '25 von 128 Bestellungen', 'Insgesamt 128'], position: ['Seite 1 von 12', 'Seite 1 von 12 Weiter', '1 von 12 Seiten'], next: ['Weiter', 'Nächste Seite', 'Nächste ›'], more: ['Mehr laden', 'Mehr anzeigen'], size: ['Zeilen pro Seite', '25 / Seite'] },
+  'fr-FR': { total: ['1–25 sur 128', '1 à 25 sur 1 284', '25 sur 128 commandes', '128 résultats'], position: ['Page 1 sur 12', 'Page 1 sur 12 Suivant', '1 sur 12 pages'], next: ['Suivant', 'Page suivante', 'Suivante »'], more: ['Charger plus', 'Afficher plus (10)'], size: ['Lignes par page', '25 par page'] },
+  'pt-BR': { total: ['1–25 de 128', '1 a 25 de 128 pedidos', '25 de 128 pedidos', 'Total de 128'], position: ['Página 1 de 12', 'Página 1 de 12 Próxima', '1 de 12 páginas'], next: ['Próxima', 'Próxima página', 'Seguinte'], more: ['Carregar mais', 'Ver mais'], size: ['Linhas por página', '25 / página'] },
+  'tr-TR': { total: ['128 kayıttan 1–25', '1–25 / 128', 'Toplam 128'], position: ['Sayfa 1 / 12', '1 / 12 sayfa'], next: ['Sonraki', 'Sonraki sayfa ›'], more: ['Daha fazla göster', 'Daha fazla yükle'], size: ['Sayfa başına satır', '25 / sayfa'] },
+  'zh-CN': { total: ['第 1–25 条，共 128 条', '共 1,284 条', '共128条记录'], position: ['第 1 页，共 12 页', '共 12 页', '每页 25 条'], next: ['下一页', '下一页 ›'], more: ['加载更多', '查看更多'], size: ['每页 25 条', '25 条/页', '每页行数'] },
+  'ja-JP': { total: ['128件中 1–25件', '1〜25件 / 128件', '全128件'], position: ['1 / 12 ページ', '全12ページ'], next: ['次へ', '次のページ', '次へ ›'], more: ['もっと見る', 'さらに表示'], size: ['表示件数', '1ページあたり 25件', '25件/ページ'] },
+  'ko-KR': { total: ['128건 중 1–25건', '1–25 / 128건', '총 128건'], position: ['1 / 12 페이지', '총 12페이지'], next: ['다음', '다음 페이지 ›'], more: ['더 보기', '더보기'], size: ['페이지당 25개', '25 / 페이지'] },
+};
+for (const [locale, words] of Object.entries(PAGERS)) {
+  test(`the pager helpers read a ${locale} pager`, () => {
+    for (const text of words.total) assert.equal(t.hasRangeOrTotal(text), true, text);
+    for (const text of words.position) assert.equal(t.hasRangeOrTotal(text), false, text);
+    for (const name of words.next) assert.equal(t.isNextPageName(name), true, name);
+    for (const name of words.more) assert.equal(t.isLoadMoreName(name), true, name);
+    for (const text of words.size) assert.equal(t.isPageSizeText(text) && t.isPageSizeLabel(text), true, text);
+    for (const name of words.next) assert.equal(t.isLoadMoreName(name) || t.isPageSizeText(name), false, name);
+  });
+}
