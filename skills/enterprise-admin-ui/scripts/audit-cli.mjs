@@ -1407,8 +1407,8 @@ function countsInPage(patterns) {
 
 // Runs in the page: focuses the list's own search box and selects its text, so typing replaces it. A box in the app's
 // header, a nav or an aside searches something else, so it is taken only when there is no other; of the others, the one
-// nearest to the top of the table with the most rows, or the first of those in one line. Returns null, or its name and the button that Enter would click (its
-// form's first submit button) when that button does not search.
+// nearest to the top of the table with the most rows, or the first of those in one line. Returns null, or its name and
+// the button that Enter would click (its form's first submit button) when that button does not search.
 function focusSearchInPage(patterns) {
   const clean = (t) => String(t || '').replace(/\s+/g, ' ').trim();
   const visible = (el) => {
@@ -1908,14 +1908,14 @@ export function samePath(requested, final) {
 }
 
 // Opens url in a new tab of its own browser context (no storage or cookies from other targets), waits for it to load
-// and settle, and returns work(send, { loadingPlaceholders, dialogs, on, faults, busy }); dialogs() counts the alert(), confirm()
-// and prompt() dialogs the page has opened (each is dismissed); on(fn) calls fn(method, params) for each later event of
-// the tab; faults: { thrown: the page's first uncaught error or null, broken: Map(request id → { type, url, reason }) of
-// the scripts and stylesheets that did not load }; busy(): whether a request sent since then has no answer yet. The tab
-// and its context close afterwards. With cookies (name=value),
-// each is set for url before navigating. With cookies or expectText, the page must stay on url's path and hash route (else
-// a Setup error: it redirected, e.g. to a login page) and show every expectText once settled (else a Setup error: wrong user, role or
-// page); nothing is graded then.
+// and settle, and returns work(send, { loadingPlaceholders, dialogs, on, faults, busy }); dialogs() counts the alert(),
+// confirm() and prompt() dialogs the page has opened (each is dismissed); on(fn) calls fn(method, params) for each later
+// event of the tab; faults: { thrown: the page's first uncaught error or null, broken: Map(request id → { type, url,
+// reason }) of the scripts and stylesheets that did not load }; busy(): whether a request sent since then has no answer
+// yet. The tab and its context close afterwards. With cookies (name=value), each is set for url before navigating. With
+// cookies or expectText, the page must stay on url's path and hash route (else a Setup error: it redirected, e.g. to a
+// login page) and show every expectText once settled (else a Setup error: wrong user, role or page); nothing is graded
+// then.
 async function withPage(browser, url, { waitForPlaceholders = true, cookies = [], expectText = [] } = {}, work) {
   const { browserContextId } = await browser.send('Target.createBrowserContext');
   try {
@@ -2075,9 +2075,9 @@ async function auditState(browser, target, state, base, who = {}) {
   return { state, url: target, ok, problems, details, error: null, status: ok ? 'pass' : 'fail' };
 }
 
-// After typing, pressing Enter or clicking: wait for a debounced handler, for the answers to what it asked the server (as
-// long as at load), then for the page to settle again. When the action opens a new page, the old one's script is cut off: settle
-// the new one.
+// After typing, pressing Enter or clicking: wait for a debounced handler, for the answers to what it asked the server
+// (as long as at load), then for the page to settle again. When the action opens a new page, the old one's script is cut
+// off: settle the new one.
 const AFTER_ACTION = { quietMs: 300, capMs: 3000 };
 async function settleAfterAction(send, ms, busy) {
   await delay(ms);
@@ -2382,8 +2382,8 @@ Audits each page with enterprise-admin-ui's audit.js in a headless Chrome, Edge 
                      or when CI is set, where the sandbox cannot start; everywhere else it stays on
 
 Exit code: 0 nothing failed; 1 an ✗ error (or any violation with --strict), a failed state, a check that failed, or a
-required check that is not verified; 2 a usage error, or a page, state or check that could not run. That includes a target
-that is not HTML, a page that shows nothing and a page that lacks its stylesheet.
+required check that is not verified; 2 a usage error, or a page, state or check that could not run. That includes a
+target that is not HTML, a page that shows nothing and a page that lacks its stylesheet.
 
 --consistency compares two or more pages instead of auditing them. For each page it reads the pagination (range,
 page size, page numbers, prev/next, load more, and its side of the table), the filter bar (the search box's side, a
