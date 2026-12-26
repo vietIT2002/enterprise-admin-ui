@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" class="scroll-pb-24">
+<html lang="en" class="scroll-py-24">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -122,7 +122,10 @@
               <tbody id="lines"></tbody>
             </table>
           </div>
-          <button type="button" id="add-line" data-add-line class="inline-flex h-8 items-center gap-1.5 rounded border border-slate-300 bg-white px-3 hover:bg-slate-50"><svg class="size-4 shrink-0" aria-hidden="true"><use href="#i-plus"/></svg>Add line</button>
+          <div class="flex flex-wrap items-center gap-3">
+            <button type="button" id="add-line" data-add-line class="inline-flex h-8 items-center gap-1.5 rounded border border-slate-300 bg-white px-3 hover:bg-slate-50"><svg class="size-4 shrink-0" aria-hidden="true"><use href="#i-plus"/></svg>Add line</button>
+            <p id="lines-error" role="alert" class="flex items-center gap-1 text-red-700"></p>
+          </div>
           <table class="ml-auto w-72">
             <tbody id="totals"></tbody>
           </table>
@@ -257,6 +260,7 @@
       <tr hidden><td colspan="5" class="px-3 pb-2 text-red-700"><p id="p${l.key}-error" class="flex items-center gap-1" hidden></p><p id="q${l.key}-error" class="flex items-center gap-1" hidden></p></td></tr>`).join('')
       || `<tr><td colspan="5" class="px-6 py-8 text-center"><svg class="mx-auto mb-3 block size-10 text-slate-400" aria-hidden="true"><use href="#i-shopping-cart"/></svg><p class="font-medium">No lines yet</p><button type="button" data-add-line class="mt-3 h-8 rounded border border-slate-300 bg-white px-3 hover:bg-slate-50">Add the first line</button></td></tr>`);
     $('add-line').hidden = !lines.length;
+    fill($('lines-error'), '');
     wrong.forEach(check);
     drawAmounts();
   }
@@ -314,11 +318,11 @@
   $('form').addEventListener('submit', (e) => {
     e.preventDefault();
     if (saving) return;
-    if (!lines.length) addLine();
     submitted = true;
     serverError = {};
     [...e.target.elements].forEach((el) => check(el.id));
-    if (invalid().length) return invalid()[0].focus();
+    if (!lines.length) fill($('lines-error'), icon('circle-exclamation-point') + 'Add at least one line');
+    if (invalid().length || !lines.length) return (invalid()[0] || $('lines').querySelector('button')).focus();
     setSaving(true);
     setDirty(false, 'Saving…');
     setTimeout(() => {

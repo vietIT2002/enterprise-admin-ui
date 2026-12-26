@@ -453,6 +453,23 @@ test('form: Save goes to the first wrong field, with a summary for three errors 
   });
 });
 
+test('form: an order without lines is not saved, and focus goes to the button that adds one', async () => {
+  await open('form', { query: '?state=empty' }, async (page) => {
+    await page.selectOption('#customer', { index: 1 });
+    await page.fill('#email', 'binh@minhphat.example');
+    await page.fill('#address', '12 Le Loi');
+    await page.fill('#deliver', '2026-12-01');
+    await page.click('#save');
+    assert.equal(await text(page, '#lines-error[role=alert]'), 'Add at least one line');
+    const add = page.getByRole('button', { name: 'Add the first line' });
+    assert.equal(await add.evaluate((el) => el === document.activeElement), true);
+    assert.equal(await page.getAttribute('#save', 'aria-disabled'), null, 'nothing is sent');
+    await press(page, 'Enter');
+    assert.equal(await page.locator('#lines select').evaluate((el) => el === document.activeElement), true);
+    assert.equal(await text(page, '#lines-error'), '');
+  });
+});
+
 test('form: one click after a wrong last field shows the message and does what the button says', async () => {
   await open('form', { height: 1300 }, async (page) => {
     for (const [field, button, done] of [
