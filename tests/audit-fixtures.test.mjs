@@ -211,3 +211,9 @@ test('table-row-height measures rows that hold a record', async () => {
   assert.equal(count(await table(tall(['', '', '']))), 0, 'an empty row');
   assert.equal(count(await table('<tr><td colspan="3" style="height:60px">No orders yet</td></tr>')), 0, 'one cell across the table');
 });
+
+test('text-contrast on a page without a background uses the colour the browser paints', async () => {
+  const text = (scheme) => auditHtml('<h1>Orders</h1><p id="dark" style="color: #525252">Newest first</p><p id="light" style="color: #a3a3a3">Newest first</p>', 'list', `<style>:root { color-scheme: ${scheme} }</style>`);
+  assert.deepEqual(found(await text('dark'), 'text-contrast'), ['p#dark']);
+  assert.deepEqual(found(await text('light'), 'text-contrast'), ['p#light']);
+});

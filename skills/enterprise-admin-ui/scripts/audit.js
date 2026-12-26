@@ -388,6 +388,17 @@
     ctx.all = doc.body ? Array.from(doc.body.querySelectorAll('*')).filter((el) => ctx.visible(el)) : [];
     ctx.textEls = ctx.all.filter((el) => ownText(el).length > 0);
     ctx.lineCache = new Map();
+    // The colour the browser paints behind a page that sets no background: white, or dark with `color-scheme: dark`.
+    let canvas = null;
+    ctx.canvas = () => {
+      if (canvas) return canvas;
+      const probe = doc.createElement('div');
+      probe.style.cssText = 'display: none !important; background-color: Canvas !important';
+      doc.documentElement.appendChild(probe);
+      canvas = ctx.toRgba(win.getComputedStyle(probe).backgroundColor);
+      probe.remove();
+      return canvas;
+    };
     let rows = null;
     ctx.rows = () => rows || (rows = bodyRows(ctx));
     return ctx;
@@ -397,7 +408,7 @@
   // background image or gradient is met before that, because then the colour behind the text is unknowable.
   function effectiveBackground(ctx, el) {
     const layers = [];
-    let color = { r: 255, g: 255, b: 255, a: 1 };
+    let color = null;
     for (let n = el; n && n.nodeType === 1; n = n.parentElement) {
       const s = ctx.style(n);
       if (s.backgroundImage && s.backgroundImage !== 'none') return null;
@@ -408,6 +419,7 @@
       }
       if (bg.a > 0) layers.push(bg);
     }
+    color = color || ctx.canvas();
     for (let i = layers.length - 1; i >= 0; i--) color = blend(layers[i], color);
     return color;
   }
