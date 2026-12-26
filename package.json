@@ -7,8 +7,9 @@
     "node": ">=22"
   },
   "scripts": {
-    "test": "node --test \"tests/*.test.mjs\"",
-    "test:ci": "node --test --test-reporter=spec --test-reporter-destination=stdout --test-reporter=./tests/github-reporter.mjs --test-reporter-destination=stdout \"tests/*.test.mjs\"",
+    "test": "node --test --test-concurrency=4 \"tests/*.test.mjs\"",
+    "test:unit": "node --test tests/action.test.mjs tests/adapters.test.mjs tests/audit-cli-unit.test.mjs tests/audit-internals.test.mjs tests/icons-guidance.test.mjs tests/one-screen-check.test.mjs tests/repo-facts.test.mjs",
+    "test:ci": "node --test --test-concurrency=4 --test-reporter=spec --test-reporter-destination=stdout --test-reporter=./tests/github-reporter.mjs --test-reporter-destination=stdout",
     "audit": "node skills/enterprise-admin-ui/scripts/audit-cli.mjs",
     "build:adapters": "node tools/build-adapters.mjs",
     "check:adapters": "node tools/build-adapters.mjs --check",
