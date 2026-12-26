@@ -83,7 +83,7 @@ for (const [name, dialog, first, last] of [
         const file = templateFiles().find((path) => basename(path) === `${name}.html`);
         await page.goto(pathToFileURL(file).href);
 
-        let row, previous, count;
+        let row, previous;
         if (name === 'form') {
           await tabTo(page, '#email');
           await page.keyboard.type('draft@example.invalid');
@@ -92,17 +92,17 @@ for (const [name, dialog, first, last] of [
         } else if (name === 'detail') {
           await tabTo(page, '#btn-more');
           await page.keyboard.press('Enter');
-          await tabTo(page, '#menu [data-act="cancel"]');
+          await page.keyboard.press('End');
           await page.keyboard.press('Enter');
         } else {
           await tabTo(page, '#rows [data-menu]');
           row = await page.evaluate(() => document.activeElement.dataset.menu);
           previous = await page.locator(`[data-menu="${row}"]`).elementHandle();
-          count = await page.locator('#rows [data-menu]').count();
           await page.keyboard.press('Enter');
-          await tabTo(page, '#menu [data-act="delete"]');
+          await page.keyboard.press('End');
           await page.keyboard.press('Enter');
-          // Exercise a queued, no-op search redraw while the confirmation is open.
+          // A search that was still waiting redraws the rows while the confirmation is open.
+          await page.locator('#q').evaluate((input, id) => { input.value = id; }, row);
           await page.locator('#q').dispatchEvent('input');
           await page.waitForFunction((old) => !old.isConnected, previous);
         }
@@ -121,7 +121,7 @@ for (const [name, dialog, first, last] of [
         assert.equal(await page.locator(`#${dialog}`).isVisible(), false);
         if (name === 'list') {
           assert.equal(await page.evaluate(() => document.activeElement.dataset.menu), row);
-          assert.equal(await page.locator('#rows [data-menu]').count(), count);
+          assert.equal(await page.locator('#rows [data-menu]').count(), 1);
         } else {
           assert.equal(await focusId(page), name === 'form' ? 'cancel' : 'btn-more');
           if (name === 'form') assert.equal(await page.locator('#email').inputValue(), 'draft@example.invalid');
@@ -144,7 +144,7 @@ test('list confirmation returns to the heading if its row is filtered out', asyn
     await tabTo(page, '#rows [data-menu]');
     const row = await page.evaluate(() => document.activeElement.dataset.menu);
     await page.keyboard.press('Enter');
-    await tabTo(page, '#menu [data-act="delete"]');
+    await page.keyboard.press('End');
     await page.keyboard.press('Enter');
 
     // Simulate a search refresh that filters the original row out, without deleting it.
