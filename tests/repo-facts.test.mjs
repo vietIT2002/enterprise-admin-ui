@@ -14,11 +14,13 @@ const all = (text, re) => Array.from(text.matchAll(re), (m) => m[1]);
 const SKILL_DIR = 'skills/enterprise-admin-ui';
 const skill = read(`${SKILL_DIR}/SKILL.md`);
 require(join(ROOT, SKILL_DIR, 'scripts/audit.js'));
+const { RULES: scanRules } = await import('../skills/enterprise-admin-ui/scripts/scan.mjs');
 
 const facts = {
   references: readdirSync(join(ROOT, SKILL_DIR, 'references')).filter((f) => f.endsWith('.md')).sort(),
   skillLines: skill.split('\n').length - (skill.endsWith('\n') ? 1 : 0),
   rules: globalThis.enterpriseAdminAudit.rules.length,
+  scanRules: scanRules.length,
   antiPatterns: (() => {
     const text = read(`${SKILL_DIR}/references/anti-patterns.md`);
     const entries = text.slice(text.indexOf('\n## Entries'), text.indexOf('\n## ', text.indexOf('\n## Entries') + 1));
@@ -33,25 +35,29 @@ const READMES = {
     skillLines: /SKILL\.md`?\s+(?:is\s+)?(\d+) lines/g,
     references: /references\/\s+(\d+) files/g,
     rules: /audit\.js`?\s+.*?(\d+) rules/g,
+    scanRules: /scan\.mjs\s+.*?(\d+) rules/g,
     antiPatterns: /(\d+) "AI template" tells/g,
   },
   'README.vi.md': {
     skillLines: /SKILL\.md`?\s+(?:dài\s+)?(\d+) dòng/g,
     references: /references\/\s+(\d+) file/g,
     rules: /audit\.js`?\s+.*?(\d+) quy tắc/g,
+    scanRules: /scan\.mjs\s+.*?(\d+) quy tắc/g,
     antiPatterns: /(\d+) dấu hiệu "template AI"/g,
   },
   'README.zh-CN.md': {
     skillLines: /SKILL\.md`?\s+(?:共\s+)?(\d+) 行/g,
     references: /references\/\s+(\d+) 个文件/g,
     rules: /audit\.js`?\s+.*?(\d+) 条规则/g,
+    scanRules: /scan\.mjs\s+.*?(\d+) 条规则/g,
     antiPatterns: /(\d+) 个“AI 模板”痕迹/g,
   },
 };
 const BADGES = {
   version: /badge\/version-(\d+\.\d+\.\d+)-/g,
 };
-const DOCS_PAGES = ['docs/audit.md', 'docs/results.md'];
+const DOCS_PAGES = ['docs/audit.md', 'docs/results.md', 'docs/scan.md', 'docs/troubleshooting.md', 'docs/technical-design.en.md', 'docs/technical-design.vi.md'];
+const COMMUNITY = ['CONTRIBUTING.md', 'SUPPORT.md', 'SECURITY.md', 'CODE_OF_CONDUCT.md'];
 
 test('the measured facts look sane', () => {
   assert.ok(facts.references.length > 0 && facts.skillLines > 0 && facts.rules > 0 && facts.antiPatterns > 0, JSON.stringify(facts));
@@ -61,7 +67,7 @@ test('the measured facts look sane', () => {
 for (const [file, patterns] of Object.entries(READMES)) {
   test(`${file} states the current numbers`, () => {
     const text = read(file);
-    const expected = { skillLines: facts.skillLines, references: facts.references.length, rules: facts.rules, antiPatterns: facts.antiPatterns, version: facts.version };
+    const expected = { skillLines: facts.skillLines, references: facts.references.length, rules: facts.rules, scanRules: facts.scanRules, antiPatterns: facts.antiPatterns, version: facts.version };
     for (const [fact, re] of Object.entries({ ...patterns, ...BADGES })) {
       const found = all(text, re);
       assert.ok(found.length > 0, `${file}: no match for ${fact} (${re})`);
@@ -114,7 +120,7 @@ test('SKILL.md and every README name each file in scripts/ and assets/', () => {
 
 test('docs show the audit CLI with its skill folder, since it runs from the project, not from the skill', () => {
   const docs = ['README.md', 'README.vi.md', 'README.zh-CN.md', ...DOCS_PAGES, 'CHANGELOG.md', `${SKILL_DIR}/SKILL.md`, ...facts.references.map((f) => `${SKILL_DIR}/references/${f}`)];
-  for (const file of docs) assert.doesNotMatch(read(file), /node scripts\/audit-cli\.mjs/, `${file}: write node <skill folder>/scripts/audit-cli.mjs`);
+  for (const file of docs) assert.doesNotMatch(read(file), /node scripts\/(?:audit-cli|scan)\.mjs/, `${file}: write node <skill folder>/scripts/…`);
 });
 
 // The lines of a Markdown file outside fenced code blocks.
@@ -151,8 +157,8 @@ const anchors = (text) => {
   return slugs;
 };
 
-test('relative links and in-page anchors in the READMEs and docs pages resolve', () => {
-  for (const doc of [...Object.keys(READMES), ...DOCS_PAGES]) {
+test('relative links and in-page anchors in the READMEs, docs and community pages resolve', () => {
+  for (const doc of [...Object.keys(READMES), ...DOCS_PAGES, ...COMMUNITY]) {
     const text = prose(read(doc)).join('\n').replace(/`[^`\n]*`/g, '');
     for (const target of all(text, /\]\(\s*<?([^)\s>]+)>?(?:\s+"[^"]*")?\s*\)/g)) {
       if (/^(?:https?|mailto):/i.test(target)) continue;
@@ -166,6 +172,56 @@ test('relative links and in-page anchors in the READMEs and docs pages resolve',
       assert.ok(anchors(read(file)).has(anchor), `${doc}: ${target} names no heading in ${file}`);
     }
   }
+});
+
+// A number in a README without a line in docs/results.md is a claim nobody can check.
+test('every percentage the READMEs state is in docs/results.md', () => {
+  // "57–63%" is two numbers, and the %22 in a link's address is none.
+  const percentages = (file) => new Set(all(prose(read(file)).join('\n').replace(/\]\([^)]*\)/g, ']').replace(/(\d+)%?[–-](\d+)%/g, '$1% $2%'), /(\d+)%/g));
+  const results = percentages('docs/results.md');
+  for (const file of Object.keys(READMES)) assert.deepEqual([...percentages(file)].filter((n) => !results.has(n)), [], `${file}: not in docs/results.md`);
+});
+
+test('the scan output in the READMEs is what the scan prints', () => {
+  const sample = new Set(read('docs/scan.md').split('\n')); // tests/scan.test.mjs holds this page to the real output
+  for (const file of Object.keys(READMES)) {
+    const lines = read(file).split('\n').filter((line) => /^ {2}[✗!] \S+:\d+ — /.test(line));
+    assert.ok(lines.length >= 3, `${file}: shows ${lines.length} findings`);
+    for (const line of lines) assert.ok(sample.has(line), `${file}: "${line.trim()}" is not in docs/scan.md`);
+  }
+});
+
+test('the READMEs name every locale profile', () => {
+  const profiles = all(read(`${SKILL_DIR}/references/data-formatting.md`), /^## ([a-z]{2}-[A-Z]{2}) profile/gm);
+  assert.ok(profiles.length >= 9);
+  for (const file of Object.keys(READMES)) for (const locale of profiles) assert.ok(read(file).includes(locale), `${file} does not name ${locale}`);
+});
+
+test('the design document says the same in both languages', () => {
+  // What a translation keeps: the outline, the tables, the diagrams' shape, the numbers, code and link targets.
+  const shape = (file) => {
+    const text = read(file);
+    const body = prose(text).join('\n');
+    return {
+      outline: all(body, /^(#{1,6}) /gm).join(' '),
+      tables: body.split('\n').filter((line) => line.startsWith('|')).map((line) => line.split(/(?<!\\)\|/).length).join(' '),
+      bullets: body.split('\n').filter((line) => /^(?:- |\d+\. )/.test(line)).length,
+      diagrams: all(text, /```mermaid\n([\s\S]*?)```/g).map((code) => (code.match(/-->>|->>|-\.->|-->|-\. /g) || []).length).join(' '),
+      percentages: all(body, /(\d+)%/g).join(' '),
+      requirements: all(body, /^\| ((?:FR|NFR|UC)-\d+) \|/gm).join(' '),
+      targets: all(body, /\]\(([^)#]+)\)/g).filter((t) => !/technical-design|README/.test(t)).join(' '),
+    };
+  };
+  assert.deepEqual(shape('docs/technical-design.vi.md'), shape('docs/technical-design.en.md'));
+});
+
+test('the installed skill carries the licence text', () => {
+  assert.equal(read(`${SKILL_DIR}/LICENSE`), read('LICENSE'));
+});
+
+test('CONTRIBUTING describes every test file', () => {
+  const text = read('CONTRIBUTING.md');
+  for (const file of readdirSync(join(ROOT, 'tests')).filter((f) => f.endsWith('.test.mjs'))) assert.ok(text.includes(`tests/${file}`), `CONTRIBUTING.md does not list tests/${file}`);
 });
 
 test('plugin manifests agree on name and version', () => {
