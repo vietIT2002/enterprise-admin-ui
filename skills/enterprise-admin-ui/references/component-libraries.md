@@ -1,18 +1,19 @@
-# Component libraries: Ant Design, MUI, Vue and Angular Material
+# Component libraries: Ant Design, MUI, Element Plus, Vuetify and Angular Material
 
-Read this when the screens are built with Ant Design (antd 6), MUI (Material UI 9 with MUI X Data Grid 9), Vue 3 with Element Plus 2 or Angular Material 22. It names the props that carry the rules of `tables.md`, `filters-search.md`, `forms.md` and `feedback-states.md`. Values go through the shared formatter in `data-formatting.md`. List state lives in the URL as described in `filters-search.md`. The React examples reuse `useOrderFilters` from `react-shadcn.md`. Props checked in 2026-12 against antd 6.7, @mui/material 9.6, @mui/x-data-grid 9.19, element-plus 2.14 and @angular/material 22.3.3.
+Read this when the screens are built with Ant Design (antd 6), MUI (Material UI 9 with MUI X Data Grid 9), Vue 3 with Element Plus 2, Vuetify 4 or Angular Material 22. It names the props that carry the rules of `tables.md`, `filters-search.md`, `forms.md` and `feedback-states.md`. Values go through the shared formatter in `data-formatting.md`. List state lives in the URL as described in `filters-search.md`. The React examples reuse `useOrderFilters` from `react-shadcn.md`. Props checked in 2026-12 against antd 6.7, @mui/material 9.6, @mui/x-data-grid 9.19, element-plus 2.14, vuetify 4.4.2 and @angular/material 22.3.3.
 
 ## Contents
 - [What to keep and what to set](#what-to-keep-and-what-to-set)
 - [Ant Design](#ant-design)
 - [MUI](#mui)
 - [Vue with Element Plus](#vue-with-element-plus)
+- [Vuetify](#vuetify)
 - [Angular Material](#angular-material)
 - [Checklist](#checklist)
 
 ## What to keep and what to set
 
-- Keep the library's components, its icon package and the project's theme. The icons come from `@ant-design/icons` (`PlusOutlined`, `DeleteOutlined`…), `@mui/icons-material` (`Add`, `Delete`…) `@element-plus/icons-vue` (`Plus`, `Delete`…) or, in Angular Material, `<mat-icon>` with the project's icon font or registered SVGs (`add`, `delete`…; it sets `aria-hidden="true"` itself); which controls carry one and the icon for each action are in `icons.md`. Ant icons render `role="img"` with an English `aria-label`, so an Ant icon beside text gets `aria-hidden`. The library's empty picture gives way to one 40px icon: Ant `Empty` through `image`, Element Plus `el-empty` through the `#image` slot. A list stays the library's table, not a hand-built `<table>`. A change of look (colour, radius, shadow, font) is made once in the theme (`ConfigProvider theme`, `createTheme`, Element Plus SCSS variables), never on one screen with `style`, `sx` or `!important`.
+- Keep the library's components, its icon package and the project's theme. The icons come from `@ant-design/icons` (`PlusOutlined`, `DeleteOutlined`…), `@mui/icons-material` (`Add`, `Delete`…) `@element-plus/icons-vue` (`Plus`, `Delete`…) or, in Angular Material, `<mat-icon>` with the project's icon font or registered SVGs (`add`, `delete`…; it sets `aria-hidden="true"` itself); which controls carry one and the icon for each action are in `icons.md`. Ant icons render `role="img"` with an English `aria-label`, so an Ant icon beside text gets `aria-hidden`. The library's empty picture gives way to one 40px icon: Ant `Empty` through `image`, Element Plus `el-empty` through the `#image` slot. A list stays the library's table, not a hand-built `<table>`. A change of look (colour, radius, shadow, font) is made once in the theme (`ConfigProvider theme`, `createTheme`, Element Plus SCSS variables, Vuetify `createVuetify` theme/defaults), never on one screen with `style`, `sx` or `!important`.
 - The layout, state and saving rules apply in full, through props: range, total and page size on the pager, right-aligned numbers, 40px rows, labels above fields, a confirmation that names the record, and empty, loading and error states inside the table.
 - The library's theme defaults stay (SKILL.md Scope and precedence). When you create the theme of a new app, use the values under Theme in each section; map an existing theme with `tokens.md` (Mapping to existing design systems).
 - These defaults break a layout or behaviour rule. Override them with a prop on every screen, or once in the theme's default props:
@@ -21,12 +22,15 @@ Read this when the screens are built with Ant Design (antd 6), MUI (Material UI 
 |---|---|---|
 | Ant `Table` `size="large"`: 55px rows | Rows 32–48px, 40px by default | `size="small"`: 39px |
 | MUI `Table`: 53px rows; Data Grid: 52px | The same | `<Table size="small">`: 33px; Data Grid `rowHeight={40} columnHeaderHeight={40}` |
+| Vuetify `v-data-table-server` at default density: 52px rows | The same | `density="compact"` (36px) or `density="comfortable"` (44px) |
 | Angular Material 3 `mat-table` at default density: 52px rows | The same | `mat.table-overrides((row-item-container-height: 40px))` in the shared table theme |
 | Page sizes 10 · 20 · 50 · 100 (Ant), 10 · 25 · 50 · 100 (MUI), 10 to 100 (Element Plus); Data Grid opens at 100 rows | DESIGN.md Shared patterns (25 · 50 · 100) | `pageSizeOptions`, `rowsPerPageOptions`, `page-sizes`, and the size from the URL |
 | Ant `Pagination` shows no range or total; Element Plus shows "Total 128" only | "1–25 of 128" | `showTotal`; Element Plus `layout` with `slot` |
+| Vuetify `v-data-table-server` defaults `items-per-page-options` to 10 · 25 · 50 · 100 · All (`-1`) | DESIGN.md page sizes (25 · 50 · 100); no "All" on server-paged lists | `:items-per-page-options="[25, 50, 100]"` and page and size from the URL |
 | Angular Material paginator defaults to a 50-row page and a single size option | Page sizes 25 · 50 · 100 with range and total | `[pageSizeOptions]="[25, 50, 100]"`, `MatPaginatorIntl`, and page and size from the URL |
 | Labels beside fields: Ant `Form` (`horizontal`), Element Plus `el-form` (`right`) | Labels above fields | `layout="vertical"`; `label-position="top"` |
 | MUI `TextField` puts the label inside the outline | Labels above fields | `FormLabel` above `OutlinedInput` in new forms; an app whose forms already use `TextField` keeps one style |
+| Vuetify `v-text-field` puts the label inside the field | Labels above fields | Use a `<label :for="id">` above `v-text-field` in new forms; an existing app using floating labels keeps one style |
 | Angular Material `mat-label` floats inside the form field | Labels above fields | Use an external `<label for="…">` in new forms. Keep the floating label where it is the established style |
 | Confirm dialogs focus OK (Ant, Element Plus) | Focus never starts on the destructive button | Ant `focusable: { autoFocusButton: 'cancel' }`; Element Plus `autofocus: false` |
 
@@ -216,7 +220,7 @@ export const theme = createTheme({
 
 ## Vue with Element Plus
 
-Element Plus is the example here: a Vue 3 kit made for desktop admin screens, with a table, pager, form and a Vietnamese locale built in. Vuetify and PrimeVue apply the same rules through their own props. Ant Design Vue follows the Ant Design section, but its props match antd 4 and 5, so check each one in its docs (`autoFocusButton`, not `focusable.autoFocusButton`; Alert `message`, not `title`).
+Element Plus is the example here: a Vue 3 kit made for desktop admin screens, with a table, pager, form and a Vietnamese locale built in. PrimeVue applies the same rules through its own props; Vuetify has its own section below. Ant Design Vue follows the Ant Design section, but its props match antd 4 and 5, so check each one in its docs (`autoFocusButton`, not `focusable.autoFocusButton`; Alert `message`, not `title`).
 
 - `el-table`: `row-key="id"`, and `align="right"` with `class-name="tabular-nums"` on number columns (the header follows `align`). The default size gives 40px rows. The `#empty` slot shows under the header whenever `data` is empty: use it for the skeleton, the error with Retry, no results and first use. `v-loading` dims the rows during a refetch; import `vLoading` when you register components one by one.
 - `el-pagination`: `layout="slot, ->, sizes, prev, pager, next"` with the range in the default slot, `:page-sizes="[25, 50, 100]"`, and one `@change(currentPage, pageSize)` handler (2.4.4+). Its Next button is named "Go to next page" ("Đến trang sau" in `vi`) and the size select reads "25/page".
@@ -290,6 +294,100 @@ const range = computed(() => `${fmt((page.value - 1) * size.value + 1)}–${fmt(
   </el-pagination>
 </template>
 ```
+
+## Vuetify
+
+### Table, pagination and states
+- Use `v-data-table-server` with `item-value="id"` so selection follows the record ID, not the row index. Pass `:items-length="total"`, `:page="page"`, `:items-per-page="size"`, and `:items-per-page-options="[25, 50, 100]"` (matching `DESIGN.md`), and sync `page` and `size` with the URL in `@update:options`. Reset to page 1 when `size`, sort, filters or search change, and clear row selection on the same transitions.
+- Never keep Vuetify's default `items-per-page-options` (`10, 25, 50, 100` and `-1` / "All") on a server-paged list: `-1` asks the API for every matching row at once, defeating server pagination, stalling the backend and browser on large datasets, and breaking the bounded page sizes in `DESIGN.md`.
+- The built-in footer already displays the range and total (`{0}-{1} of {2}` via `$vuetify.dataFooter.pageText`) and an `items-per-page-text` label ("Items per page:"). Keep both visible when `total > 0` (hide the footer with `:hide-default-footer="total === 0"` when empty). Translate those strings through Vuetify's locale (`createVuetify({ locale: { locale: 'vi', messages: { vi } } })`) or explicit `items-per-page-text` / `page-text` props so non-English screens do not leak English footer labels.
+- Row height: `density="default"` renders 52px rows, above the skill's 32–48px range. Use `density="compact"` (36px rows) or `density="comfortable"` (44px rows)—set it once in `createVuetify({ defaults: { VDataTableServer: { density: 'compact' } } })` so every admin table matches. Right-align numeric and monetary columns with `align: 'end'` in the header definition (aligning header and cells together) and `cellProps: { class: 'tabular-nums' }` (CSS `font-variant-numeric: tabular-nums`).
+- States inside the table under its header: use `#loading` with `<v-skeleton-loader type="table-row@5" />` on first load, and `#no-data` for first use, no results (with Clear filters) or an error alert with Retry. During a refetch, keep the existing `items` array on screen while `:loading="refetching"` shows the top progress bar.
+
+```vue
+<script setup lang="ts">
+import { computed, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { formatAmount, formatNumber } from '@/lib/format' // data-formatting.md
+import { fetchOrders, type Order } from './api' // resolves { rows, total }
+
+const props = defineProps<{ locale: string }>()
+const emit = defineEmits<{ create: [] }>()
+const route = useRoute(), router = useRouter(), q = (k: string) => route.query[k]
+const page = computed(() => Number(q('page') ?? 1))
+const size = computed(() => Number(q('size') ?? 25))
+const filtered = computed(() => !!q('q') || !!q('status'))
+const go = (patch: Record<string, unknown>, push = false) =>
+  router[push ? 'push' : 'replace']({ query: { ...route.query, ...patch } })
+
+const rows = ref<Order[]>([]), total = ref(0), loading = ref(true), refetching = ref(false), failed = ref(false)
+const selected = ref<string[]>([])
+
+const headers = [
+  { title: 'Order no.', key: 'number', minWidth: '140px' },
+  { title: 'Customer', key: 'customer', minWidth: '200px' },
+  { title: 'Total (VND)', key: 'total', align: 'end' as const, cellProps: { class: 'tabular-nums' }, minWidth: '140px' },
+]
+
+async function load() {
+  refetching.value = !loading.value; failed.value = false
+  try {
+    const res = await fetchOrders({ page: page.value, size: size.value, q: q('q'), status: q('status') })
+    rows.value = res.rows; total.value = res.total
+  } catch { failed.value = true } finally { loading.value = refetching.value = false }
+}
+watch(() => route.query, () => { selected.value = []; load() }, { immediate: true })
+
+function onOptions(opts: { page: number; itemsPerPage: number }) {
+  if (opts.itemsPerPage !== size.value) go({ size: opts.itemsPerPage, page: undefined })
+  else if (opts.page !== page.value) go({ page: opts.page }, true)
+}
+</script>
+
+<template>
+  <p role="status">{{ failed && rows.length ? "Couldn't refresh orders. The rows below may be out of date." : total ? `${formatNumber(total, props.locale)} orders` : '' }}</p>
+  <v-data-table-server
+    v-model="selected"
+    item-value="id"
+    show-select
+    density="compact"
+    :headers="headers"
+    :items="rows"
+    :items-length="total"
+    :page="page"
+    :items-per-page="size"
+    :items-per-page-options="[25, 50, 100]"
+    :loading="loading || refetching"
+    :hide-default-footer="total === 0"
+    @update:options="onOptions"
+  >
+    <template #item.total="{ item }">{{ formatAmount(item.total, 'VND', props.locale) }}</template>
+    <template #loading><v-skeleton-loader type="table-row@5" /></template>
+    <template #no-data>
+      <v-alert v-if="failed" type="error" variant="tonal" class="my-4 text-start">
+        Couldn't load orders. Check your connection and try again.
+        <template #append><v-btn size="small" variant="outlined" @click="load">Retry</v-btn></template>
+      </v-alert>
+      <div v-else-if="filtered" class="py-6">
+        <p class="mb-2">No orders match these filters</p>
+        <v-btn variant="outlined" @click="go({ q: undefined, status: undefined, page: undefined })">Clear filters</v-btn>
+      </div>
+      <div v-else class="py-6">
+        <p class="mb-2">No orders yet. Orders from every channel appear here.</p>
+        <v-btn color="primary" @click="emit('create')">Create order</v-btn>
+      </div>
+    </template>
+  </v-data-table-server>
+</template>
+```
+
+### Forms and confirmations
+- `v-text-field` puts its label inside the field as a floating label. In a new form, place a visible `<label :for="id">` above `<v-text-field :id="id" variant="outlined" density="compact" />` (omitting the floating `label` prop) and validate on blur (`<v-form validate-on="blur">`), keeping the user's input intact if saving fails. Where an existing app already uses Vuetify's floating labels across its forms, keep that single style rather than mixing two label patterns.
+- For destructive confirmations in `v-dialog`, name the record and state the impact, and start focus on the safe action (put `autofocus` on the Cancel / Keep button, never on the destructive button). Keep the dialog open while the request runs (`:persistent="submitting"`, `:loading="submitting"` and `:disabled="submitting"` on the confirm button), close only when the request succeeds, and display any failure inline so the user can retry or cancel.
+
+### Theme
+- Configure colours and component defaults once in `createVuetify({ theme: …, defaults: … })` rather than overriding per screen. Check white text on the theme's `primary` colour at 4.5:1 for normal-size button text (Vuetify's default light primary `#1867C0` passes at ~5.7:1, but lighter brand colours can fall under 4.5:1—offer `#1d4ed8` when a primary fails).
+- Vuetify's Material default renders button labels in uppercase (`text-transform: uppercase` on `.v-btn`). Turn it off once in the shared theme/defaults (`class: 'text-none'` or CSS `.v-btn { text-transform: none; }`) for a new app; keep it in an existing app until the user agrees.
 
 ## Angular Material
 
