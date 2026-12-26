@@ -8,6 +8,19 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { chromium } from 'playwright';
 import { AUDIT, RULES, loadFixtures } from './fixture-pages.mjs';
 
+// Audits a small page given as the HTML of its <main>.
+async function auditHtml(main, pageType = null, head = '') {
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  try {
+    await page.setContent(`<!doctype html><html lang="en"><head><style>html { font: 14px/20px system-ui, sans-serif } button, input, select { font: inherit; height: 32px }</style>${head}</head><body><main>${main}</main></body></html>`);
+    await page.addScriptTag({ path: AUDIT });
+    return await page.evaluate((type) => enterpriseAdminAudit({ pageType: type }), pageType);
+  } finally {
+    await page.close();
+  }
+}
+const found = (result, rule) => (result.violations.find((v) => v.rule === rule)?.examples || []).map((e) => e.selector.split(' > ').pop());
+
 const fixtures = loadFixtures();
 
 let browser;
@@ -125,4 +138,22 @@ test('placeholder-label measures visible text fields and honours rendered labels
   } finally {
     await page.close();
   }
+});
+
+test('icon-button-name: a name is what a screen reader hears', async () => {
+  const result = await auditHtml(`
+    <button id="ligature"><i aria-hidden="true">delete</i></button>
+    <button id="glyph"><i>&#xf044;</i></button>
+    <button id="decorative"><img src="data:," alt=""></button>
+    <a id="arrow" href="#next"><span aria-hidden="true">›</span></a>
+    <button id="icon-and-label"><i aria-hidden="true">delete</i> Delete</button>
+    <button id="glyph-and-title" title="Edit"><i>&#xf044;</i></button>
+    <button id="alt"><img src="data:," alt="Edit"></button>
+    <button id="svg-title"><svg><title>Edit</title></svg></button>
+    <button id="icon-label"><span role="img" aria-label="Edit"></span></button>
+    <button id="labelled"></button><label for="labelled">Edit</label>
+    <button id="labelledby" aria-labelledby="hint"></button><span id="hint" hidden>Edit</span>
+    <input id="submit" type="submit">`);
+  assert.equal(result.metrics.applicable['icon-button-name'], 12);
+  assert.deepEqual(found(result, 'icon-button-name'), ['button#ligature', 'button#glyph', 'button#decorative', 'a#arrow']);
 });

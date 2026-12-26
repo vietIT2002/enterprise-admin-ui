@@ -804,7 +804,7 @@
     const tfoot = table.querySelector(':scope > tfoot');
     const after = (el) => (!table.contains(el) || (tfoot && tfoot.contains(el))) && !el.contains(table) && table.compareDocumentPosition(el) & 4; // DOCUMENT_POSITION_FOLLOWING
     const controls = Array.from(scope.querySelectorAll('button, a, [role="button"]')).filter((el) => ctx.visible(el) && after(el));
-    const nameOf = (el) => accessibleName(ctx, el);
+    const nameOf = (el) => accessibleName(ctx, el) || el.innerText;
 
     const loadMore = controls.find((el) => isLoadMoreName(nameOf(el)));
     // Ant Design puts title="Next Page" on the <li> around the Next button; a list item inside the table's rows is not a pager.
@@ -912,29 +912,54 @@
     checkTablePlacement(ctx);
   }
 
+  // The text a screen reader reads inside `root`: not aria-hidden or hidden parts, but the names of images and labelled
+  // parts. `self` is the control being named, which its label may wrap.
+  function spokenText(ctx, root, self) {
+    let text = '';
+    for (const n of root.childNodes) {
+      if (n.nodeType === 3 && ctx.style(root).visibility === 'visible') text += n.nodeValue;
+      if (n.nodeType !== 1 || n === self || n.matches('[aria-hidden="true"], input, select, textarea, style, script, noscript, template, desc')) continue;
+      const display = ctx.style(n).display;
+      if (display === 'none') continue;
+      const image = n.matches('img, svg, [role="img"]') ? (n.getAttribute('alt') ?? n.getAttribute('title')) : '';
+      const part = (n.getAttribute('aria-label') || '').trim() || image || spokenText(ctx, n, self);
+      text += display === 'inline' && n.tagName !== 'BR' ? part : ' ' + part + ' ';
+    }
+    return text;
+  }
+
+  function isRendered(ctx, el) {
+    for (let n = el; n; n = n.parentElement) if (ctx.style(n).display === 'none') return false;
+    return ctx.style(el).visibility === 'visible';
+  }
+
+  // Private-use characters are icon-font glyphs, which say nothing.
+  const cleanName = (s) => String(s || '').replace(/\p{Co}/gu, '').replace(/\s+/g, ' ').trim();
+
+  // The name an author gives a control: aria-labelledby, then aria-label, then its <label>. As in browsers, an element that
+  // aria-labelledby points at may be hidden, and a <label> may not.
+  function labelName(ctx, el) {
+    const text = (n) => (n.getAttribute('aria-label') || '').trim() || (isRendered(ctx, n) ? spokenText(ctx, n, el) : n.textContent);
+    const ids = (el.getAttribute('aria-labelledby') || '').split(/\s+/).filter(Boolean);
+    return (
+      cleanName(ids.map((id) => ctx.doc.getElementById(id)).filter(Boolean).map(text).join(' ')) ||
+      cleanName(el.getAttribute('aria-label')) ||
+      cleanName(Array.from(el.labels || []).filter((l) => isRendered(ctx, l)).map(text).join(' '))
+    );
+  }
+
+  // The text inside these is the value, not the name.
+  const VALUE_ROLES = '[role="combobox"], [role="spinbutton"], [role="slider"]';
+
   function accessibleName(ctx, el) {
-    const label = el.getAttribute('aria-label');
-    if (label && label.trim()) return label.trim();
-    const by = el.getAttribute('aria-labelledby');
-    if (by) {
-      const t = by.split(/\s+/).map((id) => (ctx.doc.getElementById(id) || {}).textContent || '').join(' ').trim();
-      if (t) return t;
-    }
-    if (el.tagName === 'INPUT' && /^(button|submit|reset)$/i.test(el.type) && el.value.trim()) return el.value.trim();
-    const text = (el.innerText || '').trim();
-    if (text) return text;
-    const img = el.querySelector('img[alt]');
-    if (img && img.alt.trim()) return img.alt.trim();
-    for (const g of el.querySelectorAll('svg, [role="img"]')) {
-      if (g.closest('[aria-hidden="true"]')) continue;
-      const titleEl = g.tagName.toLowerCase() === 'svg' ? g.querySelector('title') : null;
-      const name = (g.getAttribute('aria-label') || '').trim() || (g.getAttribute('title') || '').trim() || (titleEl ? titleEl.textContent.trim() : '');
-      if (name) return name;
-    }
-    const title = el.getAttribute('title');
-    if (title && title.trim()) return title.trim();
-    if (el.labels && el.labels.length) return Array.from(el.labels).map((l) => l.innerText).join(' ').trim();
-    return '';
+    const label = labelName(ctx, el);
+    if (label) return label;
+    let own = '';
+    if (el.tagName === 'INPUT') {
+      if (/^(?:button|submit|reset)$/.test(el.type)) own = el.getAttribute('value') ?? el.type.replace('button', '');
+      if (el.type === 'image') own = el.alt;
+    } else if (!el.matches('select, textarea, ' + VALUE_ROLES)) own = spokenText(ctx, el);
+    return cleanName(own) || cleanName(el.getAttribute('title'));
   }
 
   function checkControlNames(ctx) {
