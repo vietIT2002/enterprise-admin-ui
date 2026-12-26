@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <!-- A long create form that follows the skill: labels above fields, typed inputs, a contact link and a sticky
-     action bar that sticks because the page itself scrolls. The audit must find nothing. -->
+     action bar that sticks because the page itself scrolls. The Thông báo fields mention an email or a phone but hold
+     something else, or either of the two, so they stay text fields. The audit must find nothing. -->
 <meta name="audit-page-type" content="form">
 <meta name="audit-expect" content="">
 <title>Tạo khách hàng</title>
@@ -43,6 +44,12 @@
     <div class="field"><label for="email">Email</label><input id="email" name="email" type="email" autocomplete="email"></div>
     <div class="field"><label for="phone">Điện thoại</label><input id="phone" name="phone" type="tel" autocomplete="tel"></div>
     <p class="help">Cần hỗ trợ? Gửi thư tới <a href="mailto:hotro@minhphat.vn">hotro@minhphat.vn</a>.</p>
+    <h2>Thông báo</h2>
+    <div class="field"><label for="email_subject">Tiêu đề email</label><input id="email_subject" name="emailSubject" type="text"></div>
+    <div class="field"><label for="template">Email template</label><input id="template" name="email_template" type="text"></div>
+    <div class="field"><label for="device">Phone model</label><input id="device" name="phoneModel" type="text"></div>
+    <div class="field"><label for="app">Phiên bản ứng dụng</label><input id="app" name="mobile_app_version" type="text"></div>
+    <div class="field"><label for="login">Email hoặc số điện thoại</label><input id="login" name="login" type="text" autocomplete="username"></div>
     <h2>Ghi chú</h2>
     <div class="field">
       <label for="note">Ghi chú nội bộ</label><textarea id="note" name="note"></textarea>

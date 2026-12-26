@@ -233,7 +233,7 @@ Ví dụ:
 
 **Quét mã nguồn, chỉ đúng dòng cần sửa.** `scan.mjs` đọc HTML, JSX, TSX, Vue, Svelte, template Angular và CSS, rồi báo lỗi dạng `đường dẫn:dòng — quy tắc — cách sửa`: nút Xóa không hỏi lại, bảng thiếu trạng thái lỗi, nút chỉ có icon mà không có tên. Không cần trình duyệt, không cần cài đặt, và xuất được SARIF cùng annotation của GitHub cho CI. Xem [trang về quét mã nguồn](docs/scan.md).
 
-**Audit để kiểm tra kết quả.** Skill đi kèm một audit chạy trên trình duyệt, không cần thư viện ngoài. `audit.js` có 26 quy tắc cho những gì trình duyệt kiểm tra được, như cỡ chữ, độ tương phản, căn lề, chiều cao hàng và các dấu hiệu template, rồi chấm mỗi trang từ 0 đến 100. Skill yêu cầu agent chạy audit trước khi trả trang về cho bạn, và một GitHub Action chạy audit trong CI. Xem [trang về audit](docs/audit.md); trang này cũng nêu audit chạy những gì trên máy bạn.
+**Audit để kiểm tra kết quả.** Skill đi kèm một audit chạy trên trình duyệt, không cần thư viện ngoài. `audit.js` có [27 quy tắc](docs/audit.md#rules) cho những gì trình duyệt kiểm tra được, như cỡ chữ, độ tương phản, căn lề, chiều cao hàng và các dấu hiệu template, rồi chấm mỗi trang từ 0 đến 100. Skill yêu cầu agent chạy audit trước khi trả trang về cho bạn, và một GitHub Action chạy audit trong CI. Xem [trang về audit](docs/audit.md); trang này cũng nêu audit chạy những gì trên máy bạn.
 
 <details>
 <summary><b>Bên trong có gì</b></summary>
@@ -243,7 +243,7 @@ skills/enterprise-admin-ui/
 ├─ SKILL.md            270 dòng: quy trình, công thức trang, trạng thái, lưu, bảng, nền tảng, Review mode
 ├─ references/         19 file, chỉ nạp khi tác vụ cần
 ├─ scripts/scan.mjs    quét mã nguồn: chỉ ra lỗi theo file và dòng, không cần trình duyệt hay thư viện ngoài, 34 quy tắc
-├─ scripts/audit.js    audit chạy trên trình duyệt, không cần thư viện ngoài, 26 quy tắc, điểm 0–100
+├─ scripts/audit.js    audit chạy trên trình duyệt, không cần thư viện ngoài, 27 quy tắc, điểm 0–100
 ├─ scripts/audit-cli.mjs  chạy audit từ terminal bằng Chrome hoặc Edge chạy ngầm, không cần thư viện ngoài; --states và --checks kiểm tra trạng thái và hành vi, --consistency so sánh các trang
 └─ assets/
    ├─ templates/           tùy chọn: trang danh sách, chi tiết và form; templates.css giữ style khi không có mạng

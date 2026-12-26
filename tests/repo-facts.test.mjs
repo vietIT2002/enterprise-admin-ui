@@ -123,6 +123,23 @@ test('docs show the audit CLI with its skill folder, since it runs from the proj
   for (const file of docs) assert.doesNotMatch(read(file), /node scripts\/(?:audit-cli|scan)\.mjs/, `${file}: write node <skill folder>/scripts/…`);
 });
 
+test('docs/audit.md has one entry per audit rule, with its severity, and states the weights the score uses', () => {
+  const source = read(`${SKILL_DIR}/scripts/audit.js`);
+  const entries = new Map(Array.from(read('docs/audit.md').matchAll(/^#### (\S+)\n(✗ or !|✗|!) \S/gm), (m) => [m[1], m[2]]));
+  assert.deepEqual([...entries.keys()].sort(), [...globalThis.enterpriseAdminAudit.rules].sort());
+  for (const [rule, mark] of entries) {
+    // A severity is 'error', 'warn' or a choice between the two.
+    const calls = all(source, new RegExp(`report\\(\\s*ctx,\\s*'${rule}',\\s*([^,]+),`, 'g'));
+    const has = (severity) => calls.some((c) => c.includes(`'${severity}'`));
+    assert.ok(calls.length, `${rule}: no report() call`);
+    if (rule === 'table-above-fold') continue; // an error with --type list, a warning without a type: the entry says so
+    assert.equal(mark, [has('error') && '✗', has('warn') && '!'].filter(Boolean).join(' or '), rule);
+  }
+  const [, error, warn] = source.match(/const WEIGHTS = \{ error: (\d+), warn: (\d+) \}/);
+  assert.ok(read('docs/audit.md').includes(`A broken ✗ rule takes off ${error} points and a broken ! rule ${warn}`), 'the weights');
+  assert.ok(read('docs/audit.md').includes(`The audit has ${facts.rules} rules.`), 'the number of rules');
+});
+
 // The lines of a Markdown file outside fenced code blocks.
 const prose = (text) => {
   let fence = null;

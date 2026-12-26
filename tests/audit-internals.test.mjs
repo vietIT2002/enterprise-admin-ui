@@ -14,8 +14,8 @@ const t = audit._internals;
 
 const close = (actual, expected, digits = 2) => assert.equal(Number(actual.toFixed(digits)), expected);
 
-test('rules: 26 unique names, frozen, version is semver', () => {
-  assert.equal(audit.rules.length, 26);
+test('rules: 27 unique names, frozen, version is semver', () => {
+  assert.equal(audit.rules.length, 27);
   // in the order the checks run: row-header and pagination follow the table checks, slot-name follows icon-button-name
   assert.deepEqual(['row-header', 'pagination'].map((r) => audit.rules.indexOf(r)), [1, 2].map((n) => audit.rules.indexOf('table-above-fold') + n));
   assert.equal(audit.rules.indexOf('slot-name'), audit.rules.indexOf('icon-button-name') + 1);
@@ -25,7 +25,7 @@ test('rules: 26 unique names, frozen, version is semver', () => {
 });
 
 test('isNumericText: amounts, percents, counts and signed values', () => {
-  for (const text of ['1.250.000 ₫', '1.250.000 VNĐ', 'USD 1,250.00', '$151,000', '1.250,00 €', '+12%', '-4,20', '−3', '(3.400)', '0', '0,5', '980', '1.500', '1 500', '1,2 Tr', '12 tỷ', '3.6k', '+1043', '1043 ₫', '1500,5']) {
+  for (const text of ['1.250.000 ₫', '1.250.000 VNĐ', 'USD 1,250.00', '$151,000', '1.250,00 €', '+12%', '-4,20', '−3', '(3.400)', '0', '0,5', '980', '1.500', '1 500', '1,2 Tr', '12 tỷ', '3.6k', '+1043', '1043 ₫', '1500,5', '+1.250.000 ₫', '+1250000']) {
     assert.equal(t.isNumericText(text), true, text);
   }
 });
@@ -67,7 +67,7 @@ test('isNumericText: Intl.NumberFormat currency output for every shipped locale 
 });
 
 test('isNumericText: IDs, codes, phone numbers, dates and text are not numbers', () => {
-  for (const text of ['', '—', '0123', 'DH-1043', 'INV-2026-0187', '04/11/2026', '2026-11-04', '15:58', '0903 123 456', 'Paid', '1.250.000 ₫ (đã trả)', 'x'.repeat(33)]) {
+  for (const text of ['', '—', '0123', 'DH-1043', 'INV-2026-0187', '04/11/2026', '2026-11-04', '15:58', '0903 123 456', '+84903123456', 'Paid', '1.250.000 ₫ (đã trả)', 'x'.repeat(33)]) {
     assert.equal(t.isNumericText(text), false, text);
   }
 });
@@ -84,10 +84,18 @@ test('isNumericText: a bare integer of 4+ digits is a year or an ID, 5+ where th
 });
 
 test('looksLikePhone and looksLikeEmail', () => {
-  for (const text of ['0903 123 456', '+84 903 123 456', '(028) 3822 1234', '024.3826.1234']) assert.equal(t.looksLikePhone(text), true, text);
-  for (const text of ['05-11-2026', '125.000.000', '0312345678', '0312345678-001', '+12%', '1.250.000 ₫']) assert.equal(t.looksLikePhone(text), false, text);
+  for (const text of ['0903 123 456', '+84 903 123 456', '+84903123456', '+6581234567', '(028) 3822 1234', '024.3826.1234']) assert.equal(t.looksLikePhone(text), true, text);
+  for (const text of ['05-11-2026', '125.000.000', '0312345678', '0312345678-001', '84903123456', '+12%', '+1043', '1.250.000 ₫']) assert.equal(t.looksLikePhone(text), false, text);
   for (const text of ['an.tran@minhphat.vn', 'billing+vn@example.co.uk']) assert.equal(t.looksLikeEmail(text), true, text);
   for (const text of ['an.tran@', '@minhphat.vn', 'an tran@minhphat.vn', 'minhphat.vn']) assert.equal(t.looksLikeEmail(text), false, text);
+});
+
+test('contactKind: a field for an email address or a phone number, not one that only mentions them', () => {
+  for (const text of ['Email', 'E-mail *', 'Work email', 'Billing email address', 'Email (optional)', 'Email for invoices', 'customerEmail', 'email_address', 'user[email]', 'Địa chỉ email', 'Email người nhận']) assert.equal(t.contactKind(text), 'email', text);
+  for (const text of ['Phone', 'Contact phone', 'Phone number', 'Mobile', 'Tel.', 'phoneNumber', 'tel-national', 'Số điện thoại', 'Điện thoại giao hàng', 'SĐT']) assert.equal(t.contactKind(text), 'tel', text);
+  for (const text of ['Email subject', 'Email template name', 'Phone model', 'Mobile app version', 'emailSubject', 'Subject of the email', 'Email or phone', 'Username or email', 'Email / SĐT', 'Tiêu đề email', 'Dòng điện thoại', 'Email hoặc số điện thoại', 'Microphone', 'Automobile', 'Customer', '', undefined]) assert.equal(t.contactKind(text), null, text);
+  assert.equal(t.contactKind('Email khách hàng', 'vi-VN'), 'email', 'Vietnamese names the thing first');
+  assert.equal(t.contactKind('Email subject', 'vi-VN'), null, 'an English label on a Vietnamese page');
 });
 
 test('parseCssColor: hex, rgb() in both syntaxes, transparent; null for other syntaxes', () => {
@@ -152,10 +160,13 @@ test('median', () => {
 });
 
 test('hasRangeOrTotal: range and total text in English and Vietnamese', () => {
-  for (const text of ['1–25 of 128', '1-25 of 128', '1–25 of 1,284', '1–25 trên 1.284', '1–25 / 128', '1 – 25 of 50+', 'Showing 1 to 10 of 57 entries', 'Total 128 items', '128 results', 'Tổng 128', 'Tổng: 1 284', 'Hiển thị 1–10 trên 57', '1-10 of 128 items', 'Tổng số: 128', 'Tổng cộng 128', 'Total of 128', '1–25 của 128', '1–25 trong 128']) {
+  for (const text of ['1–25 of 128', '1-25 of 128', '1–25 of 1,284', '1–25 trên 1.284', '1–25 / 128', '1 – 25 of 50+', 'Showing 1 to 10 of 57 entries', 'Total 128 items', '128 results', 'Tổng 128', 'Tổng: 1 284', 'Hiển thị 1–10 trên 57', '1-10 of 128 items', 'Tổng số: 128', 'Tổng cộng 128', 'Total of 128', '1–25 của 128', '1–25 trong 128', 'Showing 25 of 128 orders', '25 of 128 customers', '25 trên 128 đơn hàng', '25 / 1.284 đơn hàng', '0 of 128 row(s) selected', 'Page 1 of 6 · 25 of 128 orders']) {
     assert.equal(t.hasRangeOrTotal(text), true, text);
   }
-  for (const text of ['', 'Page 2', '25', 'Rows per page', 'Next', '2026']) assert.equal(t.hasRangeOrTotal(text), false, text);
+  for (const text of ['', 'Page 2', '25', 'Rows per page', 'Next', '2026', 'Page 1 of 12', 'Page 1 of 12 Next', 'Step 2 of 5', 'Step 2 of 5 Payment', '1 of 12\nNext', '1 of 12 Next', '1 of 12 pages', '1 of 12 Rows per page', 'Trang 1 / 12 Sau', 'Updated 04/11/2026 at 15:58']) assert.equal(t.hasRangeOrTotal(text), false, text);
+  const start = performance.now();
+  t.hasRangeOrTotal('a'.repeat(60000));
+  assert.ok(performance.now() - start < 1000, 'one very long word does not slow it down');
 });
 
 test('isNextPageName: next-page controls', () => {
@@ -177,3 +188,24 @@ test('isPageSizeText: explicit page-size wording only', () => {
   for (const text of ['Rows per page:', '10 / page', '10 / trang', 'Số dòng mỗi trang', '25 per page', 'Page size']) assert.equal(t.isPageSizeText(text), true, text);
   for (const text of ['Hiển thị 1–10 trên 48', 'Hiển thị', '1–25 of 128', 'Status', '']) assert.equal(t.isPageSizeText(text), false, text);
 });
+
+// One pager per locale profile in references/data-formatting.md, as people write it there.
+const PAGERS = {
+  'de-DE': { total: ['1–25 von 128', '1 bis 25 von 128 Einträgen', '25 von 128 Bestellungen', 'Insgesamt 128'], position: ['Seite 1 von 12', 'Seite 1 von 12 Weiter', '1 von 12 Seiten'], next: ['Weiter', 'Nächste Seite', 'Nächste ›'], more: ['Mehr laden', 'Mehr anzeigen'], size: ['Zeilen pro Seite', '25 / Seite'] },
+  'fr-FR': { total: ['1–25 sur 128', '1 à 25 sur 1 284', '25 sur 128 commandes', '128 résultats'], position: ['Page 1 sur 12', 'Page 1 sur 12 Suivant', '1 sur 12 pages'], next: ['Suivant', 'Page suivante', 'Suivante »'], more: ['Charger plus', 'Afficher plus (10)'], size: ['Lignes par page', '25 par page'] },
+  'pt-BR': { total: ['1–25 de 128', '1 a 25 de 128 pedidos', '25 de 128 pedidos', 'Total de 128'], position: ['Página 1 de 12', 'Página 1 de 12 Próxima', '1 de 12 páginas'], next: ['Próxima', 'Próxima página', 'Seguinte'], more: ['Carregar mais', 'Ver mais'], size: ['Linhas por página', '25 / página'] },
+  'tr-TR': { total: ['128 kayıttan 1–25', '1–25 / 128', 'Toplam 128'], position: ['Sayfa 1 / 12', '1 / 12 sayfa'], next: ['Sonraki', 'Sonraki sayfa ›'], more: ['Daha fazla göster', 'Daha fazla yükle'], size: ['Sayfa başına satır', '25 / sayfa'] },
+  'zh-CN': { total: ['第 1–25 条，共 128 条', '共 1,284 条', '共128条记录'], position: ['第 1 页，共 12 页', '共 12 页', '每页 25 条'], next: ['下一页', '下一页 ›'], more: ['加载更多', '查看更多'], size: ['每页 25 条', '25 条/页', '每页行数'] },
+  'ja-JP': { total: ['128件中 1–25件', '1〜25件 / 128件', '全128件'], position: ['1 / 12 ページ', '全12ページ'], next: ['次へ', '次のページ', '次へ ›'], more: ['もっと見る', 'さらに表示'], size: ['表示件数', '1ページあたり 25件', '25件/ページ'] },
+  'ko-KR': { total: ['128건 중 1–25건', '1–25 / 128건', '총 128건'], position: ['1 / 12 페이지', '총 12페이지'], next: ['다음', '다음 페이지 ›'], more: ['더 보기', '더보기'], size: ['페이지당 25개', '25 / 페이지'] },
+};
+for (const [locale, words] of Object.entries(PAGERS)) {
+  test(`the pager helpers read a ${locale} pager`, () => {
+    for (const text of words.total) assert.equal(t.hasRangeOrTotal(text), true, text);
+    for (const text of words.position) assert.equal(t.hasRangeOrTotal(text), false, text);
+    for (const name of words.next) assert.equal(t.isNextPageName(name), true, name);
+    for (const name of words.more) assert.equal(t.isLoadMoreName(name), true, name);
+    for (const text of words.size) assert.equal(t.isPageSizeText(text) && t.isPageSizeLabel(text), true, text);
+    for (const name of words.next) assert.equal(t.isLoadMoreName(name) || t.isPageSizeText(name), false, name);
+  });
+}

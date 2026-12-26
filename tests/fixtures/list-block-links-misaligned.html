@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- Padded block links again, with three mistakes: Total is left-aligned, one Paid number ends 20px short of the others,
+     and the Due header sits at the left of its numbers. -->
+<meta name="audit-page-type" content="list">
+<meta name="audit-expect" content="numeric-align">
+<title>Orders</title>
+<style>
+  html { font: 14px/20px system-ui, sans-serif; color: #0f172a; background: #fff; }
+  body { margin: 0; }
+  main { padding: 16px 24px; }
+  h1 { font-size: 20px; line-height: 28px; font-weight: 600; margin: 0 0 16px; }
+  table { border-collapse: collapse; width: 100%; }
+  th, td { height: 40px; padding: 0; text-align: left; border-bottom: 1px solid #e2e8f0; white-space: nowrap; }
+  th { font-weight: 500; }
+  .cell { display: block; padding: 10px 12px; color: inherit; text-decoration: none; }
+  .num { text-align: right; font-variant-numeric: tabular-nums; }
+  .tabular { font-variant-numeric: tabular-nums; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Orders</h1>
+  <table>
+    <thead><tr><th><span class="cell">Order</span></th><th><span id="total" class="cell">Total</span></th><th><span class="cell num">Paid</span></th><th id="due"><span class="cell">Due</span></th></tr></thead>
+    <tbody>
+      <tr><td><a class="cell" href="#1043">DH-1043</a></td><td id="left-1"><a class="cell tabular" href="#1043">1,200.00</a></td><td><a class="cell num" href="#1043">1,200.00</a></td><td><a class="cell num" href="#1043">0.00</a></td></tr>
+      <tr><td><a class="cell" href="#1042">DH-1042</a></td><td id="left-2"><a class="cell tabular" href="#1042">1,210.00</a></td><td id="short"><a class="cell num" href="#1042" style="padding-right:32px">210.00</a></td><td><a class="cell num" href="#1042">1,000.00</a></td></tr>
+      <tr><td><a class="cell" href="#1041">DH-1041</a></td><td id="left-3"><a class="cell tabular" href="#1041">1,220.00</a></td><td><a class="cell num" href="#1041">20.00</a></td><td><a class="cell num" href="#1041">1,200.00</a></td></tr>
+    </tbody>
+  </table>
+</main>
+</body>
+</html>
