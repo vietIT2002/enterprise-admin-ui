@@ -1746,6 +1746,11 @@ const MEDIA_FEATURES = Object.freeze([
   { name: 'prefers-reduced-motion', value: 'no-preference' },
 ]);
 
+// The browser shows a source file or an API's JSON as plain text, and plain text breaks no rule.
+const HTML_TYPES = ['text/html', 'application/xhtml+xml'];
+const notHtml = (url, type) =>
+  new Error(`Not an HTML page (${type})${/^file:/i.test(url) ? '. To audit what a source file renders, run the app and give the URL of the page, such as http://localhost:3000/orders' : ` from ${url}`}`);
+
 // Whether two URLs (or paths) have the same pathname, ignoring one trailing slash, the query and the hash.
 export function samePath(requested, final) {
   const path = (u) => {
@@ -1811,11 +1816,14 @@ async function withPage(browser, url, { waitForPlaceholders = true, cookies = []
         if (err.timeout) throw new Error(`Could not load ${url}: no response after 30 s`);
         throw err;
       }
+      if (nav.isDownload) throw notHtml(url, response ? response.mimeType : 'a download');
       if (nav.errorText) throw new Error(`Could not load ${url}: ${nav.errorText}`);
       if (!(await loaded.promise) && (await evaluate(send, 'document.readyState')) === 'loading') {
         throw new Error(`Could not load ${url}: no load event after 30 s`);
       }
       if (response && response.status >= 400) throw new Error(`HTTP ${response.status} from ${response.url}`);
+      const type = await evaluate(send, 'document.contentType');
+      if (!HTML_TYPES.includes(type)) throw notHtml(url, type);
       const identity = cookies.length > 0 || expectText.length > 0;
       // The final URL is the main frame's last Document response (a redirect gives no response of its own).
       const finalUrl = identity ? (response ? response.url : await evaluate(send, 'location.href')) : url;

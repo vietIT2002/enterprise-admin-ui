@@ -230,6 +230,9 @@ before(async () => {
       return res.writeHead(204).end();
     }
     if (path === '/old') return res.writeHead(302, { location: '/new' }).end();
+    if (path === '/unauthorized.json') return res.writeHead(200, { 'content-type': 'application/json' }).end('{"error":"unauthorized"}');
+    if (path === '/orders.csv') return res.writeHead(200, { 'content-type': 'text/csv' }).end('Order,Customer\n');
+    if (path === '/xhtml') return res.writeHead(200, { 'content-type': 'application/xhtml+xml' }).end('<html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><title>t</title></head><body><main><h1>Orders</h1></main></body></html>');
     const page = PAGES[path];
     if (!page) return res.writeHead(404, { 'content-type': 'text/plain' }).end('Not found');
     res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }).end(page());
