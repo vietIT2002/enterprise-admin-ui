@@ -113,25 +113,29 @@ Fix the widget's height while loading so the layout does not jump [inferred]. Pa
 ```tsx
 import { Link } from 'react-router-dom' // uses `to`; Next.js next/link uses `href` instead
 import { Skeleton } from '@/components/ui/skeleton'
-import { formatMoney, formatNumber } from '@/lib/format'
+import { formatEmpty, formatMoney, formatNumber } from '@/lib/format'
 
 const tones = { danger: 'bg-danger-subtle text-danger-subtle-foreground', warning: 'bg-warning-subtle text-warning-subtle-foreground' }
 const box = 'rounded-md border border-border bg-card'
 
-// `delta` is a ratio (0.12 prints +12%); pass `currency` for amounts. Pages pass `locale={LOCALE}` from '@/lib/locale'.
-export function KpiTile({ label, value, currency, delta, period, href, loading, locale }: {
-  label: string; value: number; currency?: string; delta: number; period: string; href: string; loading?: boolean; locale: string
+// `delta` is a ratio (0.12 prints +12%); when the earlier value is 0 or missing it prints —. Pass `currency` for amounts and `locale={LOCALE}` from '@/lib/locale'.
+export function KpiTile({ label, value, currency, delta, period, href, loading, error, onRetry, locale }: {
+  label: string; value?: number; currency?: string; delta?: number | null; period: string; href: string; loading?: boolean; error?: boolean; onRetry?: () => void; locale: string
 }) {
-  if (loading) return <div className={`${box} h-24 p-4`}><Skeleton className="h-3 w-24" /><Skeleton className="mt-3 h-6 w-16" /></div>
+  if (error) return (
+    <div className={`${box} min-h-24 p-4`}>
+      <p className="text-xs font-medium text-muted-foreground">{label}</p>
+      <p className="mt-1 text-sm">Could not load this figure. <button type="button" className="h-8 underline" aria-label={`Retry ${label}`} onClick={onRetry}>Retry</button></p>
+    </div>)
+  if (loading || value === undefined) return <div className={`${box} h-24 p-4`}><Skeleton className="h-3 w-24" /><Skeleton className="mt-3 h-6 w-16" /></div>
   const full = currency ? formatMoney(value, currency, locale) : formatNumber(value, locale)
   const size = full.length > 13 ? 'text-xl' : 'text-2xl' // always the full value; a long one drops one type size
+  const change = Number.isFinite(delta) ? formatNumber(delta!, locale, { style: 'percent', signDisplay: 'exceptZero', maximumFractionDigits: 1 }) : formatEmpty()
   return (
     <Link to={href} className={`${box} block min-h-24 p-4 hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring`}>
       <p className="text-xs font-medium text-muted-foreground">{label}</p>
       <p className={`mt-1 font-semibold tabular-nums ${size}`}>{full}</p>
-      <p className="text-xs text-muted-foreground tabular-nums">
-        {formatNumber(delta, locale, { style: 'percent', signDisplay: 'exceptZero', maximumFractionDigits: 1 })} {period}
-      </p>
+      <p className="text-xs text-muted-foreground tabular-nums">{change} {period}{!Number.isFinite(delta) && ' (nothing to compare with)'}</p>
     </Link>
   )
 }

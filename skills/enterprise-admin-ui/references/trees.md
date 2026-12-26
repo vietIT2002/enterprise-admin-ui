@@ -90,10 +90,13 @@ Follow the APG tree pattern:
 ## Code: keyboard handler and persisted state
 
 ```ts
+import { foldVi } from '@/lib/format' // data-formatting.md
+
 // Rows are the visible rows in order: { id, parentId, level, expanded?, hasChildren, name }.
 export function onTreeKey(e: KeyboardEvent, rows: Row[], focusId: string, api: TreeApi) {
-  const i = rows.findIndex((r) => r.id === focusId)
+  const i = Math.max(0, rows.findIndex((r) => r.id === focusId)) // a focused row that a search hid: start from the first
   const r = rows[i]
+  if (!r || e.ctrlKey || e.altKey || e.metaKey) return // Ctrl+F and Alt+← belong to the browser
   const go = (id?: string) => { if (id) { e.preventDefault(); api.focus(id) } }
   switch (e.key) {
     case 'ArrowDown': return go(rows[i + 1]?.id)
@@ -106,7 +109,7 @@ export function onTreeKey(e: KeyboardEvent, rows: Row[], focusId: string, api: T
     case '*': e.preventDefault(); return api.expandSiblings(r.id)
     default:
       if (e.key.length === 1 && /\S/.test(e.key)) {
-        const next = [...rows.slice(i + 1), ...rows.slice(0, i)].find((x) => x.name.toLowerCase().startsWith(e.key.toLowerCase()))
+        const next = [...rows.slice(i + 1), ...rows.slice(0, i)].find((x) => foldVi(x.name).startsWith(foldVi(e.key))) // d finds Đơn vị
         return go(next?.id)
       }
   }
