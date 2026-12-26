@@ -224,3 +224,35 @@ test('single-primary-action counts filled actions, not selected segments', async
   assert.deepEqual(found(await header(`${range}<button class="on">Create report</button>`), 'single-primary-action'), []);
   assert.deepEqual(found(await header(`${range}<button class="on">Create report</button><button id="second" class="on">Export</button>`), 'single-primary-action'), ['button#second']);
 });
+
+test('surface-shadow: both cards in a fixed app shell are reported', async () => {
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  try {
+    await page.goto(pathToFileURL(fixtures.find((f) => f.file === 'shell-card-shadow.html').path).href);
+    await page.addScriptTag({ path: AUDIT });
+    assert.deepEqual(found(await page.evaluate(() => enterpriseAdminAudit({ pageType: 'detail' })), 'surface-shadow'), ['div#side', 'section#card']);
+  } finally {
+    await page.close();
+  }
+});
+
+for (const type of ['list', 'detail', 'form']) {
+  test(`shipped ${type} template: a toast on screen changes nothing in the result`, async () => {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    try {
+      await page.route((url) => url.protocol !== 'file:', (route) => route.abort());
+      await page.goto(pathToFileURL(fileURLToPath(new URL(`../skills/enterprise-admin-ui/assets/templates/${type}.html`, import.meta.url))).href);
+      await page.addScriptTag({ path: AUDIT });
+      const audit = () => page.evaluate((t) => enterpriseAdminAudit({ pageType: t }).violations.map((v) => v.rule), type);
+      const before = await audit();
+      const height = await page.evaluate(() => {
+        document.getElementById('toast').innerHTML = '<div class="rounded-md border border-slate-200 bg-white px-4 py-3 shadow-md">Order DH-1043 deleted</div>';
+        return document.getElementById('toast').offsetHeight;
+      });
+      assert.ok(height >= 40, 'the toast shows');
+      assert.deepEqual(await audit(), before);
+    } finally {
+      await page.close();
+    }
+  });
+}

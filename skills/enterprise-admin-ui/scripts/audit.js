@@ -1133,10 +1133,18 @@
 
   const OVERLAY = '[role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"], [role="tooltip"], [popover], dialog, [data-radix-popper-content-wrapper]';
 
+  // The element floats above the page, or is the first painted box inside a container that does: most toasts are a box in
+  // a fixed corner. A container over most of the window is the page's own layout, unless clicks pass through it.
   function isOverlay(ctx, el) {
     if (el.closest(OVERLAY)) return true;
-    const s = ctx.style(el);
-    return s.position === 'fixed' || (s.position === 'absolute' && (parseInt(s.zIndex, 10) || 0) > 0);
+    for (let n = el; n && n !== ctx.doc.body; n = n.parentElement) {
+      if (n !== el && paintsBox(ctx, n)) return false;
+      const s = ctx.style(n);
+      if (s.position !== 'fixed' && !(s.position === 'absolute' && (parseInt(s.zIndex, 10) || 0) > 0)) continue;
+      const r = n.getBoundingClientRect();
+      return n === el || s.pointerEvents === 'none' || r.width * r.height < (ctx.win.innerWidth * ctx.win.innerHeight) / 2;
+    }
+    return false;
   }
 
   const EMOJI_RE = /\p{Extended_Pictographic}/u;
