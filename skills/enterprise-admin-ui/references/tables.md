@@ -63,7 +63,7 @@ Read this when you build any data table: a list page, a related list on a detail
 ## Selection and bulk actions
 
 - The first column holds a checkbox. The header checkbox is checked, indeterminate (some rows selected) or empty, with `aria-label="Select all rows on this page"`; each row has `aria-label="Select order DH-1043"`. Each checkbox gets a 24×24px hit area from its cell, a label or an `after:` inset (`relative after:absolute after:-inset-1`) [WCAG 2.5.8].
-- Selecting a row opens a bulk bar in place of the toolbar, at the same height. Left to right: the count "3 selected" in `tabular-nums` · "Select all 1.284 matching" when offered · the `actions` slot (at most 3 buttons, the rest under "More") · Cancel at the far right [Carbon]. The action buttons carry an icon and a label by default; "Select all … matching" and Cancel stay text (`icons.md`).
+- Selecting a row opens a bulk bar in place of the toolbar, at the same height. Left to right: the count "3 selected" in `tabular-nums` · "Select all 1.284 matching" when offered · the `actions` slot (at most 3 buttons, the rest under "More") · Cancel at the far right [Carbon]. The action buttons carry an icon and a label by default; "Select all … matching" and Cancel stay text (`icons.md`). The filter chips and the result count stay visible below the bar, because they say what "all matching" means.
 - Cancel clears the selection and moves focus to the header checkbox (keep a ref to it), because the bar and its Cancel button unmount `[inferred]`.
 - The count is announced by a visually hidden `role="status"` element outside the bar, rendered with the list before anything is selected; the bar's own count is plain text [WCAG 4.1.3].
 - When results span several pages and the whole page is selected, the bar adds a link button "Select all 1.284 matching". After the click it reads "All 1.284 matching selected" with "Clear selection". Without this skill, agents failed here: 0 of 2 reviewed lists offered this [NN/g].
@@ -117,6 +117,7 @@ Keep the table header visible in every state and put the message in the body, sp
 - Anything with several fields, cross-field validation or long text opens a side panel or the edit page [NN/g, Atlassian]. SLDS supports broad inline editing, but the safer default for business data is the panel.
 - Never mix save models in one table: either every editable cell saves when committed, or the table has one explicit Save with an "Unsaved changes" indicator (permission matrix, invoice lines).
 - Editable cells show an affordance (border or pencil) on focus and hover, not on hover alone.
+- A select that saves by itself (a status, an assignee) saves on Enter, on a click on an option or on leaving the cell, not on every `change`. In a closed native select each arrow key fires `change`, so somebody who browses the names with the keyboard would assign the record to each of them.
 
 ## Truncation
 

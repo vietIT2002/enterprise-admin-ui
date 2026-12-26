@@ -115,6 +115,15 @@ test('checkState empty: no data rows, and an action of its own', () => {
   assert.equal(clear.ok, true, 'a new name counts too');
 });
 
+test('checkState empty: a tab or an export whose number became 0 is not an action of its own', () => {
+  const base = { ...BASE, actions: { 'All 1,245': 1, 'Active 38': 1, 'Export 1.245 customers': 1 } };
+  const zeros = { 'All 0': 1, 'Active 0': 1, 'Export 0 customers': 1 };
+  const bare = checkState('empty', base, snap({ text: 'Customers No customers yet', actions: zeros, rows: 0 }));
+  assert.match(bare.problems.join('\n'), /no action of its own/);
+  const own = checkState('empty', base, snap({ text: 'Customers No customers yet', actions: { ...zeros, 'Create customer': 1 }, rows: 0 }));
+  assert.deepEqual(own.details.actions, ['Create customer']);
+});
+
 test('checkState error: a role="alert" message and a Retry action', () => {
   for (const retry of ['Retry', 'Try again', 'Thử lại', 'Tải lại trang', '重试']) {
     const r = checkState('error', BASE, snap({ text: 'Đơn hàng Không tải được', alerts: ['Không tải được danh sách đơn hàng'], actions: { ...BASE.actions, [retry]: 1 } }));

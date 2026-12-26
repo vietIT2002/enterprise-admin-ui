@@ -66,6 +66,8 @@ function extract([SEARCH, mode, pageType, knownName]) {
   const text = (el) => (el.textContent || '').replace(/\s+/g, ' ').trim();
   const main = document.querySelector('main, [role="main"]') || document.body;
   const CHROME = 'aside, nav, [role="navigation"], [class*="sidebar" i], [class*="menu" i], [class*="topbar" i]';
+  // Tabs that filter the list by status can be a nav, too: <nav aria-label="Filter by status"> with pressed buttons.
+  const filtersList = (c) => c.matches('nav, [role="navigation"]') && main.contains(c) && (/status|filter|trạng thái|tình trạng|lọc/i.test(c.getAttribute('aria-label') || '') || c.querySelectorAll('[aria-pressed], [role="tab"]').length > 1);
   // Chrome (sidebar, navigation, menus) never includes an element that holds the page's content, so a layout wrapper
   // such as <div class="app has-sidebar"> around <main> is not chrome.
   const chromeCache = new Map();
@@ -80,7 +82,7 @@ function extract([SEARCH, mode, pageType, knownName]) {
       const brandH1 = heads.length > 0 && c.matches('aside, nav') && rectOf(c).left <= 8 && heads.every(brandOnly);
       chromeCache.set(
         c,
-        c.matches(CHROME) && !c.contains(main) && !c.querySelector('main, [role="main"], table, [role="table"], [role="grid"], [role="row"]') && (!heads.length || brandH1)
+        c.matches(CHROME) && !filtersList(c) && !c.contains(main) && !c.querySelector('main, [role="main"], table, [role="table"], [role="grid"], [role="row"]') && (!heads.length || brandH1)
       );
     }
     return chromeCache.get(c);
