@@ -1,9 +1,13 @@
 // Unit tests for the DOM-free helpers that audit.js exposes as enterpriseAdminAudit._internals.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 const require = createRequire(import.meta.url);
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 require('../skills/enterprise-admin-ui/scripts/audit.js');
 const audit = globalThis.enterpriseAdminAudit;
 const t = audit._internals;
@@ -23,6 +27,42 @@ test('rules: 26 unique names, frozen, version is semver', () => {
 test('isNumericText: amounts, percents, counts and signed values', () => {
   for (const text of ['1.250.000 ₫', '1.250.000 VNĐ', 'USD 1,250.00', '$151,000', '1.250,00 €', '+12%', '-4,20', '−3', '(3.400)', '0', '0,5', '980', '1.500', '1 500', '1,2 Tr', '12 tỷ', '3.6k', '+1043', '1043 ₫', '1500,5']) {
     assert.equal(t.isNumericText(text), true, text);
+  }
+});
+
+test('isNumericText: locale currency symbols, suffixes and ISO codes before and after the amount', () => {
+  for (const text of ['R$ 1.250,40', '-R$ 1.250,40', '₩1,250', '￥1,250', '1,250원', '1,250円', '₺1.234.567,50', '₹12,50,000.40', '1.250,00 US$']) {
+    assert.equal(t.isNumericText(text), true, text);
+  }
+  for (const code of ['VND', 'USD', 'EUR', 'GBP', 'CNY', 'BRL', 'KRW', 'JPY', 'TRY', 'INR']) {
+    assert.equal(t.isNumericText(`${code} 1,250.40`), true, `${code} before`);
+    assert.equal(t.isNumericText(`1,250.40 ${code}`), true, `${code} after`);
+    assert.equal(t.isNumericText(`${code.toLowerCase()} 1.250,40`), true, `${code} lowercase before`);
+    assert.equal(t.isNumericText(`1.250,40 ${code.toLowerCase()}`), true, `${code} lowercase after`);
+  }
+});
+
+test('isNumericText: Intl.NumberFormat currency output for every shipped locale profile in data-formatting.md', () => {
+  const doc = readFileSync(join(ROOT, 'skills/enterprise-admin-ui/references/data-formatting.md'), 'utf8');
+  const sections = doc.split(/^## /m).slice(1);
+  const profiles = [];
+  for (const section of sections) {
+    const heading = section.match(/^([a-z]{2}-[A-Z]{2}) profile\b/);
+    if (!heading) continue;
+    const moneyRow = section.match(/^\|\s*Money\s*\|\s*(.+?)\s*\|$/m);
+    assert.ok(moneyRow, `missing Money row for ${heading[1]}`);
+    const code = moneyRow[1].match(/\b([A-Z]{3})\b/);
+    assert.ok(code, `missing ISO currency code for ${heading[1]}: ${moneyRow[1]}`);
+    profiles.push([heading[1], code[1]]);
+  }
+  assert.ok(profiles.length >= 9, `expected shipped locale profiles, found ${profiles.length}`);
+  for (const [locale, currency] of profiles) {
+    const positive = new Intl.NumberFormat(locale, { style: 'currency', currency }).format(1250000.4);
+    const negative = new Intl.NumberFormat(locale, { style: 'currency', currency }).format(-1250.4);
+    const withCode = new Intl.NumberFormat(locale, { style: 'currency', currency, currencyDisplay: 'code' }).format(1250.4);
+    assert.equal(t.isNumericText(positive, locale), true, `${locale} ${currency} positive: ${JSON.stringify(positive)}`);
+    assert.equal(t.isNumericText(negative, locale), true, `${locale} ${currency} negative: ${JSON.stringify(negative)}`);
+    assert.equal(t.isNumericText(withCode, locale), true, `${locale} ${currency} code: ${JSON.stringify(withCode)}`);
   }
 });
 
