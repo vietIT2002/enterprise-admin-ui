@@ -281,18 +281,28 @@ function extract([SEARCH, mode, pageType, knownName]) {
     const name = (s.labels && s.labels.length ? text(s.labels[0]) : '') + ' ' + (s.getAttribute('aria-label') || '') + ' ' + (s.getAttribute('title') || '');
     return (opts.length >= 2 && opts.every((o) => PAGE_SIZE_OPT.test(o))) || PAGE_SIZE_NAME.test(name);
   };
+  // a total: "Total 128 items", "Tổng số 128 mục"; a page size written as text: "10 / page" (Ant Design)
+  const TOTAL = /^(?:total|tổng(?: số)?)\s*:?\s*\d[\d.,]*\s*(?:items?|records?|rows?|results?|mục|bản ghi|dòng|kết quả)?$/i;
+  const SIZE_TEXT = /^\d{1,3}\s*\/\s*(?:page|trang)$/i;
+  const COUNT = (s) => RANGE.test(s) || TOTAL.test(s);
+  // a button that opens a listbox with a count (MUI's "10" beside "Rows per page") is a page-size control, not a page
+  const isPageSizeButton = (c) => (c.getAttribute('aria-haspopup') || '').toLowerCase() === 'listbox' && /^\d{1,3}$/.test(text(c));
+  const stepName = (c) => {
+    const name = stripMarks(accName(c));
+    const raw = accName(c).trim();
+    // an icon button inside a titled list item (<li title="Next Page"><button aria-label="right">)
+    const li = c.closest('li');
+    const item = li ? stripMarks(li.getAttribute('title') || '') : '';
+    return PREV.test(name) || NEXT.test(name) || PREV.test(item) || NEXT.test(item) || /^[‹«<←❮◀]$/.test(raw) || /^[›»>→❯▶]$/.test(raw);
+  };
 
   // `keep` narrows what a scope offers (used to read only what follows the table when the scope is <main>).
   const detectPagination = (scope, keep = () => true) => {
     const kinds = new Set();
     const els = [];
     const ctrls = all(scope, 'button, a, [role="button"], [role="link"], [role="tab"]').filter((c) => !c.closest('thead, tbody') && !inRow(c) && vis(c) && keep(c));
-    const digits = ctrls.filter((c) => /^\d{1,4}$/.test(text(c)) || /^(?:page|trang)\s*\d+$/i.test(c.getAttribute('aria-label') || ''));
-    const stepped = ctrls.filter((c) => {
-      const name = stripMarks(accName(c));
-      const raw = accName(c).trim();
-      return PREV.test(name) || NEXT.test(name) || /^[‹«<←❮◀]$/.test(raw) || /^[›»>→❯▶]$/.test(raw);
-    });
+    const digits = ctrls.filter((c) => !isPageSizeButton(c) && (/^\d{1,4}$/.test(text(c)) || /^(?:page|trang)\s*\d+$/i.test(c.getAttribute('aria-label') || '')));
+    const stepped = ctrls.filter(stepName);
     // a single page number is a numbered pager when it is the current page or sits beside a prev/next control
     // (in a <ul><li><a> pager the current mark sits on the li and prev/next are in sibling li elements)
     const ACTIVE_CLASS = /(^|[\s_-])(active|selected|current|is-active)([\s_-]|$)/i;
@@ -305,12 +315,14 @@ function extract([SEARCH, mode, pageType, knownName]) {
     }
     for (const c of ctrls) {
       const name = stripMarks(accName(c));
-      const raw = accName(c).trim();
-      if (PREV.test(name) || NEXT.test(name) || /^[‹«<←❮◀]$/.test(raw) || /^[›»>→❯▶]$/.test(raw)) {
+      if (stepName(c)) {
         kinds.add('prev-next');
         els.push(c);
       } else if (MORE.test(name)) {
         kinds.add('load-more');
+        els.push(c);
+      } else if (isPageSizeButton(c)) {
+        kinds.add('page-size-select');
         els.push(c);
       }
     }
@@ -321,7 +333,12 @@ function extract([SEARCH, mode, pageType, knownName]) {
         els.push(s);
       }
     }
-    const holders = all(scope, '*').filter((e) => !inTable(e) && !e.closest('thead, tbody') && keep(e) && RANGE.test(text(e)) && !all(e, '*').some((k) => RANGE.test(text(k))));
+    const sizeText = all(scope, '*').filter((e) => !inTable(e) && !e.closest('thead, tbody, select, option') && keep(e) && vis(e) && SIZE_TEXT.test(text(e)) && !all(e, '*').some((k) => SIZE_TEXT.test(text(k))));
+    if (sizeText.length) {
+      kinds.add('page-size-select');
+      els.push(sizeText[0]);
+    }
+    const holders = all(scope, '*').filter((e) => !inTable(e) && !e.closest('thead, tbody') && keep(e) && COUNT(text(e)) && !all(e, '*').some((k) => COUNT(text(k))));
     if (holders.length) {
       kinds.add('range-text');
       els.push(holders[0]);

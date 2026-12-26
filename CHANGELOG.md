@@ -53,6 +53,9 @@ All notable changes to this project are documented here. The format follows [Kee
 - The installed skill folder has the licence text. Before, only the repository root had it.
 - `audit.js` 0.9.0: recognise currency amounts from all shipped locale profiles in `isNumericText` — including `R$`, `₩`, full-width `￥`, `₺`, `₹`, `US$`, `원`/`円` suffixes, and ISO currency codes (`BRL`, `KRW`, `JPY`, `CNY`, `GBP`, `TRY`, `INR`) before or after the amount. Thanks @moaedsamer (#174).
 
+### Fixed
+- `--consistency` reads the pagers of Ant Design and MUI the way the pagination rule does: a MUI page-size button (`aria-haspopup="listbox"`, text `10`) is a page size and no longer a page number, the Ant total (`Total 128 items`), its `10 / page` size and its Next button in a titled list item are recognised. The same detector is in `tests/agent-eval/consistency/grade.mjs`.
+
 ### Docs
 - The READMEs show how to try the source scan without installing the skill, explain the risk notice of the installer, say how to remove the skill, list all nine locale profiles, and compare with other skills as of 2026-12-27.
 - [Troubleshooting](docs/troubleshooting.md): one page for problems with installing, loading, the scan and the audit (#126). [SUPPORT.md](SUPPORT.md) says where to go with what.
