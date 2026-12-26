@@ -51,7 +51,7 @@ To try the audit on a page: `npm run audit -- tests/fixtures/list-clean.html --t
 | `tests/app.test.mjs` | The sign-in app in `tests/app/` that other tests and agent runs use |
 | `tests/consistency-eval.test.mjs`, `tests/consistency-theme.test.mjs`, `tests/one-screen-check.test.mjs` | The five-page test app and the graders in `tests/agent-eval/consistency/` |
 
-CI runs all of them on every push to `main` and every pull request, spread over four machines, and the ones that need no browser also with Node 22 on Windows and, after a merge, on macOS (`npm run test:unit`). A failing test shows as an annotation on the pull request. The check named "Tests" is green only when all of them pass.
+CI runs all of them on every push to `main` and every pull request, spread over four machines, and the ones that need no browser also with Node 22 on Windows (`npm run test:unit`). The macOS workflow runs those after a merge and every Monday. When GitHub has no free macOS machine, it fails without running anything: start it again from the Actions tab. A failing test shows as an annotation on the pull request. The check named "Tests" is green only when all of them pass.
 
 ## Changing SKILL.md
 
