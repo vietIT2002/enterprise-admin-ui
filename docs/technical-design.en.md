@@ -392,7 +392,9 @@ Unit tests show that the tools are correct. They do not show that an agent build
 | 12 screens, three pages per screen and side, blind, Claude Sonnet 5.5, skill 0.7.0 (December 2026) | 27% | 60% |
 | Three printed documents, same method, skill 0.7.1 | 23% | 49% |
 | Skill's own audit on the 12 screens, median score | 73 | 90 |
-<!-- round-2 -->
+| Seven screens, one page per screen and side, blind, Claude Sonnet 5.6, skill on `main` after 0.8.0 (December 2026) | 63% | 83% |
+
+The seven screens of the last row are the newest and the smallest check. Four of them had been used to improve the skill. On the three others the result is 60% without the skill and 80% with it.
 
 The details, the limits and older measurements are in [results.md](results.md). Three limits matter for reading them: the samples are small, one model family built the pages, and the reviewers are agents too.
 

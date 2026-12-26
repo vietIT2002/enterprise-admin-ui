@@ -26,6 +26,14 @@ Rồi thử một prompt:
 
 [Xem mọi màn hình, không có và có skill](https://vietit2002.github.io/enterprise-admin-ui-benchmark/?suite=v070). Thêm các khoảnh khắc từ trang đơn hàng ở trên: [tìm kiếm không có kết quả](docs/img/same-data-orders-2-no-results.png) và [xóa một đơn hàng](docs/img/same-data-orders-3-delete.png).
 
+## Xem skill hoạt động
+
+Yêu cầu chỉ có một dòng: *Build the orders list page for our ERP: filters, bulk actions, pagination.* (Làm trang danh sách đơn hàng cho ERP: bộ lọc, thao tác hàng loạt, phân trang.) Có skill và một file 128 đơn hàng hư cấu, Claude Sonnet 5.6 đã dựng trang này. Đoạn ghi hình cho thấy đúng trang đó:
+
+[![Một trang đơn hàng đang được dùng. Tìm không thấy thì có nút Clear filters. Chọn cả trang thì được mời chọn cả 128 đơn. Hủy đơn thì hỏi lại trước và nói rõ bao nhiêu đơn thay đổi. Bộ lọc nằm trong địa chỉ](docs/img/orders-demo.gif)](https://vietit2002.github.io/enterprise-admin-ui-benchmark/video/)
+
+**[Xem video](https://vietit2002.github.io/enterprise-admin-ui-benchmark/video/)** (5 phút, thuyết minh và phụ đề tiếng Anh): trong skill có gì, cài thế nào, các bước kiểm tra tìm thấy gì, và skill không giúp được ở đâu.
+
 ## Thử ngay trên các màn hình bạn đang có
 
 Phần quét mã nguồn của skill chạy được mà không cần cài gì. Trỏ nó vào thư mục chứa các màn hình (HTML, JSX, TSX, Vue, Svelte, Angular hoặc template phía máy chủ):
@@ -50,6 +58,7 @@ Nó chỉ đọc file của bạn và không gửi gì đi đâu. Trên Windows 
 ## Kết quả đo được, không phải lời tuyên bố
 
 - **Kết quả chấm mù:** trên 12 màn hình chưa từng dùng để tinh chỉnh skill, các trang đáp ứng được 27% những gì mỗi màn hình cần khi không có skill, và 60% khi có skill (Claude Sonnet 5.5, skill v0.7.0, ba trang cho mỗi màn hình; 57–63% tùy bộ trang). Tức là tăng hơn gấp đôi, nhưng vẫn còn thiếu khoảng 40% những gì một màn hình cần, nên bạn cần review những gì skill dựng. Checklist được viết độc lập, và các trang được chấm mù. [Cách đo](docs/results.md#two-kinds-of-numbers)
+- **Trên model mới hơn:** Claude Sonnet 5.6 tự làm đúng nhiều hơn. Trong một lần đo nhỏ, chấm mù, trên ba màn hình không dùng để sửa skill, các trang đáp ứng 60% checklist khi không có skill và 80% khi có skill. Mỗi màn hình chỉ dựng một trang, nên hãy xem đây là một gợi ý. [Chi tiết](docs/results.md#a-small-check-on-a-newer-model)
 - **Kết quả về tính nhất quán:** trên một app thử nghiệm có năm trang, skill phiên bản 0.7.0 giữ phân trang và thanh bộ lọc giống nhau ở mọi trang trong 8/8 lượt chạy (bốn lượt trong số đó trên một biến thể có theme riêng); với một phiên bản trước đó của skill, kết quả là 0/4. Cả sáu pattern dùng chung, kể cả phần đầu trang, khớp nhau ở 7/8 lượt. Đo ngày 2026-12-09 với một model, một app thử nghiệm và biến thể của nó, cùng một bộ chấm điểm do chính dự án xây dựng. [Chi tiết và giới hạn](docs/results.md#consistency-across-pages)
 - **Giới hạn:** skill không biết nghiệp vụ của bạn. Trên cùng 12 màn hình, các quy tắc mà prompt không nêu, như các khoản khấu trừ lương bắt buộc, tăng từ 33% lên 46%. Khi prompt nêu rõ, skill sẽ áp dụng: sáu quy tắc được nêu trên hai màn hình đều có mặt ở cả 3/3 trang. Hãy đưa chúng vào prompt hoặc vào mục Business rules của `DESIGN.md`. [Skill giúp ở đâu, và không giúp được ở đâu](docs/results.md#where-it-helps-and-where-it-cannot)
 
