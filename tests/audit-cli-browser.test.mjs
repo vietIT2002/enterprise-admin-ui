@@ -2,10 +2,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { chmodSync, copyFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, unlinkSync, utimesSync } from 'node:fs';
+import { chmodSync, copyFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, unlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import { createServer as createTcpServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { ROOT } from '../tools/build-adapters.mjs';
 import { FIXTURES } from './fixture-pages.mjs';
 import { CLEAN, CLI, ENV, FAKE_BROWSER, POSIX, base, ownTmp, profilesIn, run } from './helpers/audit-cli.mjs';
@@ -49,15 +50,25 @@ test('a browser that ignores SIGTERM is killed, and the CLI exits', { skip: !POS
   chmodSync(FAKE_BROWSER, 0o755);
   const dir = mkdtempSync(join(tmpdir(), 'eaui-fake-'));
   const pidFile = join(dir, 'pid');
+  // The same run with 2 s for the start instead of 60.
+  const script = join(dir, 'run.mjs');
+  writeFileSync(script, `import { auditTargets } from ${JSON.stringify(pathToFileURL(CLI).href)};
+await auditTargets([${JSON.stringify(CLEAN)}], { browser: ${JSON.stringify(FAKE_BROWSER)}, startTimeoutMs: 2000 }).catch((err) => { console.error(err.message); process.exitCode = 2; });`);
   try {
-    const r = await run([CLEAN, '--browser', FAKE_BROWSER], { env: { FAKE_BROWSER_MODE: 'stubborn', FAKE_BROWSER_PID_FILE: pidFile }, timeout: 60000 });
+    const r = await run([], { cli: script, env: { FAKE_BROWSER_MODE: 'stubborn', FAKE_BROWSER_PID_FILE: pidFile }, timeout: 60000 });
     assert.equal(r.code, 2, r.output || `(no output; killed after ${r.ms} ms)`);
-    assert.match(r.output, /Browser could not start/);
+    assert.match(r.output, /Browser could not start \(no answer in 2 s\)/);
     const pid = Number(readFileSync(pidFile, 'utf8'));
     assert.throws(() => process.kill(pid, 0), { code: 'ESRCH' }, 'the fake browser is no longer running');
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test('a browser that needs 16 s to start, as Chrome can on a cold CI machine, is waited for', { skip: !POSIX && 'the fake browser is a script, which Windows cannot run as a program' }, async () => {
+  chmodSync(FAKE_BROWSER, 0o755);
+  const r = await run([CLEAN, '--browser', FAKE_BROWSER], { env: { FAKE_BROWSER_MODE: 'slow', FAKE_BROWSER_DELAY_MS: '16000' } });
+  assert.match(r.output, /Could not audit: [^\n]*the fake browser has no tabs/, 'the browser started, and refused to open a tab');
 });
 
 test('a redirect is followed and the final page audited', async () => {
@@ -183,6 +194,37 @@ test('a page whose Tailwind CDN did not load exits 2', async () => {
 
 test('a failed Tailwind CDN is fine when a prebuilt stylesheet brings the Tailwind styles', async () => {
   const r = await run([`${base}/tailwind-prebuilt`, '--json']);
+  assert.equal(JSON.parse(r.stdout)[0].error, null, r.output);
+});
+
+test('the Tailwind v4 browser script is handled like the v3 CDN', async () => {
+  const [failed, prebuilt] = JSON.parse((await run([`${base}/tailwind4`, `${base}/tailwind4-prebuilt`, '--json'])).stdout);
+  assert.equal(failed.error, `Tailwind CDN did not load, so the page has none of its styles (${base}/npm/@tailwindcss/browser@4). Check the network and run again`);
+  assert.equal(prebuilt.error, null);
+});
+
+test('a page that lacks its stylesheet exits 2 and names it: its own file, an @import, the app page in its place, a wrong type, a CSS framework', async () => {
+  const r = await run([`${base}/css-missing`, `${base}/css-import`, `${base}/css-fallback`, `${base}/css-plain`, `${base}/css-framework`, '--json']);
+  assert.equal(r.code, 2, r.output);
+  const lost = (url, reason) => `Stylesheet did not load: ${url} (${reason}), so the page lacks its styles. Fix the address or the network and run again`;
+  const [missing, imported, fallback, plain, framework] = JSON.parse(r.stdout).map((p) => p.error);
+  assert.equal(missing, lost(`${base}/missing.css`, 'HTTP 404'));
+  assert.equal(imported, lost(`${base}/missing-tokens.css`, 'HTTP 404'));
+  assert.equal(fallback, lost(`${base}/clean`, 'text/html'));
+  assert.equal(plain, lost(`${base}/plain.css`, 'text/plain'));
+  assert.match(String(framework), /^Stylesheet did not load: https:\/\/cdn\.example\.invalid\/framework\.min\.css \(net::ERR_[A-Z_]+\), so the page lacks its styles/);
+});
+
+test('a failed font, image, analytics request, print stylesheet or font stylesheet of another site does not stop the audit', async () => {
+  const r = await run([`${base}/css-spare`, '--json']);
+  const [spare] = JSON.parse(r.stdout);
+  assert.equal(spare.error, null, r.output);
+  assert.equal(r.code, 0, r.output);
+  assert.deepEqual(spare.missingStyles.map((s) => s.url), ['https://fonts.example.invalid/inter.css']);
+});
+
+test('a font whose server never answers does not stop the audit', async () => {
+  const r = await run([`${base}/slow-font`, '--json']);
   assert.equal(JSON.parse(r.stdout)[0].error, null, r.output);
 });
 
