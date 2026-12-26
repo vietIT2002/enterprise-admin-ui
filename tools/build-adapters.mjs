@@ -4,8 +4,9 @@
 //   node tools/build-adapters.mjs          write the snippets
 //   node tools/build-adapters.mjs --check  exit 1 when a committed snippet no longer matches SKILL.md
 //
-// The snippets copy four parts of SKILL.md: the "Every screen ships with" list, the Foundations table, the
-// "Template tells to remove" table and the Verify manual checklist. Everything else in them is fixed text below.
+// The snippets copy five parts of SKILL.md: the rule about an existing design system, the "Every screen ships with"
+// list, the Foundations table, the "Template tells to remove" table and the Verify manual checklist. Everything else in
+// them is fixed text below. A project may use a snippet without the skill, so pointers to the skill's files are left out.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -17,6 +18,7 @@ const GENERATED = `Generated from ${SKILL_PATH}. Do not edit by hand.`;
 const INTRO =
   'For admin panels, back-office, ERP, CRM, HRM, accounting, inventory and B2B SaaS screens behind a login, ' +
   'load the `enterprise-admin-ui` skill and follow its page recipes. Where the skill is not installed, build with these defaults.';
+const WHOLE_APP = 'Change theme values only when the request covers the whole app, and keep the accent and brand colours.';
 const CURSOR_DESCRIPTION =
   'Management-system screens (admin panels, ERP, CRM, HRM, accounting, inventory, B2B SaaS behind a login): ' +
   'tables, forms, filters, dashboards, settings, permissions';
@@ -52,9 +54,14 @@ function nonEmpty(items, what) {
   return items;
 }
 
+// "… (`references/icons.md`)" and "… (States)" mean nothing where only the snippet was pasted.
+const standalone = (line) => line.replace(/ \((?:`references\/[^`]+`|States)\)/g, '');
+
 // The snippet body shared by every adapter, ending with a newline.
 export function buildBody(skillText) {
-  const lines = normalize(skillText).split('\n');
+  const lines = normalize(skillText).split('\n').map(standalone);
+  const existing = section(lines, 'Scope and precedence').find((line) => line.startsWith('- If the project already has a design system'));
+  if (!existing) throw new Error('SKILL.md "## Scope and precedence" no longer says what to do with an existing design system');
   const ships = nonEmpty(section(lines, 'Every screen ships with').filter((line) => line.startsWith('- ')), '"Every screen ships with" items');
   const foundations = tableRows(section(lines, 'Foundations'), 'Foundations', 2).map(([area, value]) => `- **${area}:** ${value}`);
   const tells = tableRows(section(lines, 'Template tells to remove'), 'Template tells to remove', 2).map(([seen, instead]) => `- ${seen} → ${instead}`);
@@ -69,6 +76,8 @@ export function buildBody(skillText) {
     '## Management screens (enterprise-admin-ui)',
     '',
     INTRO,
+    '',
+    `${existing.slice(2)} ${WHOLE_APP}`,
     '',
     'Every screen ships with:',
     '',

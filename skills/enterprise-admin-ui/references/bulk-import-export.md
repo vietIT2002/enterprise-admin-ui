@@ -14,6 +14,7 @@ Read this when you build row selection and bulk actions on a list, a CSV or Exce
 - [Import: options for existing records](#import-options-for-existing-records)
 - [Import: running and summary](#import-running-and-summary)
 - [Export](#export)
+- [CSV quoting and formula injection](#csv-quoting-and-formula-injection)
 - [Audit trail](#audit-trail)
 - [Code: selection state](#code-selection-state)
 
@@ -74,9 +75,8 @@ For the inline case the result is a success toast naming the count ("50 orders u
 2. The message is a persistent banner at the top of the content, above the table, warning tone (`bg-warning-subtle text-warning-subtle-foreground`), with an icon, the counts, "View failed (2)" and "Retry failed" [NN/g]. It stays until the user closes it or retries. It is never a toast (`feedback-states.md`).
 3. "View failed" opens a list with the record link and a plain reason per item: "DH-1043: Order is already shipped". Items with a temporary cause ("Timed out") get their own Retry.
 4. "Retry failed" re-runs the same action on the failed IDs the server returned. Those IDs are used even when the first run targeted all matching, so the retry never touches rows that already succeeded.
-5. After a run in one request, the selection becomes the failed IDs on the current page (`selectIds`), so the user sees them ticked and the bar can retry them. Failed rows on other pages are reached through "View failed".
+5. The failed rows on the current page stay ticked (`selectIds`), so the bar can retry them. Those on other pages are reached through "View failed".
 6. When every item failed, the banner uses the danger tone, states the shared reason once ("Couldn't update orders: the warehouse service is down") and lists the items.
-7. When every item succeeded, a success toast is enough: "50 orders updated". A message such as "Done" or "Bulk update complete" is used only when nothing failed or was skipped.
 
 ## Confirming destructive bulk actions
 
@@ -98,7 +98,7 @@ For the inline case the result is a success toast naming the count ("50 orders u
 The import is a wizard on its own page (`/products/import`) or a full-width panel, with named steps "Upload · Map columns · Review · Import". Completed steps stay clickable [SKILL.md Wizard; Carbon]; step titles stay under 12 characters [Ant]. The Upload step holds, in order:
 
 1. One sentence on what the import does: "Add or update products from a CSV or Excel file."
-2. **Download template:** "Download template (XLSX)" first, then "CSV (UTF-8 with BOM)". XLSX opens in columns in Excel with any regional settings; the CSV carries a BOM so Excel reads Vietnamese letters (see [Export](#export)). Both hold the header row and one example row, using the exact column names that auto-match in the next step. Below the links, a short column guide says which columns are required and their format ("Price: a number without separators, e.g. 1250000").
+2. **Download template:** "Download template (XLSX)" first, then "CSV (UTF-8 with BOM)". XLSX opens in columns in Excel with any regional settings (see [Export](#export)). Both hold the header row and one example row, using the exact column names that auto-match in the next step. In the XLSX, code columns (SKU, phone, tax code) have the Text format, so Excel keeps the zero of `0312345678`. Below the links, a short column guide says which columns are required and their format ("Price: a number without separators, e.g. 1250000").
 3. **Limits stated before upload:** accepted types, size limit and row limit in one line: "CSV or XLSX · up to 10 MB · up to 5.000 rows" (use the real limits).
 4. A drop zone with a "Choose file" button, so dragging is never the only way in [WCAG 2.5.7].
 5. **Encoding:** read UTF-8 with or without a BOM. When decoding produces replacement characters (`�`), stop on this step with the fix: "This file isn't UTF-8, so Vietnamese letters can't be read. In Excel, save it as CSV UTF-8." `[inferred]`
@@ -126,9 +126,10 @@ The import is a wizard on its own page (`/products/import`) or a full-width pane
 4. Each error names row, column and problem: "Row 18 · Email: 'an@' is not a valid email". The cell carries an icon and the message, not colour alone [WCAG 1.4.1].
 5. A filter above the table: "All rows" / "Errors only (14)".
 6. Number and date cells are parsed with the file's convention (from Excel in vi-VN: `.` for thousands, `,` for decimals, dates `dd/MM/yyyy`). The preview shows the parsed value in the project format, so the user sees before the run that the cell `1.250.000` was read as `1.250.000 ₫` and not as 1.25 `[inferred]`.
-7. **Download failed rows:** a CSV in the template format plus an Error column at the end, UTF-8 with BOM. The user fixes the rows and uploads the file again; on re-import the Error column is listed as unmapped and ignored.
-8. **State the choice** next to the run button: "14 rows with errors will be skipped. Fix them in the file and upload it again, or import the 1.186 valid rows now." The primary button is "Import 1.186 products"; "Upload a new file" is secondary.
-9. When no row is valid, the step shows the error list and "Upload a new file" only.
+7. **Codes are text:** a column mapped to a phone, tax code, SKU or account number is read as text, never as a number. Warn when Excel has already damaged a value, because it is shorter than the format or looks like `1.23E+15`: "Row 18 · Tax code: 312345678 has 9 digits, not 10. Excel may have removed a leading zero." Ask for the original file; never guess the missing digits.
+8. **Download failed rows:** a CSV in the template format plus an Error column at the end, written with `toCsv` ([CSV quoting and formula injection](#csv-quoting-and-formula-injection)), because it sends uploaded text straight back. The user fixes the rows and uploads the file again; on re-import the Error column is listed as unmapped and ignored.
+9. **State the choice** next to the run button: "14 rows with errors will be skipped. Fix them in the file and upload it again, or import the 1.186 valid rows now." The primary button is "Import 1.186 products"; "Upload a new file" is secondary.
+10. When no row is valid, the step shows the error list and "Upload a new file" only.
 
 ## Import: options for existing records
 
@@ -158,7 +159,6 @@ On the Review step, a radio group with the matching key named in each label:
    - "Download failed rows (14)" and "View import log";
    - "View imported products", a link to the list filtered to this import, and "Import another file".
 6. The import log records the file name, the user, the time, the option and key chosen, the mapping, the counts and each row's outcome.
-7. Failures are never folded into a success message: "Import finished" carries the failed count, and an import with failures never ends in a toast.
 
 ## Export
 
@@ -170,7 +170,8 @@ On the Review step, a radio group with the matching key named in each label:
 6. **Raw values** that a spreadsheet can calculate with and the import can read back [NN/g]:
    - numbers without separators or symbols (`1250000`), the unit or currency in the header ("Total (VND)");
    - calendar dates as stored (`2026-11-04`); date-times as `2026-11-04 15:58` in the project time zone through `exportDateTime` (below), with the zone in the header ("Created (GMT+7)") `[inferred]`;
-   - statuses as their label text.
+   - statuses as their label text;
+   - codes (phone, tax code, SKU, bank account) as text cells in XLSX. A CSV has no text cells: Excel drops the leading zero of `0312345678` and turns every digit after the 15th into 0, quoted or not, so offer XLSX first when a column holds codes [Microsoft].
 7. The export request either returns the file, which downloads at once, or the server returns a job ID; the UI then shows background progress: "Preparing 12.400 orders. You'll get a notification when the file is ready."
 8. The notification and the jobs list link to the file and state the expiry as an absolute time: "Orders export is ready · Download · Link expires 06/11/2026 15:58". An expired entry offers "Export again".
 9. File name: entity and date, `orders-2026-11-04.csv` `[inferred]`.
@@ -191,9 +192,32 @@ export function exportDateTime(iso: string, timeZone: string) {
 }
 ```
 
+## CSV quoting and formula injection
+
+Every CSV the app writes goes through one function: exports, the template and "Download failed rows".
+
+1. **Quotes:** put each text field in double quotes and double the quotes inside it, or a comma or line break in a note shifts every column after it [RFC 4180].
+2. **Formulas:** text that starts with `=`, `+`, `-`, `@` (or their full-width forms `＝＋－＠`), a tab or a line break can run as a formula when a colleague opens the file, quoted or not [OWASP]. Put an apostrophe before it: `'=HYPERLINK(…)`. The import takes that apostrophe off again.
+3. **Numbers stay numbers:** the type of the value decides, not its first character, so `-1250000` is written as it is. Convert an amount that the API sends as a string first.
+4. **XLSX is safer:** write text as text cells, which never run and need no quotes or apostrophe. In a CSV, Excel can drop the apostrophe when the file is saved and opened again [OWASP].
+
+```ts
+// lib/csv.ts
+export type Cell = string | number | null
+const cell = (value: Cell) => {
+  if (value === null) return ''
+  if (typeof value === 'number') return String(value) // -1250000 stays a number
+  return `"${value.replace(/^[=+\-@＝＋－＠\t\r\n]/, "'$&").replace(/"/g, '""')}"`
+}
+// Starts with a BOM, so Excel reads UTF-8.
+export const toCsv = (rows: Cell[][]) => '\uFEFF' + rows.map((row) => row.map(cell).join(',')).join('\r\n')
+// Import: the text as it was before toCsv made it safe.
+export const fromCell = (text: string) => text.replace(/^'(?=[=+\-@＝＋－＠\t\r\n])/, '')
+```
+
 ## Audit trail
 
-Every bulk action, import and export writes one audit entry. No surveyed system specifies this UI, so the fields are `[inferred]`, consistent with `permissions-audit.md`.
+Every bulk action, import and export writes one audit entry. The fields are `[inferred]`, consistent with `permissions-audit.md`.
 
 | Field | Example |
 |---|---|
