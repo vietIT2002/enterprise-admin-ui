@@ -48,7 +48,7 @@ CI runs all of them on every push to `main` and every pull request, spread over 
 
 ## Changing SKILL.md
 
-The snippets in `adapters/` copy four parts of `SKILL.md`: the "Every screen ships with" list, the Foundations table, the "Template tells to remove" table and the Verify checklist. After you change any of them, run `npm run build:adapters` and commit the result.
+The snippets in `adapters/` copy five parts of `SKILL.md`: the rule about an existing design system, the "Every screen ships with" list, the Foundations table, the "Template tells to remove" table and the Verify checklist. After you change any of them, run `npm run build:adapters` and commit the result.
 
 When the line count of `SKILL.md` changes, update the line count in the three READMEs. The test failure names each place.
 

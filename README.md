@@ -219,7 +219,7 @@ Examples:
 
 ```
 skills/enterprise-admin-ui/
-├─ SKILL.md            264 lines: workflow, page recipes, states, saving, tables, foundations, Review mode
+├─ SKILL.md            270 lines: workflow, page recipes, states, saving, tables, foundations, Review mode
 ├─ references/         19 files, loaded only when the task needs them
 ├─ scripts/scan.mjs    source scan: finds mistakes by file and line, no browser and no dependencies, 34 rules
 ├─ scripts/audit.js    dependency-free browser audit, 26 rules, score 0–100
@@ -281,7 +281,7 @@ The skills work together. Use an aesthetics skill for the marketing site and thi
 
 **Will it fight my design system?** No. A design system from a library or an internal kit always wins. A theme your project defines itself is kept too, apart from its template-tell values, as [Scope](#scope-and-your-design-system) describes. A `DESIGN.md` in the project records your accent, density and status vocabulary, and the skill reads it first.
 
-**How many tokens does it cost?** `SKILL.md` is 264 lines (about 26 KB, roughly 6k tokens). References load only when the task needs them, for example `tables.md` for a table.
+**How many tokens does it cost?** `SKILL.md` is 270 lines (about 26 KB, roughly 6k tokens). References load only when the task needs them, for example `tables.md` for a table.
 
 **What does it run on my machine, and does any data leave it?** The skill is Markdown that your agent reads. The audit it asks the agent to run starts your installed Chrome or Edge in headless mode with a throwaway profile, sends nothing to any address of its own, and prints its report in the terminal. It clicks Delete only with `--disposable`, for mock data. The page templates load Tailwind from its CDN when online; `templates.css` beside them styles them without it. [What runs on your machine](docs/audit.md#what-runs-on-your-machine)
 

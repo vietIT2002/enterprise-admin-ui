@@ -39,6 +39,11 @@ Baseline without this skill: permission screens passed 36% of the checklist, and
 - After a decision the action area is replaced by the outcome: "Approved by Trần Minh Quân on 04/11/2026 15:58" or "Rejected by … — Reason: …".
 - An approver cannot approve their own request when the policy says so; show "You requested this, so another approver must decide" `[inferred]`.
 
+- The header names the requester and the date of the request ("Requested by Daniel Okafor on 23/12/2026"), so the approver knows how long it has waited.
+- **A typed reason is work.** Closing the dialog with Esc or Cancel keeps the text for the next time it opens on the same record, and leaving the page with an unsent reason asks first. The same goes for every dialog with a reason or note (Return, Cancel order, Terminate).
+- When another approval follows, say so instead of "Approved": "Approved by you. Now with Priya Nair (Finance manager)." The status stays In approval.
+- When the decision cannot be saved, the dialog stays open with the reason, the error and focus on the button to try again.
+
 ## Field-level permissions
 
 - A field the role can see but not edit renders as read-only display: label above, value as plain text (`text-foreground`), not a greyed input. Disabled inputs read as broken and fail contrast [Fiori edit/display split; `[inferred]`].
