@@ -182,9 +182,11 @@ const CASES = {
     good: [['a.html', '<div tabindex="0">…</div>'], ['a.tsx', '<div tabIndex={-1}>…</div>']],
   },
   'numeric-align': {
-    bad: [['a.tsx', '<TableCell className="px-3">{formatMoney(order.total)}</TableCell>'], ['a.tsx', '<td>{formatCurrency(o.total)}</td>']],
+    bad: [['a.tsx', '<TableCell className="px-3">{formatMoney(order.total)}</TableCell>'], ['a.tsx', '<td>{formatCurrency(o.total)}</td>'], ['a.tsx', '<td>{order.total.toLocaleString("vi-VN")}</td>'], ['a.tsx', '<td>{row.net} €</td>']],
     good: [
       ['a.tsx', '<TableCell className="px-3 text-right tabular-nums">{formatMoney(order.total)}</TableCell>'],
+      ['a.tsx', '<td className="text-right">{row.net} €</td>'],
+      ['a.tsx', '<td>{order.createdAt.toLocaleString("vi-VN")}</td>'],
       ['a.tsx', '<td className={cellClass}>{formatMoney(order.total)}</td>'],
       ['a.tsx', '<td>{formatDate(order.date)}</td>'],
       ['a.html', '<td class="num">${formatMoney(o.total)}</td>'],
@@ -458,6 +460,35 @@ test('the command prints, writes the job summary and exits as documented', () =>
 });
 
 test('the skill\'s own templates and the example app have no finding', () => {
-  const out = execFileSync(process.execPath, [SCAN, 'skills/enterprise-admin-ui/assets', '--strict'], { cwd: ROOT, encoding: 'utf8' });
+  const out = execFileSync(process.execPath, [SCAN, 'skills/enterprise-admin-ui/assets', 'tests/app', '--strict'], { cwd: ROOT, encoding: 'utf8' });
   assert.match(out, /^No findings\./);
+});
+
+test('docs/scan.md has one entry per rule, in the order of the scan, and marks the errors', () => {
+  const doc = readFileSync(join(ROOT, 'docs/scan.md'), 'utf8').replace(/\r\n?/g, '\n');
+  const entries = [...doc.matchAll(/^#### (\S+)\n(.+)$/gm)];
+  assert.deepEqual(entries.map((m) => m[1]), RULES.map((r) => r.id));
+  assert.deepEqual(entries.filter((m) => m[2].startsWith('**Error.**')).map((m) => m[1]), RULES.filter((r) => r.severity === 'error').map((r) => r.id));
+  for (const [, id, text] of entries) if (id !== 'ignore-without-reason') assert.match(text, /\*\*Fix:\*\*/, `${id} says how to fix it`);
+});
+
+test('the sample output in docs/scan.md is what the scan prints for that file', () => {
+  const doc = readFileSync(join(ROOT, 'docs/scan.md'), 'utf8').replace(/\r\n?/g, '\n');
+  const sample = doc.match(/```text\n\$ node [^\n]*OrdersPage\.tsx\n([\s\S]*?)```/)[1].trimEnd();
+  const { stdout, status } = spawnSync(process.execPath, [SCAN, 'OrdersPage.tsx'], { cwd: join(ROOT, 'tests/fixtures/scan'), encoding: 'utf8' });
+  assert.equal(stdout.replace(/\r\n/g, '\n').trimEnd(), sample);
+  assert.equal(status, 1);
+});
+
+test('the npx command runs the scan and the audit, and exits as they do', () => {
+  const cli = (...args) => spawnSync(process.execPath, [join(ROOT, 'tools/cli.mjs'), ...args], { cwd: ROOT, encoding: 'utf8' });
+  assert.equal(JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')).bin['enterprise-admin-ui'], 'tools/cli.mjs');
+  const scanned = cli('scan', 'tests/fixtures/scan', '--format', 'json');
+  assert.equal(scanned.status, 1);
+  assert.equal(JSON.parse(scanned.stdout).findings.length, 7);
+  assert.match(cli('audit', '--help').stdout, /^Usage: node audit-cli\.mjs/);
+  assert.equal(cli().status, 0);
+  const wrong = cli('lint');
+  assert.equal(wrong.status, 2);
+  assert.match(wrong.stderr, /Unknown command "lint"/);
 });

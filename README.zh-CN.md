@@ -210,6 +210,8 @@ agy plugin install https://github.com/vietIT2002/enterprise-admin-ui
 
 **状态与保存。** 每个显示数据的列表和区块，都有带下一步操作的空状态、加载时的骨架屏，以及带“重试”的错误提示。表单在用户离开字段时逐项校验，保存失败时保留输入内容，并在未保存的更改即将丢失前给出提醒。
 
+**扫描源码，指出具体的行。** `scan.mjs` 读取 HTML、JSX、TSX、Vue、Svelte、Angular 模板和 CSS，以 `路径:行号 — 规则 — 修复方法` 的形式报告问题：没有确认的删除、缺少错误状态的表格、没有名称的图标按钮。它不需要浏览器，也不需要安装，并可为 CI 输出 SARIF 和 GitHub 注释。详见[源码扫描](docs/scan.md)。
+
 **用审计检查结果。** 本技能附带一个无依赖的浏览器审计。`audit.js` 有 26 条规则，测量浏览器能检查的内容，例如字号、对比度、对齐、行高和模板痕迹，并为每个页面打 0 到 100 分。技能会让 Agent 在交还页面之前运行它，在 CI 中可以用 GitHub Action 运行。详见[审计](docs/audit.md)，其中也说明了它在你的机器上运行什么。
 
 <details>
@@ -217,8 +219,9 @@ agy plugin install https://github.com/vietIT2002/enterprise-admin-ui
 
 ```
 skills/enterprise-admin-ui/
-├─ SKILL.md            263 行：工作流程、页面规范做法、状态、保存、表格、基础规范、审查模式
+├─ SKILL.md            264 行：工作流程、页面规范做法、状态、保存、表格、基础规范、审查模式
 ├─ references/         19 个文件，仅在任务需要时加载
+├─ scripts/scan.mjs    源码扫描：按文件和行号指出问题，无需浏览器和依赖，34 条规则
 ├─ scripts/audit.js    无依赖的浏览器审计脚本，26 条规则，评分 0–100
 ├─ scripts/audit-cli.mjs  在终端中用无头 Chrome 或 Edge 运行审计，无需依赖；--states 和 --checks 检查状态与行为，--consistency 比较多个页面
 └─ assets/
@@ -278,7 +281,7 @@ skills/enterprise-admin-ui/
 
 **它会和我的设计系统冲突吗？** 不会。来自组件库或内部套件的设计系统始终优先。项目自行定义的主题同样会保留，只有其中的模板痕迹取值例外，详见[适用范围](#适用范围与你的设计系统)。项目中的 `DESIGN.md` 记录了你的强调色、密度和状态用语，技能会首先读取它。
 
-**会消耗多少 token？** `SKILL.md` 共 263 行（约 26 KB，大约 6k token）。参考文档只在任务需要时加载，例如做表格时才加载 `tables.md`。
+**会消耗多少 token？** `SKILL.md` 共 264 行（约 26 KB，大约 6k token）。参考文档只在任务需要时加载，例如做表格时才加载 `tables.md`。
 
 **它会在我的机器上运行什么？数据会离开我的机器吗？** 技能本身是供 Agent 阅读的 Markdown。它让 Agent 运行的审计会以无头模式启动你已安装的 Chrome 或 Edge，使用一次性的临时配置文件，自身不向任何地址发送数据，并把报告打印在终端里。只有加上 `--disposable`（用于模拟数据）时，它才会点击“删除”。页面模板在联网时从 CDN 加载 Tailwind；旁边的 `templates.css` 让它们离线也有样式。[它在你的机器上运行什么](docs/audit.md#what-runs-on-your-machine)
 
