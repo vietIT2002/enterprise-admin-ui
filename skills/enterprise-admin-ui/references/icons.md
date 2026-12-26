@@ -149,14 +149,15 @@ A standalone page with no icon package uses an inline sprite of lucide paths, so
 
 ```html
 <!-- Icons: Lucide (https://lucide.dev), ISC License -->
-<svg hidden>
+<svg style="display: none">
   <symbol id="i-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M12 5v14"/></symbol>
 </svg>
 <button type="button" class="inline-flex items-center gap-1.5 …"><svg class="size-4 shrink-0" aria-hidden="true"><use href="#i-plus"/></svg>Create order</button>
 ```
 
 - Copy each path from lucide (`icons/<name>.svg` in the `lucide-static` package, or lucide.dev). Put only the icons the page uses in the sprite, with ids `i-<lucide name>`.
-- Keep `fill`, `stroke` and the other line attributes on every `<symbol>`, as above, or write them once in CSS for the icons themselves: `svg:has(> use) { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }`. On the outer `<svg hidden>` they do not reach the icons, and each one turns into a black shape.
+- Keep `fill`, `stroke` and the other line attributes on every `<symbol>`, as above, or write them once in CSS for the icons themselves: `svg:has(> use) { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }`. On the outer `<svg>` they do not reach the icons, and each one turns into a black shape.
+- Hide the sprite with `display: none`. Browsers apply `hidden` to HTML elements only: without Tailwind's reset, `<svg hidden>` leaves a gap of 300 × 150px at the top of the page.
 - Keep the attribution comment: lucide is ISC licensed.
 
 ## What not to do
