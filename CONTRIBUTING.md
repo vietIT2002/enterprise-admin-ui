@@ -46,6 +46,7 @@ To try the audit on a page: `npm run audit -- tests/fixtures/list-clean.html --t
 | `tests/repo-facts.test.mjs` | The numbers and names in the three READMEs, the plugin manifests and `CHANGELOG.md` match the files, and `audit.js` reports the right version |
 | `tests/action.test.mjs` | `action.yml` and `tools/audit-action.mjs` agree on the inputs, and the action exits as the CLI does |
 | `tests/templates.test.mjs` | `templates.css` is built from the page templates, and each template keeps its styles and has no ✗ error with the network blocked |
+| `tests/template-behaviour.test.mjs` | The page templates with keyboard, mouse, small windows and print: focus, selection, menus, messages, saving, and values from the URL or from data that never run as HTML |
 | `tests/template-icons.test.mjs` | The page templates use icons as `references/icons.md` says |
 | `tests/icons-guidance.test.mjs` | `SKILL.md`, `references/icons.md` and `DESIGN.template.md` agree on icons |
 | `tests/app.test.mjs` | The sign-in app in `tests/app/` that other tests and agent runs use |
