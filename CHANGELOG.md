@@ -46,6 +46,7 @@ All notable changes to this project are documented here. The format follows [Kee
 - The audit CLI gives no score to a page it cannot judge. It exits with 2 and says why when the page shows nothing, as after a crash (#102), when the target is not an HTML page (#103), and when the page lacks its stylesheet or its Tailwind script (#120).
 - `--checks` uses the right control: it searches in the list's own box (#109) and presses Enter when typing changes nothing (#110), does not take "Đăng xuất", "Sản xuất" or a link in a nav for Export (#107), skips a disabled Delete (#108), and does not take clearing a filter for a delete (#112).
 - `--states`: a tab that went from "All 52" to "All 0" no longer counts as the empty state's own action.
+- `--consistency` reads status tabs that sit in a `<nav>`. Before, it skipped them and took the next select for the status filter.
 - With a cookie or `--expect-text`, a change of the hash route, such as `#/orders` to `#/login`, is a failed sign-in (#119).
 - The audit finds the Chromium that Playwright installs on macOS and on Linux arm64 (#121), and gives the browser 60 seconds to start instead of 15.
 - The GitHub Action stops when `states`, `checks`, `disposable` or `strict` is neither `true` nor `false` (#122).
