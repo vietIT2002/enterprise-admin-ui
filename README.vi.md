@@ -240,7 +240,7 @@ Ví dụ:
 
 ```
 skills/enterprise-admin-ui/
-├─ SKILL.md            264 dòng: quy trình, công thức trang, trạng thái, lưu, bảng, nền tảng, Review mode
+├─ SKILL.md            270 dòng: quy trình, công thức trang, trạng thái, lưu, bảng, nền tảng, Review mode
 ├─ references/         19 file, chỉ nạp khi tác vụ cần
 ├─ scripts/scan.mjs    quét mã nguồn: chỉ ra lỗi theo file và dòng, không cần trình duyệt hay thư viện ngoài, 34 quy tắc
 ├─ scripts/audit.js    audit chạy trên trình duyệt, không cần thư viện ngoài, 27 quy tắc, điểm 0–100
@@ -303,7 +303,7 @@ Các skill này dùng kết hợp được với nhau. Dùng một skill thẩm 
 
 **Skill có xung đột với design system của bạn không?** Không. Design system từ thư viện hoặc bộ kit nội bộ luôn được ưu tiên. Theme do chính dự án định nghĩa cũng được giữ, trừ các giá trị mang dấu hiệu template, như phần [Phạm vi](#phạm-vi-và-design-system-của-bạn) đã mô tả. File `DESIGN.md` trong dự án ghi lại màu nhấn, mật độ và bộ từ vựng trạng thái của bạn, và skill đọc file này trước tiên.
 
-**Skill tốn bao nhiêu token?** `SKILL.md` dài 264 dòng (khoảng 26 KB, tầm 6k token). Các file tham khảo chỉ được nạp khi tác vụ cần, ví dụ `tables.md` khi làm bảng.
+**Skill tốn bao nhiêu token?** `SKILL.md` dài 270 dòng (khoảng 28 KB, tầm 7k token). Các file tham khảo chỉ được nạp khi tác vụ cần, ví dụ `tables.md` khi làm bảng.
 
 **Skill chạy gì trên máy tôi, và dữ liệu có bị gửi ra ngoài không?** Bản thân skill là các file Markdown mà agent đọc. Audit mà skill yêu cầu agent chạy sẽ mở Chrome hoặc Edge đã cài ở chế độ chạy ngầm với một profile tạm, không tự gửi gì tới bất kỳ địa chỉ nào, và in báo cáo ra terminal. Audit chỉ bấm Xóa khi có `--disposable`, dành cho dữ liệu giả. Các template trang tải Tailwind từ CDN khi có mạng; `templates.css` đặt cạnh chúng giữ style khi không có mạng. [Audit chạy những gì trên máy bạn](docs/audit.md#what-runs-on-your-machine)
 
