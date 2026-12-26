@@ -184,3 +184,18 @@ test('field-name reports each unnamed field once, and no field that another rule
   assert.deepEqual(found(result, 'placeholder-label'), ['input#placeholder', 'input#empty', 'input#lookup']);
   assert.deepEqual(found(result, 'icon-button-name'), []);
 });
+
+test('numeric-align: numbers in padded block links are compared with the edge they share', async () => {
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  try {
+    await page.goto(pathToFileURL(fixtures.find((f) => f.file === 'list-block-links-misaligned.html').path).href);
+    await page.addScriptTag({ path: AUDIT });
+    const result = await page.evaluate(() => enterpriseAdminAudit({ pageType: 'list' }));
+    // Three left-aligned totals and their header, the number that ends short of the others, and the header at the left.
+    assert.equal(result.violations.find((v) => v.rule === 'numeric-align').count, 6);
+    assert.deepEqual(found(result, 'numeric-align').slice(0, 4), ['td#left-1', 'td#left-2', 'td#short', 'td#left-3']);
+    assert.deepEqual(result.metrics.numericCells, { total: 9, misaligned: 4, nonTabular: 0 });
+  } finally {
+    await page.close();
+  }
+});

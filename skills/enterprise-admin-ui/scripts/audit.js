@@ -472,16 +472,21 @@
 
   const add = (map, key, n) => map.set(key, (map.get(key) || 0) + n);
 
-  // A pill badge or avatar: its own fill or outline, with corners at least half its height.
+  // An element with its own fill or outline.
+  function paintsBox(ctx, el) {
+    const s = ctx.style(el);
+    return (
+      ctx.toRgba(s.backgroundColor).a > 0 || (!!s.backgroundImage && s.backgroundImage !== 'none') ||
+      ['Top', 'Right', 'Bottom', 'Left'].some((side) => px(s['border' + side + 'Width']) > 0 && s['border' + side + 'Style'] !== 'none') ||
+      parseShadowLayers(s.boxShadow).some((l) => l.blur === 0 && l.spread > 0 && l.alpha > 0)
+    );
+  }
+
+  // A pill badge or avatar: a painted box with corners at least half its height.
   function isPillBox(ctx, el) {
     const r = el.getBoundingClientRect();
-    if (r.height <= 0) return false;
+    if (r.height <= 0 || !paintsBox(ctx, el)) return false;
     const s = ctx.style(el);
-    const filled = ctx.toRgba(s.backgroundColor).a > 0 || (s.backgroundImage && s.backgroundImage !== 'none');
-    const outlined =
-      ['Top', 'Right', 'Bottom', 'Left'].some((side) => px(s['border' + side + 'Width']) > 0 && s['border' + side + 'Style'] !== 'none') ||
-      parseShadowLayers(s.boxShadow).some((l) => l.blur === 0 && l.spread > 0 && l.alpha > 0);
-    if (!filled && !outlined) return false;
     const radius = String(s.borderTopLeftRadius).trim().split(/\s+/).pop();
     if (radius.endsWith('%')) return parseFloat(radius) >= 50;
     return px(radius) >= r.height / 2 - 0.5;
@@ -667,6 +672,45 @@
     return t.right >= cellInnerRight(ctx, cell) - 2;
   }
 
+  // Where text inside `el` ends when it is right-aligned: the inner right edge of the cell, or of the padded box (a block
+  // link that fills the cell) that holds it. A box that stops short of that edge does not move it.
+  function innerRightAt(ctx, cell, el) {
+    if (el === cell) return cellInnerRight(ctx, cell);
+    const edge = innerRightAt(ctx, cell, el.parentElement);
+    const s = ctx.style(el);
+    const right = el.getBoundingClientRect().right;
+    return s.display === 'contents' || right + px(s.marginRight) < edge - 2 ? edge : right - px(s.borderRightWidth) - px(s.paddingRight);
+  }
+
+  // The edge most numbers of a column end at, when it is not the inner edge of their cells but still shows they are
+  // right-aligned: their padded boxes end there, or numbers of different widths do. Null when each cell's own edge counts.
+  function sharedRightEdge(numbers) {
+    const sorted = numbers.slice().sort((a, b) => b.right - a.right);
+    let from = 0;
+    let to = 0;
+    for (let i = 0, j = 0; i < sorted.length; i++) {
+      while (j < sorted.length && sorted[i].right - sorted[j].right <= 2) j++;
+      if (j - i > to - from) [from, to] = [i, j];
+    }
+    const most = sorted.slice(from, to);
+    if (!most.length || most.some((n) => n.atCellEdge)) return null;
+    const lefts = most.map((n) => n.left).sort((a, b) => a - b);
+    return most.every((n) => n.atBoxEdge) || lefts[lefts.length - 1] - lefts[0] > 6 ? most[0].right : null;
+  }
+
+  // Where a number ends with the icon right after it ("+12.4% ▲").
+  function endWithIcon(ctx, cell, right) {
+    const icons = Array.from(cell.querySelectorAll('svg, img')).filter((g) => ctx.visible(g)).map((g) => g.getBoundingClientRect());
+    const next = icons.find((r) => r.left >= right - 2 && r.left <= right + 12);
+    return next ? next.right : right;
+  }
+
+  // Whether a badge around the number, or an icon after it, reaches the inner right edge of the cell.
+  function paintsToEdge(ctx, cell) {
+    const edge = cellInnerRight(ctx, cell) - 2;
+    return Array.from(cell.querySelectorAll('*')).some((n) => ctx.visible(n) && n.getBoundingClientRect().right >= edge && (n.matches('svg, img') || paintsBox(ctx, n)));
+  }
+
   // A month grid is a calendar, not a data table: each row is a week of 7 cells, and each cell
   // starts with its day of the month, one more than the cell before (or 1 where a month starts).
   function isCalendarGrid(rows) {
@@ -730,6 +774,7 @@
     let misaligned = 0;
     let nonTabular = 0;
     const columns = new Map();
+    const numbers = [];
     for (const { cells, table } of rows) {
       if (cells.some((c) => c.colSpan > 1)) continue;
       if (!columns.has(table)) columns.set(table, new Map());
@@ -737,19 +782,20 @@
       // A cell is numeric when its first visual line is a number; sub-lines (payment method, unit) do not count.
       cells.forEach((cell, i) => {
         const text = (cell.innerText || '').trim();
-        if (!stats.has(i)) stats.set(i, { numeric: 0, nonEmpty: 0 });
+        if (!stats.has(i)) stats.set(i, { numbers: [], nonEmpty: 0 });
         const st = stats.get(i);
         if (text && text !== '—' && text !== '-') st.nonEmpty++;
         const line = cellLines(ctx, cell)[0];
         const first = line ? lineText(line) : '';
         const langEl = cell.closest('[lang]');
         if (!isNumericText(first, langEl ? langEl.getAttribute('lang') : null)) return;
-        st.numeric++;
         total++;
-        if (Math.max(...line.boxes.map((b) => b.right)) < cellInnerRight(ctx, cell) - 2) {
-          misaligned++;
-          report(ctx, 'numeric-align', 'error', msg, cell, 'not right-aligned: ' + first, 'right-aligned');
-        }
+        const last = line.boxes.reduce((a, b) => (b.right > a.right ? b : a));
+        const number = { cell, first, column: st, left: Math.min(...line.boxes.map((b) => b.left)), right: last.right };
+        number.atCellEdge = last.right >= cellInnerRight(ctx, cell) - 2;
+        number.atBoxEdge = endWithIcon(ctx, cell, last.right) >= innerRightAt(ctx, cell, last.node.parentElement) - 2;
+        st.numbers.push(number);
+        numbers.push(number);
         const digits = line.boxes.find((b) => /\d/.test(b.node.nodeValue)) || line.boxes[0];
         const s = ctx.style(digits.node.parentElement);
         if (!/tabular-nums/.test(s.fontVariantNumeric) && !/tnum/.test(s.fontFeatureSettings)) {
@@ -758,14 +804,23 @@
         }
       });
     }
+    for (const stats of columns.values()) for (const st of stats.values()) st.edge = sharedRightEdge(st.numbers);
+    for (const { cell, first, column, right, atCellEdge } of numbers) {
+      if (column.edge === null ? atCellEdge : Math.abs(right - column.edge) <= 2) continue;
+      misaligned++;
+      report(ctx, 'numeric-align', 'error', msg, cell, 'not right-aligned: ' + first, 'right-aligned');
+    }
     for (const [table, stats] of columns) {
       const headers = headerCellsOf(table);
       for (const [i, st] of stats) {
-        if (st.nonEmpty < 2 || st.numeric / st.nonEmpty < 0.6) continue;
+        if (st.nonEmpty < 2 || st.numbers.length / st.nonEmpty < 0.6) continue;
         const th = headers[i];
-        if (th && (th.innerText || '').trim() && !isRightAligned(ctx, th, true)) {
-          report(ctx, 'numeric-align', 'error', msg, th, 'header not right-aligned', 'right-aligned like its numbers');
-        }
+        if (!th || !(th.innerText || '').trim()) continue;
+        // Over a shared edge the header ends there too, or at the cell edge that the badges or icons reach.
+        const ends = (withGraphics) => (contentExtent(ctx, th, withGraphics) || { right: st.edge }).right;
+        if (st.edge !== null && [true, false].some((g) => Math.abs(ends(g) - st.edge) <= 2)) continue;
+        if (isRightAligned(ctx, th, true) && (st.edge === null || st.numbers.some((n) => !n.atCellEdge && paintsToEdge(ctx, n.cell)))) continue;
+        report(ctx, 'numeric-align', 'error', msg, th, 'header not right-aligned', 'right-aligned like its numbers');
       }
     }
     ctx.metrics.numericCells = { total, misaligned, nonTabular };
