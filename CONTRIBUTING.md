@@ -43,7 +43,7 @@ To try the audit on a page: `npm run audit -- tests/fixtures/list-clean.html --t
 | `tests/action.test.mjs` | `action.yml` and `tools/audit-action.mjs` agree on the inputs, and the action exits as the CLI does |
 | `tests/templates.test.mjs` | `templates.css` is built from the page templates, and each template keeps its styles and has no ✗ error with the network blocked |
 
-CI runs all of them on every push to `main` and every pull request, spread over four machines, and the ones that need no browser also on Windows and macOS with Node 22 (`npm run test:unit`). A failing test shows as an annotation on the pull request. The check named "Tests" is green only when all of them pass.
+CI runs all of them on every push to `main` and every pull request, spread over four machines, and the ones that need no browser also with Node 22 on Windows and, after a merge, on macOS (`npm run test:unit`). A failing test shows as an annotation on the pull request. The check named "Tests" is green only when all of them pass.
 
 ## Changing SKILL.md
 
