@@ -216,7 +216,7 @@ export function OrdersList({ locale, timeZone, onCreate }: { locale: string; tim
   const { data, isPending, isError, isPlaceholderData, refetch } = useQuery({ queryKey: ['orders', params], queryFn: () => fetchOrders(params), placeholderData: keepPreviousData })
   usePageInRange(isPlaceholderData ? undefined : data?.total)
   const retry = <Button variant="outline" size="sm" onClick={() => refetch()}>Retry</Button>
-  const stateBody = isPending ? (cols: number) => <TableSkeleton columns={Array.from({ length: cols }, () => null)} />
+  const stateBody = isPending || (data?.total && !data.rows.length) ? (cols: number) => <TableSkeleton columns={Array.from({ length: cols }, () => null)} />
     : isError && !data ? (cols: number) => <Message cols={cols}><div className="my-4 flex items-center gap-3 rounded-md bg-danger-subtle px-4 py-3 text-sm text-danger-subtle-foreground"><CircleAlert className="size-4 shrink-0" aria-hidden="true" />Couldn't load orders. Check your connection and try again.{retry}</div></Message>
     : data?.total === 0 ? (cols: number) => <Message cols={cols}>{filtered ? <EmptyState variant="no-results" icon={SearchX} entity="orders" onClear={clearAll} />
         : <EmptyState variant="first-use" icon={ShoppingCart} entity="orders" description="Orders from every channel appear here." actionLabel="Create order" onAction={onCreate} />}</Message>
