@@ -162,6 +162,12 @@ test('form: after a line is removed, focus goes to the next line or to Add line,
     await page.locator('#lines [aria-label="Remove line 1"]').press('Enter');
     assert.equal(await selects.count(), 1, 'removing the only line clears it');
     assert.equal(await focused(page), await selects.getAttribute('id'));
+    await selects.selectOption({ index: 1 });
+    await page.click('#lines [aria-label="Remove line 1"]');
+    assert.equal(await selects.inputValue(), '');
+    await page.click('#undo');
+    assert.equal(await selects.count(), 1, 'Undo replaces the cleared line');
+    assert.notEqual(await selects.inputValue(), '');
   });
 });
 
@@ -609,6 +615,7 @@ for (const name of ALL) {
       await press(page, 'Escape');
       assert.equal(await sidebar.isVisible(), false);
       assert.equal(await button.evaluate((el) => el === document.activeElement), true);
+      assert.equal(await page.evaluate(() => document.querySelector('main').inert), false);
 
       if (name === 'form') { await page.fill('#email', 'x'); await page.click('#cancel'); }
       else {

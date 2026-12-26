@@ -230,7 +230,7 @@
     const field = $(id), error = $(id + '-error');
     if (!error) return;
     const value = field.value.trim(), line = lineOf(field);
-    let message = RULES[field.dataset.field || id](value) || (serverError.id === id && serverError.value === value ? serverError.message : '');
+    let message = RULES[field.dataset.field || id]?.(value) || (serverError.id === id && serverError.value === value ? serverError.message : '');
     if (message && line) message = `Line ${+line + 1}: ${message}`;
     field.setAttribute('aria-invalid', !!message);
     fill(error, message && icon('circle-exclamation-point') + esc(message));
@@ -284,12 +284,17 @@
   $('form').addEventListener('click', (e) => {
     if (e.target.closest('[data-add-line]')) { setDirty(true); addLine(); }
     if (!e.target.closest('[data-remove]')) return;
-    const at = +lineOf(e.target), [line] = lines.splice(at, 1);
+    const at = +lineOf(e.target), [line] = lines.splice(at, 1), blank = newLine();
     setDirty(true);
-    if (!lines.length) addLine(); // removing the only line clears it
+    if (!lines.length) lines.push(blank); // removing the only line clears it
     drawLines();
     (lines[at] ? $('p' + lines[at].key) : $('add-line')).focus();
-    toast(`Line ${at + 1} removed.`, line.product && (() => { setDirty(true); addLine(line, at); closeToast(); }));
+    toast(`Line ${at + 1} removed.`, line.product && (() => {
+      if (!blank.product) lines = lines.filter((l) => l !== blank);
+      setDirty(true);
+      addLine(line, at);
+      closeToast();
+    }));
   });
   $('form').addEventListener('input', ({ target }) => {
     setDirty(true);
@@ -352,7 +357,7 @@
   $('retry').addEventListener('click', () => { location.search = ''; });
 
   // Below 768px the sidebar is a popover: the browser opens it from the menu button and closes it on Escape or a click outside.
-  $('sidebar').addEventListener('toggle', (e) => { $('main').inert = e.newState === 'open'; });
+  $('sidebar').addEventListener('beforetoggle', (e) => { $('main').inert = e.newState === 'open'; });
   $('sidebar').addEventListener('click', (e) => { if (e.target.closest('a')) $('sidebar').hidePopover(); });
 
   $('skeleton').innerHTML = ['w-80', 'w-80', 'w-56', 'w-full', 'w-44', 'w-full'].map((w) => `<div class="h-3 w-24 rounded bg-slate-200"></div><div class="mb-5 mt-2 h-8 ${w} max-w-full rounded bg-slate-200"></div>`).join('');

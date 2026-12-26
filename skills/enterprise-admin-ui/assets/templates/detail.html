@@ -315,7 +315,7 @@
   document.querySelectorAll('.retry').forEach((b) => b.addEventListener('click', () => { location.search = ''; }));
 
   // Below 768px the sidebar is a popover: the browser opens it from the menu button and closes it on Escape or a click outside.
-  $('sidebar').addEventListener('toggle', (e) => { $('main').inert = e.newState === 'open'; });
+  $('sidebar').addEventListener('beforetoggle', (e) => { $('main').inert = e.newState === 'open'; });
   $('sidebar').addEventListener('click', (e) => { if (e.target.closest('a')) $('sidebar').hidePopover(); });
 
   if (forced === 'empty') { lines = []; activity.length = 0; }
