@@ -10,6 +10,9 @@ All notable changes to this project are documented here. The format follows [Kee
 - The GitHub Action has a `scan` input that checks a source folder. It shows findings of both checks as annotations and writes a summary on the run page.
 - `audit.js` 0.9.0: report visible text-like fields whose only label is a placeholder (`placeholder-label`). Thanks @daichunghy (#71).
 
+### Fixed
+- `audit.js` 0.9.0: recognise currency amounts from all shipped locale profiles in `isNumericText` — including `R$`, `₩`, full-width `￥`, `₺`, `₹`, `US$`, `원`/`円` suffixes, and ISO currency codes (`BRL`, `KRW`, `JPY`, `CNY`, `GBP`, `TRY`, `INR`) before or after the amount.
+
 ### Docs
 - `references/data-formatting.md` has a tr-TR profile: TRY, compact chart axes in `B` and `Mn`, `Europe/Istanbul` (UTC+3 all year), VKN and TCKN identifiers, Turkish dotted/dotless `İ`/`ı` casing, and sorting/search notes. Thanks @k1yr5 (#69).
 - The GitHub Action example in `docs/audit.md` pins `@v0.8.0`.
