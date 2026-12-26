@@ -106,7 +106,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { cn } from '@/lib/utils'
 import { formatNumber } from '@/lib/format'
 import { orderColumns, type Order } from './columns'
-import { fromSorting, toSorting, useOrderFilters, useOrderParams } from './order-params'
+import { fromSorting, pageSizes, toSorting, useOrderFilters, useOrderParams } from './order-params'
 const align = (a?: string) => (a === 'right' ? 'text-right tabular-nums' : 'text-left'), ariaSort = { asc: 'ascending', desc: 'descending' } as const
 export type BulkSelection = { ids: string[]; allMatching: boolean; selectIds: (ids: string[]) => void; clear: () => void }
 type Props = { data: Order[]; rowCount: number; locale: string; timeZone: string; busy: boolean; stateBody?: (cols: number) => ReactNode
@@ -156,7 +156,7 @@ export function OrdersPagination({ rowCount, locale }: { rowCount: number; local
   return (<div className="flex h-10 items-center gap-2 border-t border-border px-3 text-sm">
     <span className="mr-auto tabular-nums">{fmt((page - 1) * size + 1)}–{fmt(Math.min(page * size, rowCount))} of {fmt(rowCount)}</span>
     <Select value={String(size)} onValueChange={(v) => setSize(Number(v))}><SelectTrigger size="sm" aria-label="Rows per page"><SelectValue /></SelectTrigger>
-      <SelectContent>{[25, 50, 100].map((s) => <SelectItem key={s} value={String(s)}>{fmt(s)} per page</SelectItem>)}</SelectContent></Select>
+      <SelectContent>{pageSizes.map((s) => <SelectItem key={s} value={String(s)}>{fmt(s)} per page</SelectItem>)}</SelectContent></Select>
     <Button variant="outline" size="sm" disabled={page <= 1} onClick={() => setPage(page - 1)}>Previous</Button>
     <Button variant="outline" size="sm" disabled={page * size >= rowCount} onClick={() => setPage(page + 1)}>Next</Button></div>)
 }
@@ -164,13 +164,16 @@ export function OrdersPagination({ rowCount, locale }: { rowCount: number; local
 
 ## Table state in the URL
 
-- Page, size, sort, filters and search live in the URL (`filters-search.md`) through nuqs `useQueryStates`; Next `useSearchParams` with `router.replace` works too (`useListParams` in `filters-search.md`). nuqs v2 drops values equal to their default, `null` removes a key, and `parseAsInteger` falls back to the default for a non-numeric page. Repeated keys (`?status=late&status=shipping`) need `parseAsNativeArrayOf` (nuqs 2.7+); `parseAsArrayOf` writes one comma-separated value.
+- Page, size, sort, filters and search live in the URL (`filters-search.md`) through nuqs `useQueryStates`; Next `useSearchParams` with `router.replace` works too (`useListParams` in `filters-search.md`). nuqs v2 drops values equal to their default, and `null` removes a key. A page or size that cannot exist falls back to the default, and `usePageInRange` replaces a page past the end with the last one. Repeated keys (`?status=late&status=shipping`) need `parseAsNativeArrayOf` (nuqs 2.7+); `parseAsArrayOf` writes one comma-separated value.
 - A filter, search or size change also sets `page: null`, which is page 1. Typing and filters replace the history entry; page changes push one so Back works. `OrdersPagination` above calls `setPage` and `setSize`.
 
 ```tsx
-import { parseAsInteger, parseAsNativeArrayOf, parseAsString, useQueryStates } from 'nuqs'
+import { useEffect } from 'react'
+import { createParser, parseAsNativeArrayOf, parseAsNumberLiteral, parseAsString, useQueryStates } from 'nuqs'
 import type { SortingState } from '@tanstack/react-table'
-export const orderParams = { page: parseAsInteger.withDefault(1), size: parseAsInteger.withDefault(50), sort: parseAsString.withDefault('-created_at'),
+export const pageSizes = [25, 50, 100]
+const parseAsPage = createParser({ parse: (v) => (/^[1-9]\d*$/.test(v) ? Number(v) : null), serialize: String }) // 0, -3, 2.5 and abc are page 1
+export const orderParams = { page: parseAsPage.withDefault(1), size: parseAsNumberLiteral(pageSizes).withDefault(50), sort: parseAsString.withDefault('-created_at'),
   q: parseAsString.withDefault(''), status: parseAsNativeArrayOf(parseAsString) } // status defaults to []
 export const useOrderParams = () => useQueryStates(orderParams, { history: 'replace' })
 export const toSorting = (sort: string): SortingState => [{ id: sort.replace(/^-/, ''), desc: sort.startsWith('-') }]
@@ -182,6 +185,11 @@ export function useOrderFilters() {
     setStatus: (status: string[]) => setParams({ status, page: null }), setSize: (size: number) => setParams({ size, page: null }),
     setPage: (page: number) => setParams({ page }, { history: 'push' }),
     clearAll: () => setParams({ q: null, status: null, page: null }) } // keeps sort and size
+}
+// An old link, or the last row of the last page was deleted: go to the last page. Pass the total once it is known.
+export function usePageInRange(total?: number) {
+  const [{ page, size }, setParams] = useOrderParams(), last = total === undefined ? page : Math.max(1, Math.ceil(total / size))
+  useEffect(() => { if (page > last) setParams({ page: last }) }, [page, last])
 }
 ```
 
@@ -199,13 +207,14 @@ import { TableBody, TableCell, TableRow } from '@/components/ui/table'
 import { EmptyState, TableSkeleton } from '@/components/data-states'
 import { formatMoney, formatNumber } from '@/lib/format'
 import { OrdersPagination, OrdersTable } from './orders-table'
-import { useOrderFilters } from './order-params'
+import { useOrderFilters, usePageInRange } from './order-params'
 import { fetchOrders } from './api' // resolves { rows, total, sum, currency }
 const copyPlural = new Intl.PluralRules('en') // the copy is English; with i18n, use its plural messages instead
 const Message = ({ cols, children }: { cols: number; children: ReactNode }) => <TableBody><TableRow className="hover:bg-transparent"><TableCell colSpan={cols}>{children}</TableCell></TableRow></TableBody>
 export function OrdersList({ locale, timeZone, onCreate }: { locale: string; timeZone: string; onCreate: () => void }) {
   const { params, filtered, clearAll } = useOrderFilters()
   const { data, isPending, isError, isPlaceholderData, refetch } = useQuery({ queryKey: ['orders', params], queryFn: () => fetchOrders(params), placeholderData: keepPreviousData })
+  usePageInRange(isPlaceholderData ? undefined : data?.total)
   const retry = <Button variant="outline" size="sm" onClick={() => refetch()}>Retry</Button>
   const stateBody = isPending ? (cols: number) => <TableSkeleton columns={Array.from({ length: cols }, () => null)} />
     : isError && !data ? (cols: number) => <Message cols={cols}><div className="my-4 flex items-center gap-3 rounded-md bg-danger-subtle px-4 py-3 text-sm text-danger-subtle-foreground"><CircleAlert className="size-4 shrink-0" aria-hidden="true" />Couldn't load orders. Check your connection and try again.{retry}</div></Message>
@@ -218,7 +227,7 @@ export function OrdersList({ locale, timeZone, onCreate }: { locale: string; tim
   return (<section className="space-y-2">
     <div className="flex min-h-8 items-center gap-3"><p role="status" className="text-sm tabular-nums text-muted-foreground">{summary}</p>{isError && data && retry}</div>
     <OrdersTable data={data?.rows ?? []} rowCount={data?.total ?? 0} locale={locale} timeZone={timeZone} busy={isPlaceholderData || (isError && !!data)} stateBody={stateBody}>
-      {!!data?.total && <OrdersPagination rowCount={data.total} locale={locale} />}</OrdersTable>
+      {!!data?.rows.length && <OrdersPagination rowCount={data.total} locale={locale} />}</OrdersTable>
   </section>)
 }
 ```
