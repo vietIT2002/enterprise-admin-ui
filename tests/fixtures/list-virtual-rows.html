@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- A virtualised list: empty rows above and below the rendered ones keep the scroll height, and a row across the table
+     names each group. None of them holds a record, so the row rules leave them out. The audit must find nothing. -->
+<meta name="audit-page-type" content="list">
+<meta name="audit-expect" content="">
+<title>Orders</title>
+<style>
+  html { font: 14px/20px system-ui, sans-serif; color: #0f172a; background: #fff; }
+  body { margin: 0; }
+  main { padding: 16px 24px; }
+  h1 { font-size: 20px; line-height: 28px; font-weight: 600; margin: 0 0 16px; }
+  table { border-collapse: collapse; width: 100%; }
+  th, td { height: 40px; padding: 0 12px; text-align: left; border-bottom: 1px solid #e2e8f0; white-space: nowrap; }
+  th { font-weight: 500; }
+  .list { height: 600px; overflow: auto; }
+  .group th { height: 56px; font-weight: 600; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Orders</h1>
+  <div class="list" tabindex="0" role="region" aria-label="Orders">
+    <table>
+      <thead><tr><th>Order</th><th>Customer</th><th>Date</th></tr></thead>
+      <tbody>
+        <tr><td style="height:120px;padding:0;border:0"></td></tr>
+        <tr class="group"><th colspan="3" scope="rowgroup">4 November 2026</th></tr>
+        <tr><td>DH-1043</td><td>Minh Phat</td><td>04/11/2026</td></tr>
+        <tr><td>DH-1042</td><td>An Binh</td><td>04/11/2026</td></tr>
+        <tr class="group"><th colspan="3" scope="rowgroup">3 November 2026</th></tr>
+        <tr><td>DH-1041</td><td>Hoa Hao</td><td>03/11/2026</td></tr>
+        <tr aria-hidden="true"><td colspan="3" style="height:38400px;padding:0;border:0"></td></tr>
+      </tbody>
+    </table>
+  </div>
+</main>
+</body>
+</html>

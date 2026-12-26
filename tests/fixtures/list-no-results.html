@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- A search with no match: the message is one tall cell across the table, not a record. The audit must find nothing. -->
+<meta name="audit-page-type" content="list">
+<meta name="audit-expect" content="">
+<title>Orders</title>
+<style>
+  html { font: 14px/20px system-ui, sans-serif; color: #0f172a; background: #fff; }
+  body { margin: 0; }
+  main { padding: 16px 24px; }
+  h1 { font-size: 20px; line-height: 28px; font-weight: 600; margin: 0 0 16px; }
+  table { border-collapse: collapse; width: 100%; }
+  th, td { height: 40px; padding: 0 12px; text-align: left; border-bottom: 1px solid #e2e8f0; white-space: nowrap; }
+  th { font-weight: 500; }
+  button { font: inherit; height: 32px; padding: 0 12px; border: 1px solid #cbd5e1; border-radius: 4px; background: #fff; color: #0f172a; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Orders</h1>
+  <table>
+    <thead><tr><th>Order</th><th>Customer</th><th>Date</th></tr></thead>
+    <tbody>
+      <tr><td colspan="3" style="height:200px;text-align:center">No orders match these filters <button type="button">Clear filters</button></td></tr>
+    </tbody>
+  </table>
+</main>
+</body>
+</html>

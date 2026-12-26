@@ -4,9 +4,23 @@
 // Uses Playwright's Chromium (`npx playwright install chromium`), or an installed Google Chrome when that is missing.
 import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { chromium } from 'playwright';
 import { AUDIT, RULES, loadFixtures } from './fixture-pages.mjs';
+
+// Audits a small page given as the HTML of its <main>.
+async function auditHtml(main, pageType = null, head = '') {
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  try {
+    await page.setContent(`<!doctype html><html lang="en"><head><style>html { font: 14px/20px system-ui, sans-serif } button, input, select { font: inherit; height: 32px }</style>${head}</head><body><main>${main}</main></body></html>`);
+    await page.addScriptTag({ path: AUDIT });
+    return await page.evaluate((type) => enterpriseAdminAudit({ pageType: type }), pageType);
+  } finally {
+    await page.close();
+  }
+}
+const found = (result, rule) => (result.violations.find((v) => v.rule === rule)?.examples || []).map((e) => e.selector.split(' > ').pop());
 
 const fixtures = loadFixtures();
 
@@ -122,6 +136,150 @@ test('placeholder-label measures visible text fields and honours rendered labels
     assert.equal(result.metrics.applicable['placeholder-label'], 8);
     assert.equal(finding.count, 4);
     assert.deepEqual(finding.examples.map((v) => v.selector), ['input#unlabelled', 'textarea#note', 'input#search-only', 'input#bad-idref']);
+  } finally {
+    await page.close();
+  }
+});
+
+test('icon-button-name: a name is what a screen reader hears', async () => {
+  const result = await auditHtml(`
+    <button id="ligature"><i aria-hidden="true">delete</i></button>
+    <button id="glyph"><i>&#xf044;</i></button>
+    <button id="decorative"><img src="data:," alt=""></button>
+    <a id="arrow" href="#next"><span aria-hidden="true">›</span></a>
+    <button id="icon-and-label"><i aria-hidden="true">delete</i> Delete</button>
+    <button id="glyph-and-title" title="Edit"><i>&#xf044;</i></button>
+    <button id="alt"><img src="data:," alt="Edit"></button>
+    <button id="svg-title"><svg><title>Edit</title></svg></button>
+    <button id="icon-label"><span role="img" aria-label="Edit"></span></button>
+    <button id="labelled"></button><label for="labelled">Edit</label>
+    <button id="labelledby" aria-labelledby="hint"></button><span id="hint" hidden>Edit</span>
+    <input id="submit" type="submit">`);
+  assert.equal(result.metrics.applicable['icon-button-name'], 12);
+  assert.deepEqual(found(result, 'icon-button-name'), ['button#ligature', 'button#glyph', 'button#decorative', 'a#arrow']);
+});
+
+test('field-name reports each unnamed field once, and no field that another rule reports', async () => {
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  try {
+    await page.goto(pathToFileURL(fixtures.find((f) => f.file === 'list-unnamed-fields.html').path).href);
+    await page.addScriptTag({ path: AUDIT });
+    const result = await page.evaluate(() => enterpriseAdminAudit({ pageType: 'list' }));
+    assert.equal(result.metrics.applicable['field-name'], 8);
+    assert.equal(result.violations.find((v) => v.rule === 'field-name').count, 6);
+    assert.deepEqual(found(result, 'field-name'), ['select#status', 'button#owner', 'input#row-1', 'input#reorder', 'button#active']);
+  } finally {
+    await page.close();
+  }
+  const result = await auditHtml(`
+    <input id="placeholder" placeholder="Search orders">
+    <label for="empty"></label><input id="empty" placeholder="Search orders">
+    <div role="combobox" aria-expanded="false"><input id="lookup" placeholder="Search customers"></div>
+    <input id="bare"> <input id="file" type="file"> <textarea id="note"></textarea>
+    <div id="amount" role="spinbutton" tabindex="0">5</div>
+    <label><select id="only-options"><option>All statuses</option></select></label>
+    <label>Every <input id="wrapped" type="number" value="5"> minutes</label>
+    <span role="checkbox" tabindex="0" aria-checked="false">Accept</span>
+    <input type="hidden"><input type="checkbox" hidden>`);
+  assert.deepEqual(found(result, 'field-name'), ['input#bare', 'input#file', 'textarea#note', 'div#amount', 'select#only-options']);
+  assert.deepEqual(found(result, 'placeholder-label'), ['input#placeholder', 'input#empty', 'input#lookup']);
+  assert.deepEqual(found(result, 'icon-button-name'), []);
+});
+
+test('numeric-align: numbers in padded block links are compared with the edge they share', async () => {
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  try {
+    await page.goto(pathToFileURL(fixtures.find((f) => f.file === 'list-block-links-misaligned.html').path).href);
+    await page.addScriptTag({ path: AUDIT });
+    const result = await page.evaluate(() => enterpriseAdminAudit({ pageType: 'list' }));
+    // Three left-aligned totals and their header, the number that ends short of the others, and the header at the left.
+    assert.equal(result.violations.find((v) => v.rule === 'numeric-align').count, 6);
+    assert.deepEqual(found(result, 'numeric-align').slice(0, 4), ['td#left-1', 'td#left-2', 'td#short', 'td#left-3']);
+    assert.deepEqual(result.metrics.numericCells, { total: 9, misaligned: 4, nonTabular: 0 });
+  } finally {
+    await page.close();
+  }
+});
+
+test('table-row-height measures rows that hold a record', async () => {
+  const table = (rows, columns = 3) => auditHtml(`<table><thead><tr>${'<th>Name</th>'.repeat(columns)}</tr></thead><tbody>${rows}</tbody></table>`, 'list', '<style>table { border-collapse: collapse; width: 600px } td, th { padding: 0 }</style>');
+  const tall = (cells) => `<tr>${cells.map((c) => `<td style="height:60px">${c}</td>`).join('')}</tr>`;
+  const count = (result) => result.violations.find((v) => v.rule === 'table-row-height')?.count || 0;
+  assert.equal(count(await table(tall(['DH-1043', 'Minh Phat', '04/11/2026']))), 1, 'a one-line record of 60px');
+  assert.equal(count(await table(tall(['<input aria-label="Name">', '', '']))), 1, 'a record being edited');
+  assert.equal(count(await table(tall(['DH-1043']), 1)), 1, 'a record in a table of one column');
+  assert.equal(count(await table(`<tr><td rowspan="2" style="height:120px">North</td><td>DH-1</td></tr><tr><td style="height:60px">DH-2</td></tr>`, 2)), 2, 'a record beside a cell that spans rows');
+  assert.equal(count(await table(tall(['', '', '']))), 0, 'an empty row');
+  assert.equal(count(await table('<tr><td colspan="3" style="height:60px">No orders yet</td></tr>')), 0, 'one cell across the table');
+});
+
+test('text-contrast on a page without a background uses the colour the browser paints', async () => {
+  const text = (scheme) => auditHtml('<h1>Orders</h1><p id="dark" style="color: #525252">Newest first</p><p id="light" style="color: #a3a3a3">Newest first</p>', 'list', `<style>:root { color-scheme: ${scheme} }</style>`);
+  assert.deepEqual(found(await text('dark'), 'text-contrast'), ['p#dark']);
+  assert.deepEqual(found(await text('light'), 'text-contrast'), ['p#light']);
+});
+
+test('single-primary-action counts filled actions, not selected segments', async () => {
+  const header = (buttons) => auditHtml(`<div><h1>Overview</h1>${buttons}</div>`, 'dashboard', '<style>.on { background: #1d4ed8; color: #fff }</style>');
+  const range = '<button aria-pressed="false">Today</button><button class="on" aria-pressed="true">7 days</button>';
+  assert.deepEqual(found(await header(`${range}<button class="on">Create report</button>`), 'single-primary-action'), []);
+  assert.deepEqual(found(await header(`${range}<button class="on">Create report</button><button id="second" class="on">Export</button>`), 'single-primary-action'), ['button#second']);
+});
+
+test('surface-shadow: both cards in a fixed app shell are reported', async () => {
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  try {
+    await page.goto(pathToFileURL(fixtures.find((f) => f.file === 'shell-card-shadow.html').path).href);
+    await page.addScriptTag({ path: AUDIT });
+    assert.deepEqual(found(await page.evaluate(() => enterpriseAdminAudit({ pageType: 'detail' })), 'surface-shadow'), ['div#side', 'section#card']);
+  } finally {
+    await page.close();
+  }
+});
+
+for (const type of ['list', 'detail', 'form']) {
+  test(`shipped ${type} template: a toast on screen changes nothing in the result`, async () => {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    try {
+      await page.route((url) => url.protocol !== 'file:', (route) => route.abort());
+      await page.goto(pathToFileURL(fileURLToPath(new URL(`../skills/enterprise-admin-ui/assets/templates/${type}.html`, import.meta.url))).href);
+      await page.addScriptTag({ path: AUDIT });
+      const audit = () => page.evaluate((t) => enterpriseAdminAudit({ pageType: t }).violations.map((v) => v.rule), type);
+      const before = await audit();
+      const height = await page.evaluate(() => {
+        document.getElementById('toast').innerHTML = '<div class="rounded-md border border-slate-200 bg-white px-4 py-3 shadow-md">Order DH-1043 deleted</div>';
+        return document.getElementById('toast').offsetHeight;
+      });
+      assert.ok(height >= 40, 'the toast shows');
+      assert.deepEqual(await audit(), before);
+    } finally {
+      await page.close();
+    }
+  });
+}
+
+test('input-type asks for email or tel only where the field holds one', async () => {
+  const result = await auditHtml(`
+    <label for="a">Email</label><input id="a">
+    <label>Work email <input id="b" type="text"> <small>We send the invoice here</small></label>
+    <label for="c">Contact phone</label><input id="c" type="text">
+    <label for="d">Số điện thoại</label><input id="d" type="text">
+    <label for="e">Contact</label><input id="e" name="contact_email">
+    <label for="f">Email subject</label><input id="f" name="email">
+    <label for="g">Email or phone</label><input id="g" name="login">
+    <label for="h">Email</label><input id="h" type="email">`, 'form');
+  assert.deepEqual(found(result, 'input-type'), ['input#a', 'input#b', 'input#c', 'input#d', 'input#e']);
+  assert.equal(result.metrics.applicable['input-type'], 6);
+});
+
+test('the sample report in docs/audit.md is what the audit says about that page', async () => {
+  const doc = readFileSync(fileURLToPath(new URL('../docs/audit.md', import.meta.url)), 'utf8').replace(/\r\n?/g, '\n');
+  const [, name, sample] = doc.match(/```text\n\$ node \S+audit-cli\.mjs \S+ --type form\n(\S+)  \(pageType: form\)\n([\s\S]*?)\n```/);
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  try {
+    await page.goto(new URL(`../${name}`, import.meta.url).href);
+    await page.addScriptTag({ path: AUDIT });
+    assert.equal(await page.evaluate(() => enterpriseAdminAudit({ pageType: 'form' }).summary), sample);
   } finally {
     await page.close();
   }
