@@ -60,7 +60,7 @@
   function hasRangeOrTotal(text) {
     const s = String(text || '');
     // The word before the numbers and the word after them, on the same line. The parts of a date ("04/11/2026") are not a pair.
-    const pairs = s.matchAll(/(?:(\p{L}+)[^\p{L}\d/]*|^|[^\p{L}\d/.,])\d[\d.,\s]*(?:of|của|trong|trên|\/)\s*\d[\d.,\u00a0\u202f ]*\+?[^\S\n]*(?!rows per)(\p{L}+)/giu);
+    const pairs = s.matchAll(/(?:(\p{L}{1,20})[^\p{L}\d/]*|^|[^\p{L}\d/.,])\d[\d.,\s]{0,20}(?:of|của|trong|trên|\/)\s*\d[\d.,\u00a0\u202f ]*\+?[^\S\n]*(?!rows per)(\p{L}+)/giu);
     for (const [, before, after] of pairs) if (!PAGE_WORD.test(before || '') && !PAGE_WORD.test(after)) return true;
     if (/\d\s*(?:[–—-]|\bto\b)\s*\d[\d.,   ]*?\s*(?:of|của|trong|trên|\/)\s*\d/iu.test(s)) return true;
     if (/(?:^|[^\p{L}])(?:total|tổng)(?:\s+(?:số|cộng|of))?[^\p{L}\d]*\d/iu.test(s)) return true;
