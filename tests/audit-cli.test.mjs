@@ -1,8 +1,9 @@
 // scripts/audit-cli.mjs end to end: the fixtures, the exit codes and the page states (--states).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { rmSync } from 'node:fs';
+import { copyFileSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { FIXTURES, loadFixtures } from './fixture-pages.mjs';
 import { CLEAN, CLI, base, ownTmp, profilesIn, run } from './helpers/audit-cli.mjs';
@@ -51,6 +52,57 @@ test('an HTTP error exits 2', async () => {
   const r = await run([`${base}/missing`]);
   assert.equal(r.code, 2, r.output);
   assert.match(r.output, /HTTP 404/);
+});
+
+test('a source file, a data file or an API answer is not a page: exit 2, not a score of 100', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'eaui-source-'));
+  try {
+    const sources = {
+      'orders.tsx': 'export default function Orders() { return <main><h1>Orders</h1></main>; }',
+      'orders.ts': 'export const orders = [];',
+      'Orders.vue': '<script setup>\nconst n = 1\n</script>\n<template><h1>Orders</h1></template>',
+      'notes.md': '<h1 align="center">Notes</h1>\n\nSome *notes*.',
+      'orders.json': '{"orders":[]}',
+    };
+    for (const [name, text] of Object.entries(sources)) writeFileSync(join(dir, name), text);
+    copyFileSync(CLEAN, join(dir, 'page.htm'));
+    const files = await run([...Object.keys(sources), 'page.htm', '--type', 'list', '--json'], { cwd: dir });
+    assert.equal(files.code, 2, files.output);
+    const pages = JSON.parse(files.stdout);
+    for (const page of pages.slice(0, -1)) assert.match(String(page.error), /^Not an HTML page \([\w./+-]+\)\. To audit what a source file renders, run the app and give the URL/, page.target);
+    assert.equal(pages.at(-1).result?.score, 100, 'an .htm file is a page');
+  } finally {
+    rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  }
+  const urls = await run([`${base}/unauthorized.json`, `${base}/orders.csv`, `${base}/xhtml`, '--json']);
+  assert.equal(urls.code, 2, urls.output);
+  const [json, csv, xhtml] = JSON.parse(urls.stdout);
+  assert.equal(json.error, `Not an HTML page (application/json) from ${base}/unauthorized.json`);
+  assert.equal(csv.error, `Not an HTML page (text/csv) from ${base}/orders.csv`);
+  assert.equal(xhtml.error, null);
+});
+
+test('a page that shows nothing, as after a crash, is not audited: exit 2, with its first error', async () => {
+  const blank = await run([`${base}/blank-crash`, `${base}/blank-no-script`, `${base}/blank-main`, '--type', 'list', '--json']);
+  assert.equal(blank.code, 2, blank.output);
+  assert.deepEqual(JSON.parse(blank.stdout).map((p) => [p.error, p.result]), [
+    ['The page is empty: no visible text, form control or canvas in its main region. It threw "Error: render failed"', null],
+    [`The page is empty: no visible text, form control or canvas. Its script ${base}/assets/gone.js did not load (HTTP 404)`, null],
+    ['The page is empty: no visible text, form control or canvas in its main region. It threw "TypeError: orders is undefined"', null],
+  ]);
+  const text = await run([`${base}/blank-crash`]);
+  assert.match(text.stdout, /✗ Could not audit: The page is empty: [^\n]*render failed/);
+});
+
+test('a page that shows little is audited: an empty state with an unrelated error, a canvas, a message beside a hidden main', async () => {
+  const pages = JSON.parse((await run([`${base}/empty-state`, `${base}/canvas`, `${base}/hidden-main`, '--json'])).stdout);
+  assert.deepEqual(pages.map((p) => [p.error, p.result && p.result.score]), [[null, 100], [null, 100], [null, 100]]);
+});
+
+test('--consistency does not read a page that shows nothing', async () => {
+  const r = await run(['--consistency', `${base}/checks`, `${base}/blank-main`]);
+  assert.equal(r.code, 2, r.output);
+  assert.match(r.stdout, /✗ blank-main: could not read: The page is empty/);
 });
 
 test('a refused connection exits 2', async () => {

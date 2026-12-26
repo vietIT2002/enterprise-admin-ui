@@ -32,6 +32,18 @@ export const INPUTS = {
 const words = (text) => (text || '').split(/\s+/).filter(Boolean);
 const yes = (text) => /^true$/i.test((text || '').trim());
 
+// The inputs that are true or false. A workflow passes every input as text, so "yes", "on" or 1 would read as false.
+const SWITCHES = ['states', 'checks', 'disposable', 'strict'];
+
+// What is wrong with the first of them that is neither, or null. An empty value is false.
+export function badSwitch(env) {
+  for (const name of SWITCHES) {
+    const value = (env[INPUTS[name]] || '').trim();
+    if (!/^(?:true|false)?$/i.test(value)) return `The input "${name}" takes true or false, not "${value}".`;
+  }
+  return null;
+}
+
 // The scan arguments for these inputs, or null when there is nothing to scan. Folders split on spaces and new lines.
 export function scanArgs(env) {
   const targets = words(env[INPUTS.scan]);
@@ -45,7 +57,7 @@ export function actionArgs(env) {
   const get = (name) => (env[INPUTS[name]] || '').trim();
   const args = [...words(get('targets')), '--format', 'github'];
   if (get('type')) args.push('--type', get('type'));
-  for (const flag of ['states', 'checks', 'disposable', 'strict']) if (yes(get(flag))) args.push(`--${flag}`);
+  for (const flag of SWITCHES) if (yes(get(flag))) args.push(`--${flag}`);
   for (const flag of ['require', 'not-applicable', 'expect-text']) if (get(flag)) args.push(`--${flag}`, get(flag));
   if (get('cookie')) args.push('--cookie-env', INPUTS.cookie);
   args.push(...words(get('args')));
@@ -61,6 +73,11 @@ function isMain() {
 }
 
 if (isMain()) {
+  const bad = badSwitch(process.env);
+  if (bad) {
+    process.stderr.write(`${bad}\n`);
+    process.exit(2);
+  }
   const scan = scanArgs(process.env);
   const audit = words(process.env[INPUTS.targets]).length ? actionArgs(process.env) : null;
   if (!scan && !audit) {

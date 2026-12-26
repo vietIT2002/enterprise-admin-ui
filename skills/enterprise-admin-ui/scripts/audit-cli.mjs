@@ -26,14 +26,18 @@
  * DevTools protocol on a pipe, with a throwaway profile. Chrome's sandbox stays on, except on Linux as root, in a
  * container or on CI, where it cannot start, and with --no-sandbox.
  *
- * Each check ends with a status: pass, fail, not_verified (no matching control, or Delete not clicked without
- * --disposable: an absent control is never a pass), not_applicable (declared with --not-applicable; the check is not
- * run) or error. --require makes a check that finds no control fail, and one that is not_verified exit 1.
+ * Each check ends with a status: pass, fail, not_verified (no matching control, every Delete disabled, or Delete not
+ * clicked without --disposable: an absent control is never a pass), not_applicable (declared with --not-applicable; the
+ * check is not run) or error. --require makes a check that finds no control fail, and one that is not_verified exit 1.
  *
  * --cookie <name=value> sets a cookie before each page, state and check tab opens (http(s) targets). Command lines are
  * visible to other local processes, so --cookie-file <path> and --cookie-env <name> read the cookies from a file or an
  * environment variable instead. With a cookie or --expect-text (the page must show that text), a page that redirects
- * away from the requested path, or lacks the text, is a setup failure: exit 2, not graded.
+ * away from the requested path or hash route, or lacks the text, is a setup failure: exit 2, not graded.
+ *
+ * A page that could not be measured is never scored: a target that is not HTML, a page that shows nothing (as after a
+ * crash), and a page that lacks its stylesheet exit 2. A stylesheet from another site is only named in the report when
+ * most classes on the page still have styles without it.
  *
  * Exit code: 0 nothing failed; 1 an ✗ error (or any violation with --strict), a failed state, a check with status
  * fail, or a required check that is not_verified; 2 a usage error, or a page, state or check that could not run.
@@ -200,6 +204,10 @@ const PLAYWRIGHT_BINARIES = [
   'chrome-win64/chrome.exe',
   'chrome-linux/chrome',
   'chrome-linux64/chrome',
+  'chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing',
+  'chrome-mac-x64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing',
+  'chrome-linux-arm64/chrome',
+  // Older Playwright versions.
   'chrome-mac/Chromium.app/Contents/MacOS/Chromium',
   'chrome-mac-arm64/Chromium.app/Contents/MacOS/Chromium',
   'chrome-mac-x64/Chromium.app/Contents/MacOS/Chromium',
@@ -332,15 +340,22 @@ export function checkState(state, base, snap) {
 export const CHECKS = Object.freeze(['search', 'export', 'print', 'confirm', 'live-region']);
 // No digits, so a "No orders match …" message that repeats the query does not look like a changed count.
 const NO_MATCH_QUERY = 'zzqxwv';
-// Passed to the page as strings. English, Vietnamese and Chinese names.
-const PATTERNS = Object.freeze({
+// Passed to the page as strings, read there with the flags i and u. English, Vietnamese and Chinese names.
+export const PATTERNS = Object.freeze({
   search:
     'input[type="search"], [role="searchbox"], input[aria-label*="search" i], input[placeholder*="search" i], input[aria-label*="tìm" i], input[placeholder*="tìm" i], input[aria-label*="搜索"], input[placeholder*="搜索"]',
-  exportRe: String.raw`\bexport\b|xuất|导出`,
+  // The names of a button that applies a search. Enter clicks a form's first submit button, whatever that one does.
+  applyRe: String.raw`\b(search|find|filter|apply|go)\b|tìm|lọc|tra cứu|áp dụng|搜索|查询|查找|筛选`,
+  // "Xuất" exports data only at the start of a name, before a number, a file format or what data is called: "Đăng xuất" is
+  // sign out, "Sản xuất" production, "Xuất kho" a goods issue. Another "Xuất …" is ambiguous, so it is not judged.
+  exportRe: String.raw`\bexport\b|导出|(?:^|[^\p{L}\s]\s*)(?:(?:kết|trích) )?xuất(?!\p{L}|[^\p{L}\p{N}]*(?:kho|khẩu|nhập|hàng|bản|xứ)(?!\p{L}))(?=[^\p{L}\p{N}]*$|.*\d|[^\p{L}\p{N}]*(?:ra|file|tệp|tập tin|dữ liệu|báo cáo|bảng|danh sách|đơn hàng|khách hàng|tất cả|excel|xlsx?|csv|pdf)(?!\p{L}))`,
   printRe: String.raw`\bprint\b|^in$|^in (phiếu|hóa đơn|hoá đơn|báo cáo|bảng|danh sách|trang)|打印`,
-  destructiveRe: String.raw`\b(delete|remove|deactivate|terminate)\b|xóa|xoá|vô hiệu|ngừng hoạt động|删除|移除|停用`,
-  // Removing a filter, a form line or a row before saving is undone in place and needs no confirmation.
-  notDestructiveRe: String.raw`\bremove (filter|line|row)|(xóa|xoá) (bộ lọc|dòng)|清除筛选`,
+  destructiveRe: String.raw`\b(delete|remove|deactivate|terminate)\b|(?<!đã )(xóa|xoá)|vô hiệu|ngừng hoạt động|(?<!已)删除|移除|停用`,
+  // Removing a filter, a search, a form line or a row before saving is undone in place and needs no confirmation.
+  notDestructiveRe: String.raw`\bremove (all )?(filter|line|row)|(xóa|xoá) (dòng|(\S+ ){0,3}(lọc|tìm kiếm))|(删除|移除|清除).{0,4}(筛选|搜索)`,
+  // The same in a filter bar, where "Xóa tất cả" is Clear all and "Remove Status: Pending" a chip; elsewhere they delete.
+  clearsRe: String.raw`^(remove|xóa|xoá|移除|删除) ?((all|tất cả|hết|全部)$|[^:：]+[:：])`,
+  filterRe: String.raw`\bfilters?\b|\bclear all\b|lọc|筛选`,
   noResultsRe: String.raw`\bno\b.{0,60}\b(match|matches|matching|results?|found)\b|nothing (matches|found)|không (có|tìm thấy)|没有.{0,20}(结果|匹配)|无结果|未找到`,
 });
 
@@ -379,19 +394,30 @@ export function notApplicable(check) {
   return { ...outcome(check, { skipped: true, note, evidence: evidence('manual', 'manual', note) }), status: 'not_applicable', required: false };
 }
 
+// Whether a search was applied: it matches nothing, so the data rows went, or on a page without rows the message came.
+export const searchApplied = (before, after) => (before.rows > 0 ? after.rows < before.rows : after.noResults && !before.noResults);
+
 // before and after the search: { rows, numbers, noResults } from the page (data rows; short texts with a number outside
-// the table body and the controls; whether it says nothing matches). Only a list must show a count that changes.
-export function judgeSearch({ found, before, after, pageType = null }) {
+// the table body and the controls; whether it says nothing matches). Only a list must show a count that changes. box: the
+// search box's name; enter: Enter was pressed, since typing changed nothing; unsafe: the button Enter would have clicked,
+// which does not search, so Enter was not pressed.
+export function judgeSearch({ found, box = '', enter = false, unsafe = null, before, after, pageType = null }) {
   if (!found) return outcome('search', { skipped: true, note: 'no search box', evidence: absent('search box') });
+  const how = `typing "${NO_MATCH_QUERY}"${box ? ` in "${box}"` : ''}${enter ? ' and pressing Enter' : ''}`;
+  if (unsafe) {
+    const note = `${how} changed nothing, and Enter was not pressed because it would click "${unsafe}"`;
+    return outcome('search', { skipped: true, unverified: true, note, evidence: evidence('interaction', 'heuristic', note, 'whether the search works is not established') });
+  }
   const problems = [];
-  if (after.rows > 0) problems.push(`${after.rows} data row${after.rows === 1 ? '' : 's'} still show after a search that matches nothing`);
+  if (after.rows > 0) problems.push(`${after.rows} data row${after.rows === 1 ? '' : 's'} still show`);
   if (!after.noResults) problems.push('no "no results" message, such as "No orders match this search" with Clear search');
   const changed = [...before.numbers].sort().join('\n') !== [...after.numbers].sort().join('\n');
   if (!changed && pageType === 'list') problems.push('no count changed: show how many records match ("12 of 48 orders") and update it on every search');
+  if (problems.length) problems[0] = `after a search that matches nothing (${how}), ${problems[0]}`;
   return outcome('search', {
     problems,
-    note: `a search for "${NO_MATCH_QUERY}" empties the list and says so${changed ? ', and the count changes' : ''}`,
-    evidence: evidence('interaction', 'direct', `a search for "${NO_MATCH_QUERY}" left ${after.rows} data row${after.rows === 1 ? '' : 's'}${after.noResults ? ' and a no-results message' : ' and no no-results message'}`, 'only one no-match query; real matching is not checked'),
+    note: problems.length ? `searched by ${how}` : `${how} empties the list and says so${changed ? ', and the count changes' : ''}`,
+    evidence: evidence('interaction', 'direct', `${how} left ${after.rows} data row${after.rows === 1 ? '' : 's'}${after.noResults ? ' and a no-results message' : ' and no no-results message'}`, 'only one no-match query; real matching is not checked'),
   });
 }
 
@@ -421,11 +447,20 @@ export function judgePrint(printed) {
   });
 }
 
-// label: the first visible delete, remove or deactivate action, or null; clicked: false when it was left alone, as it
-// is without --disposable; dialog: a dialog showed after the click; native: the browser's confirm() opened; blocked:
-// the requests the click sent that confirmCheck stopped.
-export function judgeConfirm({ label, clicked = true, dialog = false, native = false, blocked = [] }) {
+// label: the first visible delete, remove or deactivate action that can be clicked, or null; disabled: there are some, but
+// every one is disabled (label names the first); clicked: false when it was left alone, as it is without --disposable;
+// dialog: a dialog showed after the click; native: the browser's confirm() opened; blocked: the requests the click sent
+// that confirmCheck stopped.
+export function judgeConfirm({ label, disabled = false, clicked = true, dialog = false, native = false, blocked = [] }) {
   if (!label) return outcome('confirm', { skipped: true, note: 'no visible delete, remove or deactivate action', evidence: absent('delete, remove or deactivate action') });
+  if (disabled) {
+    return outcome('confirm', {
+      skipped: true,
+      unverified: true,
+      evidence: evidence('dom', 'heuristic', `"${label}" was found by its name, and it is disabled`, 'whether it asks first is not established'),
+      note: `every delete, remove or deactivate action is disabled, such as "${label}", so none was clicked`,
+    });
+  }
   if (!clicked) {
     return outcome('confirm', {
       skipped: true,
@@ -462,6 +497,7 @@ export function judgeLive(count) {
 }
 
 // PageResult: { target, url, error: string|null, loadingPlaceholders: number, result: audit result|null,
+//               missingStyles: [{ url, reason }], the stylesheets the page was judged without,
 //               states: null | [{ state, url, ok, problems, details, error }], checks: null | [CheckResult] }
 // A result from behaviourChecks may have no status yet: read it as undeclared.
 const statusOf = (c) => c.status ?? withRequirement(c).status;
@@ -473,6 +509,9 @@ export function exitCode(pages, strict) {
   const fails = (v) => strict || v.severity === 'error';
   return pages.some((p) => (p.result && p.result.violations.some(fails)) || states(p).some((s) => !s.ok) || checks(p).some((c) => !c.ok || statusOf(c) === 'fail' || (c.required && statusOf(c) === 'not_verified'))) ? 1 : 0;
 }
+
+// 'Stylesheet did not load: https://… (HTTP 404)'
+const notLoaded = (styles) => `Stylesheet${styles.length === 1 ? '' : 's'} did not load: ${styles.map((s) => `${s.url} (${s.reason})`).join(', ')}`;
 
 function checkLine(c) {
   const name = c.required ? `${c.check} (required)` : c.check;
@@ -493,7 +532,7 @@ function checkSummary(checks) {
   const lines = [`Checks: ${parts.join(' · ')}`];
   const reason = (c) => {
     if (statusOf(c) === 'error') return 'could not run';
-    if (c.check === 'confirm' && c.unverified) return 'not clicked: needs --disposable, on mock data or a test copy only';
+    if (c.unverified && /--disposable/.test(c.note)) return 'not clicked: needs --disposable, on mock data or a test copy only';
     if (statusOf(c) === 'fail') return c.problems.some((p) => p.startsWith('required ')) ? 'no matching control found' : 'failed';
     return c.note;
   };
@@ -518,6 +557,7 @@ export function formatText(pages, pageType = null) {
       if (p.loadingPlaceholders > 0) {
         lines.push(`! Still loading after 8 s: ${p.loadingPlaceholders} loading placeholder(s) on the page, so the audit saw a loading state.`);
       }
+      if (p.missingStyles?.length) lines.push(`! ${notLoaded(p.missingStyles)}. The page was judged without it.`);
       if (p.states) lines.push('States (?state=):', ...p.states.map(stateLine));
       if (p.checks) lines.push('Checks:', ...p.checks.map(checkLine), ...(p.checks.length ? checkSummary(p.checks) : []));
       return lines.join('\n');
@@ -535,6 +575,7 @@ function problemsOf(page) {
     const example = ex ? `${ex.selector || 'page'}: ${ex.actual} (expected ${ex.expected})` : '';
     return { severity: v.severity, rule: v.count > 1 ? `${v.rule} ×${v.count}` : v.rule, message: v.message, example };
   });
+  if (page.missingStyles?.length) list.push({ severity: 'warn', rule: 'missing stylesheet', message: `${notLoaded(page.missingStyles)}. The page was judged without it`, example: '' });
   for (const s of page.states || []) {
     if (s.error || !s.ok) list.push({ severity: 'error', rule: `state ${s.state}`, message: s.error ? `could not audit: ${s.error}` : s.problems.join('; '), example: '' });
   }
@@ -769,6 +810,7 @@ export function formatConsistency(report) {
   for (const p of pages) {
     if (p.error) lines.push(`✗ ${label.get(p.target)}: could not read: ${p.error}`);
     else if (p.loadingPlaceholders > 0) lines.push(`! ${label.get(p.target)}: still loading after 8 s (${p.loadingPlaceholders} loading placeholder(s)), so its patterns were read from a loading state.`);
+    if (p.missingStyles?.length) lines.push(`! ${label.get(p.target)}: ${notLoaded(p.missingStyles)}.`);
   }
   for (const pattern of CONSISTENCY_PATTERNS) {
     const r = patterns[pattern];
@@ -815,7 +857,7 @@ const consistencyGithub = (report) => {
 // ------------------------------------------------------------------ the browser
 
 const AUDIT_JS = fileURLToPath(new URL('./audit.js', import.meta.url));
-const START_TIMEOUT_MS = 15000;
+const START_TIMEOUT_MS = 60000; // the first start on a cold CI machine can take longer than 15 s
 const CALL_TIMEOUT_MS = 15000;
 const LOAD_TIMEOUT_MS = 30000;
 const NETWORK_IDLE = { quietMs: 500, timeoutMs: 15000 };
@@ -969,7 +1011,8 @@ async function within(promise, ms) {
 // A DevTools-protocol connection to a browser started with --remote-debugging-pipe: JSON messages separated by
 // NUL bytes, written to the browser's fd 3 and read from its fd 4.
 class Browser {
-  static async launch(executable, { sandbox = true } = {}) {
+  // A browser that exits fails at once; one that says nothing, after startTimeoutMs.
+  static async launch(executable, { sandbox = true, startTimeoutMs = START_TIMEOUT_MS } = {}) {
     const profile = mkdtempSync(join(tmpdir(), PROFILE_PREFIX));
     let child;
     try {
@@ -981,11 +1024,11 @@ class Browser {
     const browser = new Browser(child, profile);
     ACTIVE.add(browser);
     try {
-      await browser.send('Browser.getVersion', {}, undefined, START_TIMEOUT_MS);
+      await browser.send('Browser.getVersion', {}, undefined, startTimeoutMs);
       return browser;
     } catch (err) {
       await delay(100); // let the last stderr lines arrive
-      const reason = browser.exitCode ?? (err.timeout ? 'no answer in 15 s' : err.message);
+      const reason = browser.exitCode ?? (err.timeout ? `no answer in ${startTimeoutMs / 1000} s` : err.message);
       const tail = browser.stderr.trim().split(/\r?\n/).slice(-5).join('\n');
       await browser.close();
       const hint = sandbox && /sandbox/i.test(tail) ? '\nChrome could not start its sandbox here. If this is a container or a CI runner, pass --no-sandbox.' : '';
@@ -1171,7 +1214,8 @@ async function settleInPage({ quietMs, capMs, waitForPlaceholders = true }) {
     };
     tick();
   });
-  await document.fonts.ready;
+  // A font host that never answers must not hold the page.
+  await Promise.race([document.fonts.ready, new Promise((resolve) => setTimeout(resolve, 3000))]);
   for (const animation of document.getAnimations()) {
     try {
       animation.finish();
@@ -1188,16 +1232,66 @@ async function settleInPage({ quietMs, capMs, waitForPlaceholders = true }) {
   return left;
 }
 
-// Runs in the page: whether it loads the Tailwind Play CDN, whether that script ran, and whether Tailwind's base
-// styles arrived another way (a prebuilt stylesheet, as the skill's page templates link): its custom properties on
-// every element.
+// Runs in the page: the address of its Tailwind script (the v3 Play CDN or the v4 browser build) when the page has no
+// Tailwind styles, else null. It has them when the script ran (v3 sets window.tailwind, v4 writes a style element), or
+// when the base styles arrived another way, as in the prebuilt stylesheet that the skill's page templates link: v3 sets
+// custom properties on every element, v4 theme variables on the root.
 function tailwindInPage() {
   const vars = getComputedStyle(document.body || document.documentElement);
-  return {
-    uses: [...document.scripts].some((s) => /cdn\.tailwindcss\.com/.test(s.src)),
-    loaded: typeof window.tailwind !== 'undefined',
-    styled: ['--tw-ring-offset-width', '--tw-border-spacing-x'].some((name) => vars.getPropertyValue(name).trim() !== ''),
+  const script = [...document.scripts].find((s) => /cdn\.tailwindcss\.com|@tailwindcss\/browser/.test(s.src));
+  const ran = typeof window.tailwind !== 'undefined' || [...document.querySelectorAll('style')].some((s) => /^\/\*! tailwindcss v/.test(s.textContent));
+  const styled = ran || ['--tw-ring-offset-width', '--tw-border-spacing-x', '--default-font-family'].some((name) => vars.getPropertyValue(name).trim() !== '');
+  return script && !styled ? script.src : null;
+}
+
+// Runs in the page, with the addresses of the stylesheets that did not load. missing: those this screen asks for, so not
+// one for print, an alternate one or one that a fallback replaced. needed: whether the page cannot be judged without
+// them, because one comes from its own site or because most of the page's classes have no styles left. A font or widget
+// stylesheet from another site leaves the page's own classes styled; a CSS framework from a CDN does not.
+function missingStylesInPage(failed) {
+  const missing = new Set();
+  let css = '';
+  let hidden = false; // a stylesheet of another site loaded, and its rules cannot be read
+  const read = (sheet) => {
+    if (sheet.disabled || !matchMedia(sheet.media.mediaText || 'all').matches) return;
+    let rules = null;
+    try {
+      rules = [...sheet.cssRules];
+    } catch {
+      // another site's
+    }
+    if (failed.includes(sheet.href) && !(rules && rules.length)) return void missing.add(sheet.href);
+    if (!rules) hidden = true;
+    for (const rule of rules || []) {
+      if (rule.styleSheet) read(rule.styleSheet);
+      else css += rule.cssText;
+    }
   };
+  [...document.styleSheets, ...document.adoptedStyleSheets].forEach(read);
+  const styled = new Set(css.match(/\.(?:\\[\da-f]{1,6} ?|\\.|[\w-]|[^\x00-\x7f])+/gi));
+  const classes = [...new Set([...document.querySelectorAll('body [class]')].flatMap((el) => [...el.classList]))];
+  const bare = classes.filter((c) => !styled.has(`.${CSS.escape(c)}`)).length;
+  const own = [...missing].some((href) => new URL(href).hostname === location.hostname);
+  return { missing: [...missing], needed: missing.size > 0 && (own || (!hidden && bare * 2 > classes.length)) };
+}
+
+// Runs in the page: whether it shows anything the audit can measure (visible text, a form control or a canvas) where its
+// content belongs: the main region, since a sidebar still shows when the page inside it crashed, or else the body. Text
+// kept for screen readers does not count. frame: the address of a frame that fills an otherwise empty page.
+function contentInPage() {
+  const shown = (el) => {
+    const r = el.getBoundingClientRect();
+    return r.width > 1 && r.height > 1 && r.right > 0 && r.bottom > 0 && el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true });
+  };
+  const shows = (root) => {
+    if ([...root.querySelectorAll('input, select, textarea, button, canvas')].some(shown)) return true;
+    const texts = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    while (texts.nextNode()) if (texts.currentNode.nodeValue.trim() && shown(texts.currentNode.parentElement)) return true;
+    return false;
+  };
+  const mains = [...document.querySelectorAll('main, [role="main"]')].filter((el) => el.checkVisibility()); // an empty one still has a box
+  const frame = [...document.querySelectorAll('iframe[src], frame[src]')].find(shown);
+  return { shows: (mains.length ? mains : [document.body]).some((root) => root && shows(root)), main: mains.length > 0, frame: frame ? frame.src : null };
 }
 
 // Runs in the page: what checkState compares. Main-content text; visible actions (buttons and links outside navigation)
@@ -1239,8 +1333,9 @@ function snapshotInPage() {
   return { text: clean(root.innerText), actions, rows, alerts, placeholders };
 }
 
-// Runs in the page: the controls --checks uses, outside open dialogs. A control's name is its aria-label or its text.
-// Marks the first destructive action data-eaui-confirm, so confirmTargetInPage can find it.
+// Runs in the page: the controls --checks uses, outside open dialogs. A control's name is its aria-label or its text. A
+// link in a nav opens another page, so it is no control of this one. Marks the first destructive action that can be
+// clicked data-eaui-confirm, so confirmTargetInPage can find it; disabled names one when every one is disabled.
 function controlsInPage(patterns) {
   const clean = (t) => String(t || '').replace(/\s+/g, ' ').trim();
   const visible = (el) => {
@@ -1249,17 +1344,42 @@ function controlsInPage(patterns) {
     return r.width > 0 && r.height > 0 && s.visibility !== 'hidden' && s.display !== 'none' && s.opacity !== '0';
   };
   const name = (el) => clean(el.getAttribute('aria-label') || el.innerText || el.getAttribute('title'));
-  const re = (source) => new RegExp(source, 'i');
+  const re = (source) => new RegExp(source, 'iu');
   const controls = [...document.querySelectorAll('button, a[href], [role="button"], [role="menuitem"]')].filter(
-    (el) => visible(el) && !el.closest('[role="dialog"], [role="alertdialog"], dialog')
+    (el) => visible(el) && !el.closest('[role="dialog"], [role="alertdialog"], dialog') && !(el.matches('a') && el.closest('nav, [role="navigation"]'))
   );
-  const destructive = controls.find((el) => re(patterns.destructiveRe).test(name(el)) && !re(patterns.notDestructiveRe).test(name(el)));
+  // Whether el stands in a filter bar: a search box, a select or a filter button in the same block, or in a block beside
+  // it, up to the page title or the records.
+  const inFilterBar = (el) => {
+    const beyond = 'h1, table, [role="table"], [role="grid"], [role="row"]';
+    const holds = (block, selector) => block.matches(selector) || block.querySelector(selector);
+    const filters = (block) =>
+      holds(block, `${patterns.search}, select, [role="combobox"]`) || controls.some((c) => c !== el && block.contains(c) && re(patterns.filterRe).test(name(c)));
+    if (el.closest(beyond)) return false;
+    let bar = el;
+    while (bar.parentElement && bar.parentElement !== document.body && !holds(bar.parentElement, beyond)) bar = bar.parentElement;
+    if (filters(bar)) return true;
+    for (const side of ['previousElementSibling', 'nextElementSibling']) {
+      for (let block = bar[side]; block && !holds(block, beyond); block = block[side]) if (filters(block)) return true;
+    }
+    return false;
+  };
+  // A tab or a pressed button such as "Ngừng hoạt động" (Inactive) filters by a status, and a reset button clears a form.
+  const deletes = (el) =>
+    re(patterns.destructiveRe).test(name(el)) &&
+    !re(patterns.notDestructiveRe).test(name(el)) &&
+    !el.matches('[role="tab"], [aria-pressed], [type="reset"]') &&
+    !(re(patterns.clearsRe).test(name(el)) && inFilterBar(el));
+  const enabled = (el) => !el.matches(':disabled') && !el.closest('[aria-disabled="true"], [inert]') && getComputedStyle(el).pointerEvents !== 'none';
+  const destructives = controls.filter(deletes);
+  const destructive = destructives.find(enabled);
   if (destructive) destructive.setAttribute('data-eaui-confirm', '');
   return {
-    search: [...document.querySelectorAll(patterns.search)].some(visible),
+    search: [...document.querySelectorAll(patterns.search)].some((el) => visible(el) && !el.disabled && !el.readOnly),
     exports: controls.map(name).filter((n) => re(patterns.exportRe).test(n)),
     print: controls.some((el) => re(patterns.printRe).test(name(el))),
     destructive: destructive ? name(destructive) : null,
+    disabled: !destructive && destructives.length ? name(destructives[0]) : null,
     live: document.querySelectorAll('[role="status"], [role="alert"], [aria-live]').length,
   };
 }
@@ -1285,18 +1405,41 @@ function countsInPage(patterns) {
   return { numbers, noResults: new RegExp(patterns.noResultsRe, 'i').test(root.innerText) };
 }
 
-// Runs in the page: focuses the first visible search box and selects its text, so typing replaces it.
-function focusSearchInPage(selector) {
+// Runs in the page: focuses the list's own search box and selects its text, so typing replaces it. A box in the app's
+// header, a nav or an aside searches something else, so it is taken only when there is no other; of the others, the one
+// nearest to the top of the table with the most rows, or the first of those in one line. Returns null, or its name and
+// the button that Enter would click (its form's first submit button) when that button does not search.
+function focusSearchInPage(patterns) {
+  const clean = (t) => String(t || '').replace(/\s+/g, ' ').trim();
   const visible = (el) => {
     const r = el.getBoundingClientRect();
     return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== 'hidden';
   };
-  const el = [...document.querySelectorAll(selector)].find(visible);
-  if (!el) return false;
+  const middle = (el) => el.getBoundingClientRect().top + el.getBoundingClientRect().height / 2;
+  const rows = (table) => table.querySelectorAll('tr, [role="row"]').length;
+  const [table] = [...document.querySelectorAll('table, [role="table"], [role="grid"]')].filter(visible).sort((a, b) => rows(b) - rows(a));
+  const far = (el) => (table ? Math.abs(middle(el) - table.getBoundingClientRect().top) : 0);
+  const MAIN = 'main, [role="main"]';
+  const aside = (el) =>
+    Boolean(el.closest('nav, aside, [role="navigation"], [role="banner"], [role="complementary"]') || (el.closest('header') && !el.closest(`${MAIN}, section, article`)));
+  const rank = (el) => (aside(el) ? 2 : 0) + (el.closest(MAIN) ? 0 : 1);
+  const all = [...document.querySelectorAll(patterns.search)].filter((box) => visible(box) && !box.disabled && !box.readOnly);
+  const best = Math.min(...all.map(rank));
+  const boxes = all.filter((box) => rank(box) === best);
+  const nearest = Math.min(...boxes.map(far));
+  const el = boxes.find((box) => far(box) < nearest + 24);
+  if (!el) return null;
   el.scrollIntoView({ block: 'center' });
   el.focus();
   if (typeof el.select === 'function') el.select();
-  return document.activeElement === el;
+  if (document.activeElement !== el) return null;
+  const labelledBy = document.getElementById(el.getAttribute('aria-labelledby') || '');
+  const labels = [labelledBy && labelledBy.innerText, el.getAttribute('aria-label'), ...[...(el.labels || [])].map((l) => l.innerText), el.placeholder, el.title];
+  const submits = el.form ? [...document.querySelectorAll('button, input')].filter((b) => b.form === el.form && /^(submit|image)$/.test(b.type)) : [];
+  const button = submits.length ? clean(submits[0].getAttribute('aria-label') || submits[0].innerText || submits[0].value || submits[0].alt || submits[0].title) : '';
+  // An icon button without a name is taken for the search only when the form has no other.
+  const searches = !submits.length || (button ? new RegExp(patterns.applyRe, 'iu').test(button) : submits.length === 1);
+  return { name: clean(labels.find((t) => clean(t))).slice(0, 80), unsafe: searches ? null : button || 'a button without a name' };
 }
 
 // Runs in the page: the centre of the action controlsInPage marked, scrolled into view.
@@ -1746,21 +1889,33 @@ const MEDIA_FEATURES = Object.freeze([
   { name: 'prefers-reduced-motion', value: 'no-preference' },
 ]);
 
-// Whether two URLs (or paths) have the same pathname, ignoring one trailing slash, the query and the hash.
+// The browser shows a source file or an API's JSON as plain text, and plain text breaks no rule.
+const HTML_TYPES = ['text/html', 'application/xhtml+xml'];
+const notHtml = (url, type) =>
+  new Error(`Not an HTML page (${type})${/^file:/i.test(url) ? '. To audit what a source file renders, run the app and give the URL of the page, such as http://localhost:3000/orders' : ` from ${url}`}`);
+
+// The route in a URL's hash, as "#/orders" in an app with hash routes, without its query; '' for a plain anchor.
+const hashRoute = (url) => (/^#!?\/[^?]*/.exec(new URL(url, 'http://x').hash) || [''])[0];
+// Where a URL leads, for a message: its path and hash route, without the query, which may hold a token.
+const placeOf = (url) => new URL(url, 'http://x').pathname + hashRoute(url);
+
+// Whether two URLs (or paths) have the same pathname and, when the first has a hash route, the same route, ignoring one
+// trailing slash, the query and a plain anchor.
 export function samePath(requested, final) {
-  const path = (u) => {
-    const p = new URL(u, 'http://x').pathname;
-    return p.length > 1 && p.endsWith('/') ? p.slice(0, -1) : p;
-  };
-  return path(requested) === path(final);
+  const trim = (p) => (p.length > 1 && p.endsWith('/') ? p.slice(0, -1) : p);
+  const path = (u) => trim(new URL(u, 'http://x').pathname);
+  return path(requested) === path(final) && (!hashRoute(requested) || trim(hashRoute(requested)) === trim(hashRoute(final)));
 }
 
 // Opens url in a new tab of its own browser context (no storage or cookies from other targets), waits for it to load
-// and settle, and returns work(send, { loadingPlaceholders, dialogs, on }); dialogs() counts the alert(), confirm() and
-// prompt() dialogs the page has opened (each is dismissed); on(fn) calls fn(method, params) for each later event of the
-// tab. The tab and its context close afterwards. With cookies (name=value), each is set for url before navigating. With
-// cookies or expectText, the page must stay on url's path (else a Setup error: it redirected, e.g. to a login page) and
-// show every expectText once settled (else a Setup error: wrong user, role or page); nothing is graded then.
+// and settle, and returns work(send, { loadingPlaceholders, dialogs, on, faults, busy }); dialogs() counts the alert(),
+// confirm() and prompt() dialogs the page has opened (each is dismissed); on(fn) calls fn(method, params) for each later
+// event of the tab; faults: { thrown: the page's first uncaught error or null, broken: Map(request id → { type, url,
+// reason }) of the scripts and stylesheets that did not load }; busy(): whether a request sent since then has no answer
+// yet. The tab and its context close afterwards. With cookies (name=value), each is set for url before navigating. With
+// cookies or expectText, the page must stay on url's path and hash route (else a Setup error: it redirected, e.g. to a
+// login page) and show every expectText once settled (else a Setup error: wrong user, role or page); nothing is graded
+// then.
 async function withPage(browser, url, { waitForPlaceholders = true, cookies = [], expectText = [] } = {}, work) {
   const { browserContextId } = await browser.send('Target.createBrowserContext');
   try {
@@ -1772,6 +1927,17 @@ async function withPage(browser, url, { waitForPlaceholders = true, cookies = []
     let navigating = false;
     let response = null;
     let dialogs = 0;
+    const faults = { thrown: null, broken: new Map() };
+    const requested = new Map(); // request id → the address first asked for, before any redirect
+    const broke = ({ requestId, type }, reason) => {
+      if (/^(?:Script|Stylesheet)$/.test(type) && requested.has(requestId) && !faults.broken.has(requestId)) faults.broken.set(requestId, { type, url: requested.get(requestId), reason });
+    };
+    // The browser refuses a stylesheet sent as another type, such as the app's own page that a server gives for every
+    // address it does not know. One sent without a type is fine.
+    const wrongType = ({ type, response: { headers } }) => {
+      const sent = type === 'Stylesheet' && Object.keys(headers).find((name) => name.toLowerCase() === 'content-type');
+      return sent && !/^\s*text\/css/i.test(headers[sent]) ? headers[sent].split(';')[0].trim() : null;
+    };
     const inflight = new Set();
     const listeners = new Set();
     const offEvents = browser.on((message) => {
@@ -1781,18 +1947,26 @@ async function withPage(browser, url, { waitForPlaceholders = true, cookies = []
       if (method === 'Page.javascriptDialogOpening') {
         dialogs++;
         send('Page.handleJavaScriptDialog', { accept: false }).catch(() => {}); // as Playwright does with no dialog handler
+      } else if (method === 'Runtime.exceptionThrown') {
+        const { exception, text } = params.exceptionDetails;
+        faults.thrown ??= String(exception?.description ?? exception?.value ?? text).split('\n')[0].slice(0, 200);
       } else if (method === 'Network.requestWillBeSent') {
         inflight.add(params.requestId);
+        if (!requested.has(params.requestId)) requested.set(params.requestId, params.request.url);
       } else if (method === 'Network.loadingFinished' || method === 'Network.loadingFailed') {
         inflight.delete(params.requestId);
-      } else if (method === 'Network.responseReceived' && params.type === 'Document' && params.frameId === targetId) {
-        response = params.response; // the main frame's id is the target's id
+        if (params.errorText && !params.canceled) broke(params, params.blockedReason || params.errorText);
+      } else if (method === 'Network.responseReceived') {
+        if (params.type === 'Document' && params.frameId === targetId) response = params.response; // the main frame's id is the target's id
+        else if (params.response.status >= 400) broke(params, `HTTP ${params.response.status}`);
+        else if (wrongType(params)) broke(params, wrongType(params));
       }
     });
     const loaded = browser.waitFor((message) => navigating && ours(message) && message.method === 'Page.loadEventFired', LOAD_TIMEOUT_MS);
     try {
       await send('Page.enable');
       await send('Network.enable');
+      await send('Runtime.enable');
       await send('Emulation.setDeviceMetricsOverride', { ...VIEWPORT, deviceScaleFactor: 1, mobile: false, screenWidth: VIEWPORT.width, screenHeight: VIEWPORT.height });
       await send('Emulation.setEmulatedMedia', { media: '', features: MEDIA_FEATURES });
       await send('Emulation.setFocusEmulationEnabled', { enabled: true });
@@ -1811,17 +1985,20 @@ async function withPage(browser, url, { waitForPlaceholders = true, cookies = []
         if (err.timeout) throw new Error(`Could not load ${url}: no response after 30 s`);
         throw err;
       }
+      if (nav.isDownload) throw notHtml(url, response ? response.mimeType : 'a download');
       if (nav.errorText) throw new Error(`Could not load ${url}: ${nav.errorText}`);
       if (!(await loaded.promise) && (await evaluate(send, 'document.readyState')) === 'loading') {
         throw new Error(`Could not load ${url}: no load event after 30 s`);
       }
       if (response && response.status >= 400) throw new Error(`HTTP ${response.status} from ${response.url}`);
+      const type = await evaluate(send, 'document.contentType');
+      if (!HTML_TYPES.includes(type)) throw notHtml(url, type);
       const identity = cookies.length > 0 || expectText.length > 0;
-      // The final URL is the main frame's last Document response (a redirect gives no response of its own).
+      const redirected = (to) => new Error(`Setup: redirected to ${placeOf(to)} — sign in first (--cookie), or audit the page it redirected to`);
+      // The final URL is the main frame's last Document response (a redirect gives no response of its own). A response has
+      // no hash, so the hash route is compared once the page has settled.
       const finalUrl = identity ? (response ? response.url : await evaluate(send, 'location.href')) : url;
-      if (identity && !samePath(url, finalUrl)) {
-        throw new Error(`Setup: redirected to ${new URL(finalUrl).pathname} — sign in first (--cookie), or audit the page it redirected to`);
-      }
+      if (identity && !samePath(url.split('#')[0], finalUrl)) throw redirected(finalUrl);
       // Like the benchmark's goto(networkidle): no request in flight for 500 ms, or go on after 15 s.
       await waitForQuiet(() => inflight.size > 0, NETWORK_IDLE.quietMs, NETWORK_IDLE.timeoutMs);
 
@@ -1831,16 +2008,15 @@ async function withPage(browser, url, { waitForPlaceholders = true, cookies = []
       if (identity) {
         // A script may have navigated after load (location.replace): the page it is on now is the one that counts.
         landedUrl = await evaluate(send, 'location.href');
-        if (!samePath(url, landedUrl)) {
-          throw new Error(`Setup: redirected to ${new URL(landedUrl).pathname} — sign in first (--cookie), or audit the page it redirected to`);
-        }
+        if (!samePath(url, landedUrl)) throw redirected(landedUrl);
       }
       if (expectText.length) {
         const shown = await evaluate(send, 'document.body ? document.body.innerText : ""');
         const missing = expectText.find((text) => !shown.includes(text));
-        if (missing !== undefined) throw new Error(`Setup: "${missing}" not found on ${new URL(landedUrl).pathname} — wrong user, role or page`);
+        if (missing !== undefined) throw new Error(`Setup: "${missing}" not found on ${placeOf(landedUrl)} — wrong user, role or page`);
       }
-      return await work(send, { loadingPlaceholders, dialogs: () => dialogs, on: (fn) => listeners.add(fn) });
+      const open = inflight.size; // a long poll or an event stream, which never ends
+      return await work(send, { loadingPlaceholders, dialogs: () => dialogs, on: (fn) => listeners.add(fn), faults, busy: () => inflight.size > open });
     } finally {
       loaded.cancel();
       offEvents();
@@ -1851,17 +2027,43 @@ async function withPage(browser, url, { waitForPlaceholders = true, cookies = []
   }
 }
 
+// Throws when the page cannot be judged: it shows nothing, as after a crash, or it lacks its styles. An empty page breaks
+// no rule, so it would score 100. Returns the stylesheets that did not load and that the page can do without, as
+// [{ url, reason }].
+async function assertJudgeable(send, { loadingPlaceholders, faults }) {
+  const content = await evaluate(send, `(${contentInPage})()`);
+  if (!content.shows) {
+    const script = [...faults.broken.values()].find((b) => b.type === 'Script');
+    const why = faults.thrown
+      ? `. It threw "${faults.thrown}"`
+      : script
+        ? `. Its script ${script.url} did not load (${script.reason})`
+        : content.frame
+          ? `. Its content is in a frame: audit ${content.frame}`
+          : loadingPlaceholders
+            ? '. It was still loading after 8 s'
+            : '';
+    throw new Error(`The page is empty: no visible text, form control or canvas${content.main ? ' in its main region' : ''}${why}`);
+  }
+  const tailwind = await evaluate(send, `(${tailwindInPage})()`);
+  if (tailwind) throw new Error(`Tailwind CDN did not load, so the page has none of its styles (${tailwind}). Check the network and run again`);
+  const failed = [...faults.broken.values()].filter((b) => b.type === 'Stylesheet');
+  if (!failed.length) return [];
+  const { missing, needed } = await evaluate(send, `(${missingStylesInPage})(${JSON.stringify(failed.map((b) => b.url))})`);
+  const lost = missing.map((url) => ({ url, reason: failed.find((b) => b.url === url).reason }));
+  if (needed) throw new Error(`${notLoaded(lost)}, so the page lacks its styles. Fix the address or the network and run again`);
+  return lost;
+}
+
 // The page's audit; with snapshot, also the page's own snapshot that checkState compares each state with.
 function auditPage(browser, url, pageType, auditSource, { snapshot = false, ...who } = {}) {
-  return withPage(browser, url, who, async (send, { loadingPlaceholders }) => {
-    const tailwind = await evaluate(send, `(${tailwindInPage})()`);
-    if (tailwind.uses && !tailwind.loaded && !tailwind.styled) {
-      throw new Error('Tailwind CDN did not load, so the page has none of its styles. Check the network and run the audit again');
-    }
+  return withPage(browser, url, who, async (send, page) => {
+    const { loadingPlaceholders } = page;
+    const missingStyles = await assertJudgeable(send, page);
     await evaluate(send, auditSource);
     const result = await evaluate(send, `enterpriseAdminAudit(${JSON.stringify({ pageType })})`, false, AUDIT_TIMEOUT_MS);
     const base = snapshot ? await evaluate(send, `(${snapshotInPage})()`) : null;
-    return { url: result.url, loadingPlaceholders, result, base };
+    return { url: result.url, loadingPlaceholders, missingStyles, result, base };
   });
 }
 
@@ -1873,11 +2075,18 @@ async function auditState(browser, target, state, base, who = {}) {
   return { state, url: target, ok, problems, details, error: null, status: ok ? 'pass' : 'fail' };
 }
 
-// After typing or clicking: wait for a debounced handler, then for the page to settle again.
+// After typing, pressing Enter or clicking: wait for a debounced handler, for the answers to what it asked the server
+// (as long as at load), then for the page to settle again. When the action opens a new page, the old one's script is cut
+// off: settle the new one.
 const AFTER_ACTION = { quietMs: 300, capMs: 3000 };
-async function settleAfterAction(send, ms) {
+async function settleAfterAction(send, ms, busy) {
   await delay(ms);
-  await evaluate(send, `(${settleInPage})(${JSON.stringify(AFTER_ACTION)})`, true, SETTLE_TIMEOUT_MS);
+  await waitForQuiet(busy, 200, NETWORK_IDLE.timeoutMs);
+  const settle = () => evaluate(send, `(${settleInPage})(${JSON.stringify(AFTER_ACTION)})`, true, SETTLE_TIMEOUT_MS);
+  await settle().catch((err) => {
+    if (/did not respond/.test(err.message)) throw err;
+    return settle();
+  });
 }
 
 const controlsOf = (send) => evaluate(send, `(${controlsInPage})(${JSON.stringify(PATTERNS)})`);
@@ -1895,18 +2104,36 @@ function readControls(browser, url, { print = true, ...who } = {}) {
   });
 }
 
-// Types a search that matches nothing into the first search box, as a person would, and compares the page before and after.
+const ENTER = Object.freeze({ key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 });
+
+// Types a search that matches nothing into the list's search box, as a person would, and compares the page before and
+// after. When typing changes nothing, it presses Enter: a list may search on Enter, in place or by loading a new page.
 function searchCheck(browser, url, pageType, who = {}) {
-  return withPage(browser, url, who, async (send) => {
+  return withPage(browser, url, who, async (send, { busy }) => {
     const read = async () => ({
       ...(await evaluate(send, `(${countsInPage})(${JSON.stringify(PATTERNS)})`)),
       rows: (await evaluate(send, `(${snapshotInPage})()`)).rows,
     });
+    const focus = () => evaluate(send, `(${focusSearchInPage})(${JSON.stringify(PATTERNS)})`);
     const before = await read();
-    if (!(await evaluate(send, `(${focusSearchInPage})(${JSON.stringify(PATTERNS.search)})`))) return judgeSearch({ found: false });
+    const box = await focus();
+    if (!box) return judgeSearch({ found: false });
     await send('Input.insertText', { text: NO_MATCH_QUERY });
-    await settleAfterAction(send, 700);
-    return judgeSearch({ found: true, before, after: await read(), pageType });
+    await settleAfterAction(send, 700, busy);
+    let after = await read();
+    let enter = false;
+    if (!searchApplied(before, after)) {
+      const again = await focus(); // the form may have changed, and its button with it
+      if (again && again.unsafe) return judgeSearch({ found: true, box: box.name, unsafe: again.unsafe });
+      enter = Boolean(again);
+    }
+    if (enter) {
+      await send('Input.dispatchKeyEvent', { type: 'keyDown', ...ENTER, text: '\r' });
+      await send('Input.dispatchKeyEvent', { type: 'keyUp', ...ENTER }).catch(() => {}); // the page may be gone
+      await settleAfterAction(send, 700, busy);
+      after = await read();
+    }
+    return judgeSearch({ found: true, box: box.name, enter, before, after, pageType });
   });
 }
 
@@ -1917,7 +2144,7 @@ const READ_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 // the browser, and listed. That is a safeguard, not isolation: a GET, a WebSocket, a service worker or a frame of its
 // own can still change data, which is why the click needs --disposable.
 function confirmCheck(browser, url, who = {}) {
-  return withPage(browser, url, who, async (send, { dialogs, on }) => {
+  return withPage(browser, url, who, async (send, { dialogs, on, busy }) => {
     const { destructive } = await controlsOf(send);
     const point = destructive ? await evaluate(send, `(${confirmTargetInPage})()`) : null;
     if (!point) return judgeConfirm({ label: null });
@@ -1937,7 +2164,7 @@ function confirmCheck(browser, url, who = {}) {
     await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: point.x, y: point.y });
     await send('Input.dispatchMouseEvent', { type: 'mousePressed', x: point.x, y: point.y, button: 'left', clickCount: 1 });
     await send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: point.x, y: point.y, button: 'left', clickCount: 1 });
-    await settleAfterAction(send, 400);
+    await settleAfterAction(send, 400, busy);
     const dialog = await evaluate(send, `(${dialogInPage})()`);
     return judgeConfirm({ label: destructive, dialog, native: dialogs() > before, blocked });
   });
@@ -1972,7 +2199,7 @@ async function behaviourChecks(limited, url, pageType, disposable, { require = [
     print: () => judgePrint(controls.printed),
     confirm: () =>
       !controls.destructive
-        ? judgeConfirm({ label: null })
+        ? judgeConfirm({ label: controls.disabled, disabled: true })
         : disposable
           ? attempt('confirm', (b) => confirmCheck(b, url, who))
           : judgeConfirm({ label: controls.destructive, clicked: false }),
@@ -1985,22 +2212,19 @@ async function behaviourChecks(limited, url, pageType, disposable, { require = [
 
 // The page's --consistency signatures (patternsInPage), after it loads and settles as for the audit.
 function readPatterns(browser, url, who = {}) {
-  return withPage(browser, url, who, async (send, { loadingPlaceholders }) => {
-    const tailwind = await evaluate(send, `(${tailwindInPage})()`);
-    if (tailwind.uses && !tailwind.loaded && !tailwind.styled) {
-      throw new Error('Tailwind CDN did not load, so the page has none of its styles. Check the network and run again');
-    }
+  return withPage(browser, url, who, async (send, page) => {
+    const missingStyles = await assertJudgeable(send, page);
     const signatures = await evaluate(send, `(${patternsInPage})(${JSON.stringify(PATTERNS.search)})`, false, AUDIT_TIMEOUT_MS);
-    return { loadingPlaceholders, signatures };
+    return { loadingPlaceholders: page.loadingPlaceholders, missingStyles, signatures };
   });
 }
 
 // One browser for a run, started now. limited(work) runs work(browser) for one tab, at most timeoutS; a tab that takes
 // longer may have hung the browser, so it is stopped and the next tab starts a new one. close() stops the last one.
-async function browserRunner(executable, timeoutS, sandbox = true) {
-  let browser = await Browser.launch(executable, { sandbox });
+async function browserRunner(executable, timeoutS, launch) {
+  let browser = await Browser.launch(executable, launch);
   const limited = async (work) => {
-    if (!browser) browser = await Browser.launch(executable, { sandbox });
+    if (!browser) browser = await Browser.launch(executable, launch);
     const running = work(browser);
     running.catch(() => {}); // it settles after the race once its browser is stopped
     let timer;
@@ -2036,9 +2260,9 @@ async function browserRunner(executable, timeoutS, sandbox = true) {
 const pagesFor = (targets, fields) =>
   targets.map((target) => {
     try {
-      return { target, url: toUrl(target), error: null, loadingPlaceholders: 0, ...fields };
+      return { target, url: toUrl(target), error: null, loadingPlaceholders: 0, missingStyles: [], ...fields };
     } catch (err) {
-      return { target, url: null, error: err.message, loadingPlaceholders: 0, ...fields };
+      return { target, url: null, error: err.message, loadingPlaceholders: 0, missingStyles: [], ...fields };
     }
   });
 
@@ -2046,12 +2270,12 @@ const pagesFor = (targets, fields) =>
 // With states, each page that was audited is also opened with ?state=empty, error and loading; with checks, it gets the
 // behaviour checks. Each page, state and check tab gets at most timeoutS; one that takes longer may have hung the
 // browser, so it is stopped and a new one started.
-export async function auditTargets(targets, { pageType = null, browser: executable, states = false, checks = false, require = [], notApplicable = [], disposable = false, cookies = [], expectText = [], timeoutS = DEFAULT_PAGE_TIMEOUT_S, sandbox = sandboxBlocked() === null }) {
+export async function auditTargets(targets, { pageType = null, browser: executable, states = false, checks = false, require = [], notApplicable = [], disposable = false, cookies = [], expectText = [], timeoutS = DEFAULT_PAGE_TIMEOUT_S, startTimeoutMs, sandbox = sandboxBlocked() === null }) {
   const pages = pagesFor(targets, { result: null, states: null, checks: null });
   const todo = pages.filter((p) => !p.error);
   if (!todo.length) return pages;
   const auditSource = readFileSync(AUDIT_JS, 'utf8');
-  const { limited, close } = await browserRunner(executable, timeoutS, sandbox);
+  const { limited, close } = await browserRunner(executable, timeoutS, { sandbox, startTimeoutMs });
   try {
     for (const page of todo) {
       let base;
@@ -2090,7 +2314,7 @@ export async function consistencyTargets(targets, { browser: executable, cookies
   const pages = pagesFor(targets, { signatures: null });
   const todo = pages.filter((p) => !p.error);
   if (todo.length) {
-    const { limited, close } = await browserRunner(executable, timeoutS, sandbox);
+    const { limited, close } = await browserRunner(executable, timeoutS, { sandbox });
     try {
       for (const page of todo) {
         try {
@@ -2124,11 +2348,12 @@ Audits each page with enterprise-admin-ui's audit.js in a headless Chrome, Edge 
                      a changed page; empty: no data rows and an action of its own; error: a role="alert" message
                      and Retry; loading: a skeleton. For pages with mock data, as SKILL.md asks
   --checks           also use the page as a person would and check what SKILL.md asks of its behaviour: a search that
-                     matches nothing empties the list, says so and (on a list) changes the count; Export names its
-                     count; Print hides navigation and buttons and keeps the title; Delete opens a dialog first (only
-                     with --disposable); a role="status" region exists. A check the page gives no control for is
-                     "? not verified", never a pass, unless you declare it with --require or --not-applicable. Each
-                     check ends as pass, fail, not_verified, not_applicable or error; an error has evidence null
+                     matches nothing (typed, then Enter if typing changes nothing) empties the list, says so and (on a
+                     list) changes the count; Export names its count; Print hides navigation and buttons and keeps the
+                     title; Delete opens a dialog first (only with --disposable); a role="status" region exists. A check
+                     the page gives no control for is "? not verified", never a pass, unless you declare it with
+                     --require or --not-applicable. Each check ends as pass, fail, not_verified, not_applicable or
+                     error; an error has evidence null
   --require <checks> with --checks: the checks (comma-separated: ${CHECKS.join(', ')})
                      this page must have. One with no matching control fails; one still not verified (Delete
                      without --disposable) exits 1
@@ -2157,7 +2382,8 @@ Audits each page with enterprise-admin-ui's audit.js in a headless Chrome, Edge 
                      or when CI is set, where the sandbox cannot start; everywhere else it stays on
 
 Exit code: 0 nothing failed; 1 an ✗ error (or any violation with --strict), a failed state, a check that failed, or a
-required check that is not verified; 2 a usage error, or a page, state or check that could not run.
+required check that is not verified; 2 a usage error, or a page, state or check that could not run. That includes a
+target that is not HTML, a page that shows nothing and a page that lacks its stylesheet.
 
 --consistency compares two or more pages instead of auditing them. For each page it reads the pagination (range,
 page size, page numbers, prev/next, load more, and its side of the table), the filter bar (the search box's side, a
