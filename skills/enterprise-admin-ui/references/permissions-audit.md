@@ -149,7 +149,7 @@ Baseline without this skill: rainbow status palettes appeared in 4 of 16 reviews
 
 ## Code: StatusBadge
 
-One component, one tone map. Pass the entity status through a per-entity map in the feature code so the tone stays out of JSX.
+One component, one tone map. Pass the entity status through a per-entity map in the feature code so the tone stays out of JSX. A status the map does not know, such as one the back end added, shows its own text in the neutral tone, never an error.
 
 ```tsx
 import { Circle, CircleCheck, CircleX, Clock, TriangleAlert, type LucideIcon } from 'lucide-react'
@@ -175,8 +175,8 @@ export const invoiceStatus: Record<string, StatusTone> = {
   Overdue: 'danger',
 }
 
-export function StatusBadge({ tone, children, className }: {
-  tone: StatusTone
+export function StatusBadge({ tone = 'neutral', children, className }: {
+  tone?: StatusTone // undefined for a status missing from the map
   children: string
   className?: string
 }) {

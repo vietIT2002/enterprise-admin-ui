@@ -74,7 +74,7 @@ import { StatusBadge, type StatusTone } from '@/components/status-badge'
 import { formatAmount, formatDate, formatDateTime } from '@/lib/format'
 declare module '@tanstack/react-table' { interface ColumnMeta<TData extends RowData, TValue> { align?: 'left' | 'right' } }
 export type Order = { id: string; number: string; customer: string; status: string; created_at: string; total: number; updated_at: string | null }
-const orderStatus: Record<string, StatusTone> = { Pending: 'info', Shipping: 'info', Delivered: 'success', Late: 'danger', Cancelled: 'neutral' } // DESIGN.md
+const orderStatus: Record<string, StatusTone> = { Pending: 'info', Shipping: 'info', Delivered: 'success', Late: 'danger', Cancelled: 'danger' } // DESIGN.md
 const hit = 'relative after:absolute after:-inset-1', when = (iso: string, text: string) => <time dateTime={iso} className="tabular-nums">{text}</time>
 export const orderColumns = (locale: string, timeZone: string, headerCheckbox: Ref<HTMLButtonElement>): ColumnDef<Order>[] => [
   { id: 'select', enableSorting: false, enableHiding: false,
