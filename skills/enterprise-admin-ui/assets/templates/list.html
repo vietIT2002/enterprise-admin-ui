@@ -10,11 +10,17 @@
 <script src="https://cdn.tailwindcss.com" async></script>
 <style>
   [hidden] { display: none !important; }
-
-
+  :focus-visible { outline: 2px solid #1d4ed8; outline-offset: 2px; }
+  main:focus { outline: none; } /* the skip link's target, not a control */
   .tnum { font-variant-numeric: tabular-nums; }
+  /* The sort icon shows on the sorted column, and muted on hover and focus of the others. */
+  th svg { opacity: 0; }
+  th:hover svg, th:focus-within svg { opacity: .5; }
+  th[aria-sort] svg { opacity: 1; }
   @media print {
     aside, nav, button, input, select, [data-no-print] { display: none !important; }
+    thead button { display: contents !important; } /* prints the heading without its button */
+    thead svg { display: none; }
     main { padding: 0 !important; }
   }
 </style>
@@ -38,18 +44,26 @@
   <symbol id="i-trash" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 11v6"/><path d="M14 11v6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></symbol>
   <symbol id="i-search-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m13.5 8.5-5 5"/><path d="m8.5 8.5 5 5"/><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></symbol>
   <symbol id="i-circle-exclamation-point" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/></symbol>
+  <symbol id="i-menu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16"/><path d="M4 12h16"/><path d="M4 19h16"/></symbol>
+  <symbol id="i-chevron-up" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m18 15-6-6-6 6"/></symbol>
+  <symbol id="i-chevron-down" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></symbol>
 </svg>
 <!--
   Template: list page. Copy it, then replace the entity ("order"), the columns, the filters and
   the mock data. Keep the parts that scripts/audit-cli.mjs --states --checks looks for:
   - the empty, loading and error states, shown by ?state=empty|loading|error;
   - the count of matching records next to the filters, updated on every change, and the no-results state;
-  - the Export label with its count, the confirmation dialog, the role="status" region and the print stylesheet.
+  - the Export label with its count, the confirmation dialog, the role="status" regions and the print stylesheet.
   Set LOCALE and CURRENCY from DESIGN.md.
 -->
-<div id="page-content" class="flex min-h-screen">
-  <aside class="w-56 shrink-0 border-r border-slate-200 bg-slate-50">
-    <div class="flex h-12 items-center px-4 font-semibold">Acme ERP</div>
+<div id="page-content" class="min-h-screen md:flex">
+  <a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-2 focus:z-50 focus:rounded focus:bg-white focus:px-3 focus:py-2 print:hidden">Skip to main content</a>
+  <div class="flex h-12 items-center gap-2 border-b border-slate-200 px-2 md:hidden" data-no-print>
+    <button type="button" popovertarget="sidebar" aria-label="Main menu" title="Main menu" class="inline-flex size-8 items-center justify-center rounded hover:bg-slate-100"><svg class="size-4 shrink-0" aria-hidden="true"><use href="#i-menu"/></svg></button>
+    <span class="font-semibold">Acme ERP</span>
+  </div>
+  <aside id="sidebar" popover class="m-0 w-56 shrink-0 border-r border-slate-200 bg-slate-50 p-0 text-slate-900 backdrop:bg-slate-900/40 max-md:top-12 max-md:h-[calc(100%-3rem)] md:static md:block md:h-auto">
+    <div class="hidden h-12 items-center px-4 font-semibold md:flex">Acme ERP</div>
     <nav aria-label="Main" class="px-2 pb-4">
       <p class="px-2 pb-1 pt-3 text-xs font-medium text-slate-600">Sales</p>
       <a href="#" aria-current="page" class="flex h-8 items-center gap-2 rounded bg-slate-200 px-2 font-medium"><svg class="size-4 shrink-0" aria-hidden="true"><use href="#i-shopping-cart"/></svg>Orders</a>
@@ -61,47 +75,51 @@
     </nav>
   </aside>
 
-  <main class="min-w-0 flex-1 px-6 py-4">
-    <header class="flex items-center justify-between gap-4">
+  <main id="main" tabindex="-1" class="min-w-0 flex-1 px-4 py-4 md:px-6">
+    <header class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
       <h1 id="orders-heading" tabindex="-1" class="text-xl font-semibold">Orders</h1>
-      <div class="flex items-center gap-2">
-        <button type="button" id="btn-export" class="inline-flex h-8 items-center gap-1.5 rounded border border-slate-300 bg-white px-3 hover:bg-slate-50"><svg class="size-4 shrink-0" aria-hidden="true"><use href="#i-file-down"/></svg>Export <span id="export-count" class="tnum">0</span> orders</button>
+      <div class="flex flex-wrap items-center gap-2">
+        <button type="button" id="btn-export" class="inline-flex h-8 items-center gap-1.5 rounded border border-slate-300 bg-white px-3 hover:bg-slate-50"><svg class="size-4 shrink-0" aria-hidden="true"><use href="#i-file-down"/></svg><span id="export-label" class="tnum">Export orders</span></button>
         <button type="button" id="btn-create" class="inline-flex h-8 items-center gap-1.5 rounded bg-blue-700 px-3 font-medium text-white hover:bg-blue-800"><svg class="size-4 shrink-0" aria-hidden="true"><use href="#i-plus"/></svg>Create order</button>
       </div>
     </header>
 
-    <div class="mt-3 flex gap-1 border-b border-slate-200" role="group" aria-label="Status" id="tabs"></div>
+    <div class="mt-3 flex flex-wrap gap-1 border-b border-slate-200" role="group" aria-label="Status" id="tabs" data-no-print></div>
 
     <div class="mt-3 flex flex-wrap items-center gap-2">
-      <div class="relative" data-no-print><svg class="pointer-events-none absolute left-2 top-2 size-4 text-slate-500" aria-hidden="true"><use href="#i-search"/></svg><input type="search" id="q" aria-label="Search orders by number or customer" placeholder="Search number or customer" class="h-8 w-72 rounded border border-slate-300 pl-8 pr-2"></div>
+      <div class="relative max-w-full" data-no-print><svg class="pointer-events-none absolute left-2 top-2 size-4 text-slate-500" aria-hidden="true"><use href="#i-search"/></svg><input type="search" id="q" aria-label="Search orders by number or customer" placeholder="Search number or customer" class="h-8 w-72 max-w-full rounded border border-slate-300 pl-8 pr-2"></div>
       <label class="sr-only" for="f-channel">Channel</label>
       <select id="f-channel" class="h-8 rounded border border-slate-300 bg-white px-2">
         <option value="">All channels</option><option>Online</option><option>Store</option><option>Phone</option>
       </select>
-      <div id="chips" class="flex flex-wrap items-center gap-1"></div>
+      <div id="chips" class="flex min-w-0 flex-wrap items-center gap-1" data-no-print></div>
+    </div>
+    <p id="print-view" class="hidden print:block"></p>
+    <p id="live" role="status" class="sr-only"></p>
+
+    <!-- The bulk bar takes the place of the count line, so ticking a row does not move the rows. -->
+    <div class="mt-1 flex min-h-8 items-center">
+      <p id="count-line" class="text-slate-600" data-result-count><span id="result-count" class="tnum"></span> · <span id="result-total" class="tnum"></span></p>
+      <div id="bulk" hidden class="flex min-h-8 w-full flex-wrap items-center gap-x-3 rounded-md border border-blue-200 bg-blue-50 px-3" role="region" aria-label="Bulk actions" data-no-print>
+        <span id="bulk-count" class="tnum"></span>
+        <button type="button" id="bulk-all" class="tnum h-6 text-blue-700 underline"></button>
+        <button type="button" id="bulk-clear" class="h-6 text-blue-700 underline">Clear selection</button>
+      </div>
     </div>
 
-    <p class="mt-3 text-slate-600" data-result-count><span id="result-count" class="tnum">0</span> orders · <span id="result-total" class="tnum"></span></p>
-
-    <div id="bulk" hidden class="mt-2 flex h-10 items-center gap-3 rounded-md border border-blue-200 bg-blue-50 px-3" role="region" aria-label="Bulk actions">
-      <span><span id="bulk-count" class="tnum">0</span> selected</span>
-      <button type="button" id="bulk-all" class="text-blue-700 underline">Select all <span id="bulk-all-count" class="tnum">0</span> matching</button>
-      <button type="button" id="bulk-clear" class="text-blue-700 underline">Clear selection</button>
-    </div>
-
-    <section data-region="orders" class="mt-2" aria-label="Orders">
-      <div data-state="ready" class="overflow-x-auto rounded-md border border-slate-200">
-        <table class="w-full border-collapse">
+    <section data-region="orders" class="mt-1" aria-label="Orders">
+      <div data-state="ready" tabindex="0" role="region" aria-label="Orders table" class="relative overflow-x-auto rounded-md border border-slate-200">
+        <table class="w-full whitespace-nowrap border-collapse">
           <caption class="sr-only">Orders</caption>
-          <thead class="bg-slate-50 text-slate-700">
-            <tr class="h-10 border-b border-slate-200">
-              <th scope="col" class="w-10 px-3 text-left"><input type="checkbox" id="select-page" class="h-4 w-4" aria-label="Select all orders on this page"></th>
-              <th scope="col" class="px-3 text-left font-medium" data-col="id"><button type="button" data-sort="id">Order</button></th>
-              <th scope="col" class="px-3 text-left font-medium" data-col="customer"><button type="button" data-sort="customer">Customer</button></th>
-              <th scope="col" class="px-3 text-left font-medium" data-col="date"><button type="button" data-sort="date">Date</button></th>
+          <thead class="text-slate-700">
+            <tr class="h-10 border-b border-slate-200 bg-slate-50">
+              <th scope="col" class="w-10 px-2" data-no-print><label class="flex size-6 items-center justify-center"><input type="checkbox" id="select-page" class="size-4" aria-label="Select all orders on this page"></label></th>
+              <th scope="col" class="sticky left-0 bg-inherit px-3 text-left font-medium"><button type="button" data-sort="id" class="inline-flex h-6 items-center gap-1 align-middle">Order<svg class="size-4 shrink-0" aria-hidden="true"><use href="#i-chevron-up"/></svg></button></th>
+              <th scope="col" class="px-3 text-left font-medium"><button type="button" data-sort="customer" class="inline-flex h-6 items-center gap-1 align-middle">Customer<svg class="size-4 shrink-0" aria-hidden="true"><use href="#i-chevron-up"/></svg></button></th>
+              <th scope="col" class="px-3 text-left font-medium"><button type="button" data-sort="date" class="inline-flex h-6 items-center gap-1 align-middle">Date<svg class="size-4 shrink-0" aria-hidden="true"><use href="#i-chevron-up"/></svg></button></th>
               <th scope="col" class="px-3 text-left font-medium">Status</th>
-              <th scope="col" class="px-3 text-right font-medium" data-col="total"><button type="button" data-sort="total" class="w-full text-right">Total (<span id="currency-label"></span>)</button></th>
-              <th scope="col" class="w-12 px-3"><span class="sr-only">Actions</span></th>
+              <th scope="col" class="px-3 text-right font-medium"><button type="button" data-sort="total" class="inline-flex h-6 flex-row-reverse items-center gap-1 align-middle"><span>Total (<span id="currency-label"></span>)</span><svg class="size-4 shrink-0" aria-hidden="true"><use href="#i-chevron-up"/></svg></button></th>
+              <th scope="col" class="w-12 px-3" data-no-print><span class="sr-only">Actions</span></th>
             </tr>
           </thead>
           <tbody id="rows"></tbody>
@@ -123,44 +141,43 @@
         <button type="button" id="retry" class="ml-6 mt-2 h-8 rounded border border-red-300 bg-white px-3 text-red-800 hover:bg-red-100">Retry</button>
       </div>
 
-      <div id="pager" class="mt-2 flex items-center justify-end gap-3 text-slate-700">
+      <div id="pager" class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2 text-slate-700" data-no-print>
+        <span id="page-range" class="tnum mr-auto"></span>
         <label for="page-size">Rows per page</label>
-        <select id="page-size" class="h-8 rounded border border-slate-300 bg-white px-2"><option>20</option><option>50</option><option>100</option></select>
-        <span id="page-range" class="tnum"></span>
-        <button type="button" id="prev" class="inline-flex h-8 w-8 items-center justify-center rounded border border-slate-300 bg-white" aria-label="Previous page" title="Previous page"><svg class="size-4 shrink-0" aria-hidden="true"><use href="#i-chevron-left"/></svg></button>
-        <button type="button" id="next" class="inline-flex h-8 w-8 items-center justify-center rounded border border-slate-300 bg-white" aria-label="Next page" title="Next page"><svg class="size-4 shrink-0" aria-hidden="true"><use href="#i-chevron-right"/></svg></button>
+        <select id="page-size" class="h-8 rounded border border-slate-300 bg-white px-2"><option>25</option><option>50</option><option>100</option></select>
+        <button type="button" id="prev" class="inline-flex h-8 w-8 items-center justify-center rounded border border-slate-300 bg-white hover:bg-slate-50 aria-disabled:cursor-default aria-disabled:text-slate-400" aria-label="Previous page" title="Previous page"><svg class="size-4 shrink-0" aria-hidden="true"><use href="#i-chevron-left"/></svg></button>
+        <button type="button" id="next" class="inline-flex h-8 w-8 items-center justify-center rounded border border-slate-300 bg-white hover:bg-slate-50 aria-disabled:cursor-default aria-disabled:text-slate-400" aria-label="Next page" title="Next page"><svg class="size-4 shrink-0" aria-hidden="true"><use href="#i-chevron-right"/></svg></button>
       </div>
     </section>
   </main>
 </div>
 
 <div id="menu" role="menu" hidden class="fixed z-20 w-40 rounded-md border border-slate-200 bg-white py-1 shadow-md">
-  <button type="button" role="menuitem" data-act="open" class="flex h-8 w-full items-center gap-2 px-3 text-left hover:bg-slate-100"><svg class="size-4 shrink-0" aria-hidden="true"><use href="#i-eye"/></svg>Open</button>
-  <button type="button" role="menuitem" data-act="delete" class="flex h-8 w-full items-center gap-2 px-3 text-left text-red-700 hover:bg-slate-100"><svg class="size-4 shrink-0" aria-hidden="true"><use href="#i-trash"/></svg>Delete</button>
+  <button type="button" role="menuitem" tabindex="-1" data-act="open" class="flex h-8 w-full items-center gap-2 px-3 text-left hover:bg-slate-100"><svg class="size-4 shrink-0" aria-hidden="true"><use href="#i-eye"/></svg>Open</button>
+  <button type="button" role="menuitem" tabindex="-1" data-act="delete" class="flex h-8 w-full items-center gap-2 px-3 text-left text-red-700 hover:bg-slate-100"><svg class="size-4 shrink-0" aria-hidden="true"><use href="#i-trash"/></svg>Delete</button>
 </div>
 
 <div id="backdrop" hidden class="fixed inset-0 z-30 bg-slate-900/40"></div>
-<div id="confirm" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title" aria-describedby="confirm-text" hidden class="fixed left-1/2 top-24 z-40 w-[420px] -translate-x-1/2 rounded-lg border border-slate-200 bg-white p-5 shadow-lg">
+<div id="confirm" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title" aria-describedby="confirm-text" hidden class="fixed inset-x-4 top-4 z-40 mx-auto max-h-[calc(100%-2rem)] max-w-[420px] overflow-y-auto rounded-lg border border-slate-200 bg-white p-5 shadow-lg sm:top-24">
   <h2 id="confirm-title" class="text-base font-semibold"></h2>
   <p id="confirm-text" class="mt-2 text-slate-700"></p>
-  <div class="mt-4 flex justify-end gap-2">
+  <div class="mt-4 flex flex-wrap justify-end gap-2">
     <button type="button" id="confirm-cancel" class="h-8 rounded border border-slate-300 bg-white px-3 hover:bg-slate-50">Cancel</button>
     <button type="button" id="confirm-ok" class="h-8 rounded bg-red-700 px-3 font-medium text-white hover:bg-red-800"></button>
   </div>
 </div>
 
-<div id="toast" role="status" aria-live="polite" class="fixed bottom-4 right-4 z-50"></div>
+<div id="toast" role="status" aria-live="polite" class="fixed right-4 top-20 z-50 max-w-[calc(100%-2rem)]" data-no-print></div>
 
 <script>
   // Locale and currency come from DESIGN.md. One formatter module per app; this file keeps them inline.
   const LOCALE = 'en-US';
   const CURRENCY = 'USD';
-  const amountFmt = new Intl.NumberFormat(LOCALE, { style: 'currency', currency: CURRENCY, currencyDisplay: 'code' });
-  const decimals = amountFmt.resolvedOptions().maximumFractionDigits;
+  const decimals = new Intl.NumberFormat(LOCALE, { style: 'currency', currency: CURRENCY }).resolvedOptions().maximumFractionDigits;
   const fmtAmount = (n) => new Intl.NumberFormat(LOCALE, { minimumFractionDigits: decimals, maximumFractionDigits: decimals }).format(n);
   const fmtCount = (n) => new Intl.NumberFormat(LOCALE).format(n);
   const fmtDate = (iso) => new Intl.DateTimeFormat(LOCALE, { day: '2-digit', month: '2-digit', year: 'numeric' }).format(new Date(iso + 'T00:00:00'));
-  document.getElementById('currency-label').textContent = CURRENCY;
+  const nOrders = (n) => `${fmtCount(n)} ${n === 1 ? 'order' : 'orders'}`;
 
   // Mock data. Replace with the real entity and fields.
   const CUSTOMERS = ['Minh Phat Co.', 'Hoa Binh Trading', 'An Khang Pharmacy', 'Northwind Retail', 'Blue Lotus Hotel', 'Saigon Steel', 'Tran Thi Hong', 'Le Van An'];
@@ -178,98 +195,166 @@
   // Five-tone status vocabulary: text always present.
   const TONE = { Draft: 'bg-slate-100 text-slate-700', Pending: 'bg-blue-50 text-blue-800', Shipped: 'bg-blue-50 text-blue-800', Delivered: 'bg-green-50 text-green-800', Cancelled: 'bg-red-50 text-red-800' };
 
-  const params = new URLSearchParams(location.search);
-  const forced = params.get('state'); // ?state=empty|loading|error shows that state
-  const ui = { tab: params.get('status') || 'All', q: params.get('q') || '', channel: params.get('channel') || '', sort: params.get('sort') || 'date', dir: params.get('dir') || 'desc', page: 1, size: 20, selected: new Set(), allMatching: false };
-  if (forced === 'empty') orders = [];
-
   const $ = (id) => document.getElementById(id);
+  // Every value from the URL or from data goes through esc() on its way into HTML, so it shows as text and never runs.
+  const esc = (value) => String(value).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt()};`);
   // An icon from the sprite at the top of <body> (references/icons.md).
   const icon = (name) => `<svg class="size-4 shrink-0" aria-hidden="true"><use href="#i-${name}"/></svg>`;
-  const announce = (html) => { $('toast').innerHTML = `<div class="flex items-center gap-3 rounded-md border border-slate-200 bg-white px-4 py-3 shadow-md">${html}</div>`; clearTimeout(announce.t); announce.t = setTimeout(() => ($('toast').innerHTML = ''), 6000); };
-  const show = (state) => document.querySelectorAll('[data-region="orders"] [data-state]').forEach((e) => (e.hidden = e.dataset.state !== state));
-
-  function matching() {
-    const q = ui.q.trim().toLowerCase();
-    return orders.filter((o) => (ui.tab === 'All' || o.status === ui.tab) && (!ui.channel || o.channel === ui.channel) && (!q || (o.id + ' ' + o.customer).toLowerCase().includes(q)));
+  // Controls are updated in place. Lists of records are redrawn with fill(): it leaves unchanged HTML alone and puts
+  // focus back on the control with the same id, so a redraw never drops focus to <body>.
+  function fill(el, html) {
+    if (el.drawn === html) return;
+    const inside = el.contains(document.activeElement), { id } = document.activeElement;
+    el.innerHTML = el.drawn = html;
+    if (inside) ($(id) || document.querySelector('h1')).focus();
   }
-  function sorted(list) {
-    const k = ui.sort, d = ui.dir === 'asc' ? 1 : -1;
-    return [...list].sort((a, b) => (a[k] > b[k] ? d : a[k] < b[k] ? -d : 0));
+  const say = (text) => { $('live').textContent = $('live').textContent === text ? text + '\u00a0' : text; }; // a repeated message is announced too
+  const show = (state) => document.querySelectorAll('[data-region="orders"] > [data-state]').forEach((e) => (e.hidden = e.dataset.state !== state));
+
+  // The URL holds the whole view (references/filters-search.md). Parameters equal to their default are left out, unknown values are ignored.
+  const DEFAULTS = { status: 'All', q: '', channel: '', sort: '-date', page: 1, size: 25 };
+  const ui = {};
+  function readUrl() {
+    const p = new URLSearchParams(location.search);
+    const pick = (key, ok) => (ok ? p.get(key) : DEFAULTS[key]);
+    ui.status = pick('status', STATUSES.includes(p.get('status')));
+    ui.q = p.get('q') || '';
+    ui.channel = pick('channel', CHANNELS.includes(p.get('channel')));
+    ui.sort = pick('sort', /^-?(id|customer|date|total)$/.test(p.get('sort')));
+    ui.page = Math.max(1, parseInt(p.get('page')) || 1);
+    ui.size = Number(pick('size', ['50', '100'].includes(p.get('size'))));
+    showControls();
   }
-  function syncUrl() {
-    const p = new URLSearchParams();
-    if (ui.tab !== 'All') p.set('status', ui.tab);
-    if (ui.q) p.set('q', ui.q);
-    if (ui.channel) p.set('channel', ui.channel);
-    if (ui.sort !== 'date' || ui.dir !== 'desc') { p.set('sort', ui.sort); p.set('dir', ui.dir); }
-    if (forced) p.set('state', forced);
-    history.replaceState(null, '', p.toString() ? '?' + p : location.pathname);
+  function writeUrl(push) {
+    const p = new URLSearchParams(forced ? { state: forced } : '');
+    for (const key in DEFAULTS) if (ui[key] !== DEFAULTS[key]) p.set(key, ui[key]);
+    history[push ? 'pushState' : 'replaceState'](null, '', location.pathname + (`${p}` && `?${p}`));
+  }
+  function showControls() { $('q').value = ui.q; $('f-channel').value = ui.channel; $('page-size').value = ui.size; }
+
+  const forced = new URLSearchParams(location.search).get('state'); // ?state=empty|loading|error shows that state
+  const held = forced === 'loading' || forced === 'error';
+  if (forced === 'empty') orders = [];
+  let matches = []; // the orders of the current view, sorted
+  let selected = new Set(), allMatching = false; // ticked orders of this page, or every order that matches
+
+  const fold = (s) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd'); // "duc" finds "Đức"
+  function find(status) {
+    const q = fold(ui.q);
+    return orders.filter((o) => (status === 'All' || o.status === status) && (!ui.channel || o.channel === ui.channel) && fold(o.id + ' ' + o.customer).includes(q));
+  }
+  function sort(list) {
+    const key = ui.sort.replace('-', ''), d = ui.sort === key ? 1 : -1;
+    return list.sort((a, b) => d * (typeof a[key] === 'number' ? a[key] - b[key] : a[key].localeCompare(b[key], LOCALE)));
   }
 
-  function renderTabs() {
-    const counts = Object.fromEntries(['All', ...STATUSES].map((s) => [s, s === 'All' ? orders.length : orders.filter((o) => o.status === s).length]));
-    $('tabs').innerHTML = ['All', ...STATUSES].map((s) => `<button type="button" data-tab="${s}" aria-pressed="${ui.tab === s}" class="h-9 border-b-2 px-3 ${ui.tab === s ? 'border-blue-700 font-medium text-slate-900' : 'border-transparent text-slate-700 hover:text-slate-900'}">${s} <span class="tnum text-slate-600">${fmtCount(counts[s])}</span></button>`).join('');
+  // Every change of tab, filter, search, sort, page or page size goes through here: it clears the selection
+  // (references/tables.md, reset rule) and goes to page 1. push adds a history entry, so Back undoes tab and page changes.
+  function update(change, push) {
+    if (Object.keys(change).every((key) => ui[key] === change[key])) return;
+    Object.assign(ui, { page: 1 }, change);
+    selected.clear();
+    allMatching = false;
+    render(push);
+    const n = matches.length;
+    say('page' in change ? 'Orders ' + $('page-range').textContent : n ? `${nOrders(n)} ${n === 1 ? 'matches' : 'match'}` : 'No orders match');
   }
-  function renderChips() {
-    const chips = [];
-    if (ui.q) chips.push(['q', `Search: ${ui.q}`]);
-    if (ui.channel) chips.push(['channel', `Channel: ${ui.channel}`]);
-    $('chips').innerHTML = chips.map(([k, t]) => `<span class="inline-flex h-6 items-center gap-1 rounded-full bg-slate-100 pl-2 pr-1 text-slate-700">${t}<button type="button" data-chip="${k}" class="inline-flex h-6 w-6 items-center justify-center rounded-full hover:bg-slate-200" aria-label="Remove filter ${t}" title="Remove filter ${t}">${icon('x')}</button></span>`).join('') + (chips.length ? '<button type="button" id="clear-all" class="h-6 px-2 text-blue-700 underline">Clear all</button>' : '');
-  }
 
-  function render() {
-    syncUrl();
-    renderTabs();
-    renderChips();
-    const list = sorted(matching());
-    const total = list.reduce((s, o) => s + o.total, 0);
-    $('result-count').textContent = fmtCount(list.length);
-    $('result-total').textContent = `${fmtAmount(total)} ${CURRENCY}`;
-    const selectedCount = ui.allMatching ? list.length : ui.selected.size;
-    $('btn-export').innerHTML = icon('file-down') + (selectedCount ? `Export <span class="tnum">${fmtCount(selectedCount)}</span> selected` : `Export <span id="export-count" class="tnum">${fmtCount(list.length)}</span> orders`);
-    $('bulk').hidden = !selectedCount;
-    $('bulk-count').textContent = fmtCount(selectedCount);
-    $('bulk-all-count').textContent = fmtCount(list.length);
-    $('bulk-all').hidden = ui.allMatching || list.length <= ui.size;
+  function render(push) {
+    closeMenu(true);
+    matches = sort(find(ui.status));
+    ui.page = Math.min(ui.page, Math.ceil(matches.length / ui.size) || 1);
+    writeUrl(push);
 
-    document.querySelectorAll('th[data-col]').forEach((th) => th.setAttribute('aria-sort', th.dataset.col === ui.sort ? (ui.dir === 'asc' ? 'ascending' : 'descending') : 'none'));
-
-    if (!list.length) {
-      const firstUse = orders.length === 0;
-      $('empty-icon').firstElementChild.setAttribute('href', firstUse ? '#i-shopping-cart' : '#i-search-x');
-      $('empty-title').textContent = firstUse ? 'No orders yet' : 'No orders match these filters';
-      $('empty-text').textContent = firstUse ? 'Orders appear here when you create one or a customer orders online.' : 'Try another status or search, or clear the filters.';
-      $('empty-action').textContent = firstUse ? 'Create order' : 'Clear filters';
-      show('empty');
-      $('pager').hidden = true;
-      return;
+    for (const tab of $('tabs').children) {
+      tab.setAttribute('aria-pressed', tab.dataset.tab === ui.status);
+      tab.lastElementChild.textContent = held ? '' : fmtCount(find(tab.dataset.tab).length);
     }
-    show('ready');
-    $('pager').hidden = false;
-    const pages = Math.max(1, Math.ceil(list.length / ui.size));
-    ui.page = Math.min(ui.page, pages);
-    const start = (ui.page - 1) * ui.size;
-    const rows = list.slice(start, start + ui.size);
-    $('page-range').textContent = `${fmtCount(start + 1)}–${fmtCount(start + rows.length)} of ${fmtCount(list.length)}`;
-    $('prev').disabled = ui.page === 1;
-    $('next').disabled = ui.page === pages;
-    $('rows').innerHTML = rows.map((o) => `<tr class="h-10 border-b border-slate-200 last:border-0 hover:bg-slate-50">
-        <td class="px-3"><input type="checkbox" class="h-4 w-4" data-select="${o.id}" ${ui.allMatching || ui.selected.has(o.id) ? 'checked' : ''} aria-label="Select ${o.id}"></td>
-        <td class="whitespace-nowrap px-3"><a href="#${o.id}" class="text-blue-700 hover:underline">${o.id}</a></td>
-        <td class="max-w-64 truncate px-3" title="${o.customer}">${o.customer}</td>
-        <td class="tnum whitespace-nowrap px-3">${fmtDate(o.date)}</td>
-        <td class="px-3"><span class="inline-flex h-6 items-center whitespace-nowrap rounded-full px-2 text-xs font-medium ${TONE[o.status]}">${o.status}</span></td>
-        <td class="tnum whitespace-nowrap px-3 text-right">${fmtAmount(o.total)}</td>
-        <td class="px-3 text-right"><button type="button" data-menu="${o.id}" aria-haspopup="menu" aria-expanded="false" aria-label="Actions for ${o.id}" title="Actions for ${o.id}" class="inline-flex h-8 w-8 items-center justify-center rounded hover:bg-slate-100">${icon('ellipsis')}</button></td>
-      </tr>`).join('');
-    const ids = rows.map((o) => o.id);
-    const onPage = ids.filter((id) => ui.allMatching || ui.selected.has(id)).length;
-    $('select-page').checked = onPage === ids.length;
-    $('select-page').indeterminate = onPage > 0 && onPage < ids.length;
+    for (const chip of document.querySelectorAll('[data-chip]')) {
+      const text = `${chip.dataset.label}: ${ui[chip.dataset.chip]}`;
+      chip.hidden = !ui[chip.dataset.chip];
+      chip.firstElementChild.textContent = text;
+      for (const name of ['aria-label', 'title']) chip.lastElementChild.setAttribute(name, 'Remove filter ' + text);
+    }
+    $('clear-all').hidden = !ui.q && !ui.channel;
+    for (const button of document.querySelectorAll('[data-sort]')) {
+      const up = ui.sort === button.dataset.sort, down = ui.sort === '-' + button.dataset.sort;
+      if (up || down) button.parentElement.setAttribute('aria-sort', up ? 'ascending' : 'descending');
+      else button.parentElement.removeAttribute('aria-sort');
+      button.querySelector('use').setAttribute('href', down ? '#i-chevron-down' : '#i-chevron-up');
+    }
+
+    show(held ? forced : matches.length ? 'ready' : 'empty');
+    $('count-line').hidden = held;
+    $('pager').hidden = held || !matches.length;
+    if (held) return;
+    const first = !orders.length;
+    $('empty-icon').firstElementChild.setAttribute('href', first ? '#i-shopping-cart' : '#i-search-x');
+    $('empty-title').textContent = first ? 'No orders yet' : 'No orders match these filters';
+    $('empty-text').textContent = first ? 'Orders appear here when you create one or a customer orders online.' : 'Try another status or search, or clear the filters.';
+    $('empty-action').textContent = first ? 'Create order' : 'Clear filters';
+
+    const start = (ui.page - 1) * ui.size, rows = matches.slice(start, start + ui.size);
+    const range = `${fmtCount(start + 1)}–${fmtCount(start + rows.length)} of ${fmtCount(matches.length)}`;
+    $('result-count').textContent = nOrders(matches.length);
+    $('result-total').textContent = `${fmtAmount(matches.reduce((sum, o) => sum + o.total, 0))} ${CURRENCY}`;
+    $('page-range').textContent = range;
+    $('prev').setAttribute('aria-disabled', !start); // not disabled, which would drop focus
+    $('next').setAttribute('aria-disabled', start + rows.length >= matches.length);
+    $('print-view').textContent = [`Status: ${ui.status}`, ui.q && `Search: ${ui.q}`, ui.channel && `Channel: ${ui.channel}`, rows.length && `Rows ${range}`].filter(Boolean).join(' · ');
+    fill($('rows'), rows.map((o) => `<tr class="h-10 border-b border-slate-200 bg-white last:border-0 hover:bg-slate-50">
+        <td class="px-2" data-no-print><label class="flex size-6 items-center justify-center"><input type="checkbox" id="pick-${esc(o.id)}" class="size-4" data-select="${esc(o.id)}" aria-label="Select ${esc(o.id)}"></label></td>
+        <td class="sticky left-0 bg-inherit px-3"><a id="open-${esc(o.id)}" href="#${esc(o.id)}" class="text-blue-700 hover:underline">${esc(o.id)}</a></td>
+        <td class="max-w-64 truncate px-3" title="${esc(o.customer)}">${esc(o.customer)}</td>
+        <td class="tnum px-3">${fmtDate(o.date)}</td>
+        <td class="px-3"><span class="inline-flex h-6 items-center rounded-full px-2 text-xs font-medium ${TONE[o.status] || TONE.Draft}">${esc(o.status)}</span></td>
+        <td class="tnum px-3 text-right">${fmtAmount(o.total)}</td>
+        <td class="px-3 text-right" data-no-print><button type="button" id="menu-${esc(o.id)}" data-menu="${esc(o.id)}" aria-haspopup="menu" aria-expanded="false" aria-label="Actions for ${esc(o.id)}" title="Actions for ${esc(o.id)}" class="inline-flex h-8 w-8 items-center justify-center rounded hover:bg-slate-100">${icon('ellipsis')}</button></td>
+      </tr>`).join(''));
+    renderSelection();
   }
 
-  const rowMenuButton = (id) => [...$('rows').querySelectorAll('[data-menu]')].find((button) => button.dataset.menu === id);
+  const boxes = () => [...$('rows').querySelectorAll('[data-select]')];
+  function renderSelection() {
+    const n = allMatching ? matches.length : selected.size;
+    boxes().forEach((c) => (c.checked = allMatching || selected.has(c.dataset.select)));
+    const ticked = boxes().filter((c) => c.checked).length;
+    $('select-page').checked = ticked > 0 && ticked === boxes().length;
+    $('select-page').indeterminate = ticked > 0 && ticked < boxes().length;
+    $('bulk').hidden = !n;
+    $('count-line').hidden = !!n;
+    $('bulk-count').textContent = allMatching ? `All ${fmtCount(n)} matching selected` : `${fmtCount(n)} selected`;
+    $('bulk-all').textContent = `Select all ${fmtCount(matches.length)} matching`;
+    $('bulk-all').hidden = allMatching || matches.length <= ui.size;
+    $('export-label').textContent = n ? `Export ${fmtCount(n)} selected` : `Export ${nOrders(matches.length)}`;
+  }
+  function select(ids, all = false) {
+    selected = new Set(ids);
+    allMatching = all;
+    renderSelection();
+    const n = all ? matches.length : selected.size;
+    say(n ? `${nOrders(n)} selected` : 'No orders selected');
+  }
+
+  // One toast at a time: 5 seconds, 10 with Undo. The clock stops while the pointer or focus is in it.
+  let clock, beforeToast;
+  function toast(text, undo) {
+    $('toast').innerHTML = `<div class="flex items-center gap-3 rounded-md border border-slate-200 bg-white py-2 pl-4 pr-2 shadow-md"><span>${esc(text)}</span>${undo ? '<button type="button" id="undo" class="h-6 font-medium text-blue-700 underline">Undo</button>' : ''}<button type="button" id="toast-close" aria-label="Close message" title="Close message" class="inline-flex size-6 shrink-0 items-center justify-center rounded hover:bg-slate-100">${icon('x')}</button></div>`;
+    if (undo) $('undo').onclick = undo;
+    $('toast-close').onclick = closeToast;
+    let left = undo ? 100 : 50;
+    clearInterval(clock);
+    clock = setInterval(() => { if (!$('toast').matches(':hover, :focus-within') && !--left) closeToast(); }, 100);
+  }
+  function closeToast() {
+    clearInterval(clock);
+    const inside = $('toast').contains(document.activeElement);
+    $('toast').innerHTML = '';
+    if (inside) (beforeToast?.offsetParent ? beforeToast : document.querySelector('h1')).focus();
+  }
+  $('toast').addEventListener('focusin', (e) => { if (!$('toast').contains(e.relatedTarget)) beforeToast = e.relatedTarget; });
+
+  const focusRow = (id) => ($('menu-' + id)?.offsetParent ? $('menu-' + id) : $('orders-heading')).focus();
   let confirmedRow = null;
   function confirmDelete(id) {
     confirmedRow = id;
@@ -282,92 +367,116 @@
     $('confirm-ok').onclick = () => {
       const index = orders.indexOf(o);
       orders.splice(index, 1);
-      ui.selected.delete(id);
+      selected.delete(id);
       render();
       closeConfirm();
-      announce(`<span>Order ${id} deleted.</span><button type="button" id="undo" class="font-medium text-blue-700 underline">Undo</button>`);
-      $('undo').onclick = () => { orders.splice(index, 0, o); render(); announce(`<span>Order ${id} restored.</span>`); };
+      toast(`Order ${id} deleted.`, () => { orders.splice(index, 0, o); render(); focusRow(id); toast(`Order ${id} restored.`); });
     };
   }
   function closeConfirm() {
     if ($('confirm').hidden) return;
     $('backdrop').hidden = $('confirm').hidden = true; $('page-content').inert = false;
-    const trigger = rowMenuButton(confirmedRow);
-    (trigger && !trigger.closest('[hidden]') ? trigger : $('orders-heading')).focus();
-    confirmedRow = null;
+    focusRow(confirmedRow);
   }
 
   // Events
-  $('tabs').addEventListener('click', (e) => { const b = e.target.closest('[data-tab]'); if (b) { ui.tab = b.dataset.tab; ui.page = 1; render(); } });
+  $('tabs').addEventListener('click', (e) => { const tab = e.target.closest('[data-tab]'); if (tab) update({ status: tab.dataset.tab }, true); });
   let qTimer;
-  $('q').addEventListener('input', (e) => { clearTimeout(qTimer); qTimer = setTimeout(() => { ui.q = e.target.value; ui.page = 1; ui.allMatching = false; render(); }, 250); });
-  $('f-channel').addEventListener('change', (e) => { ui.channel = e.target.value; ui.page = 1; render(); });
+  $('q').addEventListener('input', () => { clearTimeout(qTimer); qTimer = setTimeout(() => update({ q: $('q').value.trim() }), 300); });
+  $('f-channel').addEventListener('change', (e) => update({ channel: e.target.value }));
   $('chips').addEventListener('click', (e) => {
-    const c = e.target.closest('[data-chip]');
-    if (c) { ui[c.dataset.chip] = ''; if (c.dataset.chip === 'q') $('q').value = ''; if (c.dataset.chip === 'channel') $('f-channel').value = ''; render(); }
-    if (e.target.id === 'clear-all') clearFilters();
+    const button = e.target.closest('button');
+    if (!button) return;
+    if (button.id === 'clear-all') return clearFilters();
+    const chip = button.parentElement;
+    ([...document.querySelectorAll('[data-chip]:not([hidden]) button')].find((b) => b !== button) || $('q')).focus();
+    update({ [chip.dataset.chip]: '' });
+    showControls();
   });
-  function clearFilters() { ui.q = ''; ui.channel = ''; ui.tab = 'All'; $('q').value = ''; $('f-channel').value = ''; render(); $('q').focus(); }
+  function clearFilters() { $('q').focus(); update({ status: 'All', q: '', channel: '' }); showControls(); }
   $('empty-action').addEventListener('click', () => (orders.length ? clearFilters() : $('btn-create').click()));
+  // First click ascending, second descending, third back to the default order.
   document.querySelector('thead').addEventListener('click', (e) => {
-    const b = e.target.closest('[data-sort]');
-    if (!b) return;
-    ui.dir = ui.sort === b.dataset.sort && ui.dir === 'asc' ? 'desc' : 'asc';
-    ui.sort = b.dataset.sort;
-    render();
+    const key = e.target.closest('[data-sort]')?.dataset.sort;
+    if (!key) return;
+    const next = { [key]: '-' + key, ['-' + key]: DEFAULTS.sort }[ui.sort] || key;
+    update({ sort: next === ui.sort ? key : next });
   });
-  $('select-page').addEventListener('change', (e) => {
-    document.querySelectorAll('[data-select]').forEach((c) => (e.target.checked ? ui.selected.add(c.dataset.select) : ui.selected.delete(c.dataset.select)));
-    if (!e.target.checked) ui.allMatching = false;
-    render();
+  document.querySelector('table').addEventListener('change', (e) => {
+    if (e.target.id === 'select-page') boxes().forEach((c) => (c.checked = e.target.checked));
+    select(boxes().filter((c) => c.checked).map((c) => c.dataset.select));
   });
-  $('rows').addEventListener('change', (e) => { const c = e.target.closest('[data-select]'); if (c) { c.checked ? ui.selected.add(c.dataset.select) : ui.selected.delete(c.dataset.select); ui.allMatching = false; render(); } });
-  $('bulk-all').addEventListener('click', () => { ui.allMatching = true; render(); });
-  $('bulk-clear').addEventListener('click', () => { ui.selected.clear(); ui.allMatching = false; render(); });
-  $('page-size').addEventListener('change', (e) => { ui.size = Number(e.target.value); ui.page = 1; render(); });
-  $('prev').addEventListener('click', () => { ui.page--; render(); });
-  $('next').addEventListener('click', () => { ui.page++; render(); });
-  $('btn-export').addEventListener('click', () => announce(`<span>Export started: ${$('btn-export').textContent.replace('Export ', '')}.</span>`));
+  $('bulk-all').addEventListener('click', () => { select([], true); $('bulk-clear').focus(); });
+  $('bulk-clear').addEventListener('click', () => { select([]); $('select-page').focus(); });
+  $('page-size').addEventListener('change', (e) => update({ size: Number(e.target.value) }));
+  for (const [id, step] of [['prev', -1], ['next', 1]]) $(id).addEventListener('click', () => { if ($(id).getAttribute('aria-disabled') !== 'true') update({ page: ui.page + step }, true); });
+  $('btn-export').addEventListener('click', () => toast(`Export started: ${$('export-label').textContent.replace('Export ', '')}.`));
   $('retry').addEventListener('click', () => { location.search = ''; });
+  addEventListener('popstate', () => {
+    const before = JSON.stringify(ui);
+    readUrl();
+    if (JSON.stringify(ui) !== before) { selected.clear(); allMatching = false; render(); }
+  });
 
-  let menuFor = null;
+  // The menu (references/accessibility.md): arrows, Home and End move, Escape returns to the button; Tab, a click outside and scrolling close it.
+  const menu = $('menu');
+  let menuFor, menuTop;
+  const topOf = (id) => $(id)?.getBoundingClientRect().top;
+  function openMenu(button) {
+    closeMenu();
+    menuFor = button.id;
+    menuTop = topOf(menuFor);
+    button.setAttribute('aria-expanded', 'true');
+    menu.setAttribute('aria-label', button.getAttribute('aria-label'));
+    menu.hidden = false;
+    const b = button.getBoundingClientRect(), below = b.bottom + 4;
+    menu.style.top = (below + menu.offsetHeight <= innerHeight ? below : Math.max(4, b.top - 4 - menu.offsetHeight)) + 'px';
+    menu.style.left = Math.max(4, Math.min(b.right, innerWidth - 4) - menu.offsetWidth) + 'px';
+    menu.firstElementChild.focus();
+  }
+  function closeMenu(back) {
+    if (menu.hidden) return;
+    menu.hidden = true;
+    $(menuFor)?.setAttribute('aria-expanded', 'false');
+    if (back) $(menuFor)?.focus({ preventScroll: true });
+  }
+  menu.addEventListener('keydown', (e) => {
+    const items = [...menu.children], i = items.indexOf(document.activeElement);
+    const to = { ArrowDown: i + 1, ArrowUp: i - 1, Home: 0, End: -1 }[e.key];
+    if (to !== undefined) { e.preventDefault(); items.at(to % items.length).focus(); }
+    if (e.key === 'Tab' || e.key === 'Escape') { e.stopPropagation(); closeMenu(true); }
+  });
+  addEventListener('scroll', () => { if (!menu.hidden && topOf(menuFor) !== menuTop) closeMenu(true); }, true);
+  document.addEventListener('click', (e) => { if (!e.target.closest('#menu, [data-menu]')) closeMenu(); });
   $('rows').addEventListener('click', (e) => {
-    const b = e.target.closest('[data-menu]');
-    if (!b) return;
-    menuFor = b.dataset.menu;
-    const r = b.getBoundingClientRect();
-    Object.assign($('menu').style, { top: r.bottom + 4 + 'px', left: r.right - 160 + 'px' });
-    $('menu').hidden = false;
-    b.setAttribute('aria-expanded', 'true');
-    $('menu').querySelector('button').focus();
+    const button = e.target.closest('[data-menu]');
+    if (button) button.getAttribute('aria-expanded') === 'true' ? closeMenu(true) : openMenu(button);
   });
-  $('menu').addEventListener('click', (e) => {
-    const a = e.target.closest('[data-act]');
-    if (!a) return;
-    $('menu').hidden = true;
-    rowMenuButton(menuFor)?.setAttribute('aria-expanded', 'false');
-    if (a.dataset.act === 'delete') confirmDelete(menuFor);
-    else location.hash = menuFor;
+  menu.addEventListener('click', (e) => {
+    const act = e.target.closest('[data-act]')?.dataset.act, id = $(menuFor).dataset.menu;
+    if (!act) return;
+    closeMenu(true);
+    if (act === 'delete') confirmDelete(id);
+    else location.hash = id;
   });
-  // The two demo actions form a single Tab cycle while the confirmation is open.
+
+  // The dialog has two buttons, so Tab and Shift+Tab both go to the other one. With more controls, cycle from the last to the first.
   $('confirm').addEventListener('keydown', (e) => {
-    if (e.key !== 'Tab') return;
-    const first = $('confirm-cancel'), last = $('confirm-ok');
-    const from = e.shiftKey ? first : last;
-    if (document.activeElement !== from) return;
-    e.preventDefault();
-    (e.shiftKey ? last : first).focus();
+    if (e.key === 'Tab') { e.preventDefault(); $(e.target.id === 'confirm-ok' ? 'confirm-cancel' : 'confirm-ok').focus(); }
   });
   $('confirm-cancel').addEventListener('click', closeConfirm);
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { closeConfirm(); $('menu').hidden = true; } });
-  document.addEventListener('click', (e) => { if (!e.target.closest('#menu, [data-menu]')) $('menu').hidden = true; });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeConfirm(); });
 
-  // Initial state: ?state=loading|error shows that state; otherwise render the data.
+  // Below 768px the sidebar is a popover: the browser opens it from the menu button and closes it on Escape or a click outside.
+  $('sidebar').addEventListener('toggle', (e) => { $('main').inert = e.newState === 'open'; });
+  $('sidebar').addEventListener('click', (e) => { if (e.target.closest('a')) $('sidebar').hidePopover(); });
+
+  $('currency-label').textContent = CURRENCY;
+  $('tabs').innerHTML = ['All', ...STATUSES].map((s) => `<button type="button" data-tab="${s}" class="h-9 border-b-2 border-transparent px-3 text-slate-700 hover:text-slate-900 aria-pressed:border-blue-700 aria-pressed:font-medium aria-pressed:text-slate-900">${s} <span class="tnum text-slate-600"></span></button>`).join('');
+  $('chips').innerHTML = [['q', 'Search'], ['channel', 'Channel']].map(([key, label]) => `<span data-chip="${key}" data-label="${label}" class="inline-flex h-6 max-w-full items-center gap-1 rounded-full bg-slate-100 pl-2 pr-1 text-slate-700"><span class="truncate"></span><button type="button" class="inline-flex size-6 shrink-0 items-center justify-center rounded-full hover:bg-slate-200">${icon('x')}</button></span>`).join('') + '<button type="button" id="clear-all" class="h-6 px-2 text-blue-700 underline">Clear all</button>';
   $('skeleton').innerHTML = Array.from({ length: 8 }, () => '<div class="flex h-10 items-center gap-4 border-b border-slate-200 px-3"><div class="h-3 w-24 rounded bg-slate-200"></div><div class="h-3 w-48 rounded bg-slate-200"></div><div class="ml-auto h-3 w-20 rounded bg-slate-200"></div></div>').join('');
-  $('q').value = ui.q;
-  $('f-channel').value = ui.channel;
-  if (forced === 'loading' || forced === 'error') { show(forced); $('pager').hidden = true; renderTabs(); $('result-count').textContent = '—'; }
-  else render();
+  readUrl();
+  render();
 </script>
 </body>
 </html>
