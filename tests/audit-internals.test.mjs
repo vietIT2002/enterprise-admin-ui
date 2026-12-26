@@ -21,13 +21,13 @@ test('rules: 26 unique names, frozen, version is semver', () => {
 });
 
 test('isNumericText: amounts, percents, counts and signed values', () => {
-  for (const text of ['1.250.000 ₫', '1.250.000 VNĐ', 'USD 1,250.00', '$151,000', '1.250,00 €', '+12%', '-4,20', '−3', '(3.400)', '0', '0,5', '980', '1.500', '1 500', '1,2 Tr', '12 tỷ', '3.6k', '+1043', '1043 ₫', '1500,5']) {
+  for (const text of ['1.250.000 ₫', '1.250.000 VNĐ', 'USD 1,250.00', '$151,000', '1.250,00 €', '+12%', '-4,20', '−3', '(3.400)', '0', '0,5', '980', '1.500', '1 500', '1,2 Tr', '12 tỷ', '3.6k', '+1043', '1043 ₫', '1500,5', '+1.250.000 ₫', '+1250000']) {
     assert.equal(t.isNumericText(text), true, text);
   }
 });
 
 test('isNumericText: IDs, codes, phone numbers, dates and text are not numbers', () => {
-  for (const text of ['', '—', '0123', 'DH-1043', 'INV-2026-0187', '04/11/2026', '2026-11-04', '15:58', '0903 123 456', 'Paid', '1.250.000 ₫ (đã trả)', 'x'.repeat(33)]) {
+  for (const text of ['', '—', '0123', 'DH-1043', 'INV-2026-0187', '04/11/2026', '2026-11-04', '15:58', '0903 123 456', '+84903123456', 'Paid', '1.250.000 ₫ (đã trả)', 'x'.repeat(33)]) {
     assert.equal(t.isNumericText(text), false, text);
   }
 });
@@ -44,8 +44,8 @@ test('isNumericText: a bare integer of 4+ digits is a year or an ID, 5+ where th
 });
 
 test('looksLikePhone and looksLikeEmail', () => {
-  for (const text of ['0903 123 456', '+84 903 123 456', '(028) 3822 1234', '024.3826.1234']) assert.equal(t.looksLikePhone(text), true, text);
-  for (const text of ['05-11-2026', '125.000.000', '0312345678', '0312345678-001', '+12%', '1.250.000 ₫']) assert.equal(t.looksLikePhone(text), false, text);
+  for (const text of ['0903 123 456', '+84 903 123 456', '+84903123456', '+6581234567', '(028) 3822 1234', '024.3826.1234']) assert.equal(t.looksLikePhone(text), true, text);
+  for (const text of ['05-11-2026', '125.000.000', '0312345678', '0312345678-001', '84903123456', '+12%', '+1043', '1.250.000 ₫']) assert.equal(t.looksLikePhone(text), false, text);
   for (const text of ['an.tran@minhphat.vn', 'billing+vn@example.co.uk']) assert.equal(t.looksLikeEmail(text), true, text);
   for (const text of ['an.tran@', '@minhphat.vn', 'an tran@minhphat.vn', 'minhphat.vn']) assert.equal(t.looksLikeEmail(text), false, text);
 });

@@ -112,19 +112,23 @@
     return groupingCache.get(key);
   }
 
+  // A phone number as it is stored: "+84903123456".
+  const STORED_PHONE_RE = /^\+\d{8,15}$/;
+
   // A bare integer of four or more digits ("2026", "1043") is a year or an ID, which stays left-aligned (tables.md):
   // Intl writes a quantity that size with a separator ("1.500"). Five digits where the locale leaves 1000 ungrouped.
   function isNumericText(text, locale) {
     const t = String(text == null ? '' : text).replace(/\s+/g, ' ').trim();
-    if (t.length === 0 || t.length > 32 || !NUMERIC_RE.test(t)) return false;
+    if (t.length === 0 || t.length > 32 || !NUMERIC_RE.test(t) || STORED_PHONE_RE.test(t)) return false;
     return !/^[1-9]\d*$/.test(t) || t.length < (groupsFourDigits(locale) ? 4 : 5);
   }
 
-  // A phone number written for people: starts with +, 0 or (0, uses separators, and has 9–13 digits.
+  // A phone number, as it is stored or as people write it: starts with +, 0 or (0, uses separators, and has 9–13 digits.
   // Amounts (125.000.000), dates (05-11-2026), tax codes and ID numbers without separators do not match.
   const PHONE_RE = /^(?:\+\d{1,3}[\s.-]?\(?\d{1,4}\)?|\(?0\d{1,4}\)?)(?:[\s.-]\d{2,4}){2,4}$/;
   function looksLikePhone(text) {
     const t = String(text == null ? '' : text).trim();
+    if (STORED_PHONE_RE.test(t)) return true;
     if (!PHONE_RE.test(t)) return false;
     const digits = t.replace(/\D/g, '').length;
     return digits >= 9 && digits <= 13;
