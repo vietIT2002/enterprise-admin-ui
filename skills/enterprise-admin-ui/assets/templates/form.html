@@ -326,7 +326,7 @@
       if (forced !== 'save-error') {
         submitted = false;
         if (!dirty) setDirty(false, '');
-        return toast(`Order SO-1049 created for ${$('customer').value}.`);
+        return toast(`Order SO-1049 created for ${$('customer').value}`);
       }
       // A failed save keeps every value and shows the server's error at its field.
       serverError = { id: 'deliver', value: $('deliver').value, message: 'The warehouse is closed on this date. Choose another date' };
