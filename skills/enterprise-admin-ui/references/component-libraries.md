@@ -234,19 +234,26 @@ import { formatAmount, formatNumber } from '@/lib/format' // data-formatting.md
 import { fetchOrders, type Order } from './api' // resolves { rows, total }
 const props = defineProps<{ locale: string }>(), emit = defineEmits<{ create: [] }>()
 const route = useRoute(), router = useRouter(), q = (key: string) => route.query[key]
-const page = computed(() => Number(q('page') ?? 1)), size = computed(() => Number(q('size') ?? 25))
+const sizes = [25, 50, 100], size = computed(() => sizes.find((s) => String(s) === q('size')) ?? 25)
+const page = computed(() => (/^[1-9]\d*$/.test(String(q('page'))) ? Number(q('page')) : 1)) // 0, -3, 2.5 and abc are page 1
 const status = computed(() => ([] as unknown[]).concat(q('status') ?? []).map(String)), filtered = computed(() => !!q('q') || status.value.length > 0)
 const go = (patch: Record<string, unknown>, push = false) => router[push ? 'push' : 'replace']({ query: { ...route.query, ...patch } }) // undefined drops a key
-const rows = ref<Order[]>([]), total = ref(0), loading = ref(true), failed = ref(false), refetching = ref(false), search = ref(String(q('q') ?? ''))
+const rows = ref<Order[]>([]), from = ref(0), total = ref(0), loading = ref(true), failed = ref(false), refetching = ref(false), search = ref(String(q('q') ?? ''))
+let current: AbortController | undefined
 async function load() {
+  current?.abort() // a new request cancels the last one, so a late answer never replaces newer rows
+  const { signal } = (current = new AbortController())
   const forced = q('state') // mock data only: ?state=loading | error | empty (SKILL.md States)
   if (forced === 'loading') return // hold the skeleton
   refetching.value = !loading.value; failed.value = false
   try {
     if (forced === 'error') throw new Error('forced error state')
-    const res = forced === 'empty' ? { rows: [], total: 0 } : await fetchOrders({ page: page.value, size: size.value, q: q('q'), status: status.value })
-    rows.value = res.rows; total.value = res.total
-  } catch { failed.value = true } finally { loading.value = refetching.value = false }
+    const res = forced === 'empty' ? { rows: [], total: 0 } : await fetchOrders({ page: page.value, size: size.value, q: q('q'), status: status.value }, signal)
+    if (signal.aborted) return
+    const last = Math.max(1, Math.ceil(res.total / size.value))
+    if (page.value > last) return await go({ page: last }) // an old link, or the last row of the last page was deleted
+    rows.value = res.rows; total.value = res.total; from.value = (page.value - 1) * size.value
+  } catch { if (!signal.aborted) failed.value = true } finally { if (!signal.aborted) loading.value = refetching.value = false }
 }
 watch(() => route.query, load, { immediate: true })
 let timer: ReturnType<typeof setTimeout> | undefined
@@ -257,7 +264,7 @@ const chips = computed(() => [
   ...status.value.map((s) => ({ key: `status-${s}`, label: `Status: ${s}`, remove: () => go({ status: status.value.filter((x) => x !== s), page: undefined }) })),
 ])
 const fmt = (n: number) => formatNumber(n, props.locale)
-const range = computed(() => `${fmt((page.value - 1) * size.value + 1)}–${fmt(Math.min(page.value * size.value, total.value))} of ${fmt(total.value)}`)
+const range = computed(() => `${fmt(from.value + 1)}–${fmt(from.value + rows.value.length)} of ${fmt(total.value)}`)
 </script>
 
 <template>
@@ -284,7 +291,7 @@ const range = computed(() => `${fmt((page.value - 1) * size.value + 1)}–${fmt(
         <template #image><el-icon :size="40" aria-hidden="true"><ShoppingCart /></el-icon></template><el-button type="primary" @click="emit('create')">Create order</el-button></el-empty>
     </template>
   </el-table>
-  <el-pagination v-if="total > 0" :current-page="page" :page-size="size" :page-sizes="[25, 50, 100]" :total="total" layout="slot, ->, sizes, prev, pager, next"
+  <el-pagination v-if="total > 0" :current-page="page" :page-size="size" :page-sizes="sizes" :total="total" layout="slot, ->, sizes, prev, pager, next"
     @change="(p: number, s: number) => (s !== size ? go({ size: s, page: undefined }) : go({ page: p }, true))">
     <span class="tabular-nums">{{ range }}</span>
   </el-pagination>

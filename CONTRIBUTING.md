@@ -41,20 +41,22 @@ To try the audit on a page: `npm run audit -- tests/fixtures/list-clean.html --t
 | `tests/audit-cli-signed-in.test.mjs` | `--cookie` and `--expect-text` against the sign-in app in `tests/app/` |
 | `tests/audit-cli-consistency.test.mjs` | `--consistency`: how it reads each pattern, how it compares pages and what it prints, and the four pages in `tests/fixtures/consistency/` run as a command |
 | `tests/scan.test.mjs` | Every rule of `scan.mjs` on a source that makes the mistake and one that does not, the report formats, the exit codes, and `docs/scan.md` listing the same rules |
+| `tests/reference-code.test.mjs` | The code in `references/*.md`, cut out of the Markdown and run: forms, lists, print marks, CSV, calendars, trees, tokens |
 | `tests/adapters.test.mjs` | `adapters/` is what `tools/build-adapters.mjs` builds from `SKILL.md` |
 | `tests/repo-facts.test.mjs` | The numbers and names in the three READMEs, the plugin manifests and `CHANGELOG.md` match the files, and `audit.js` reports the right version |
 | `tests/action.test.mjs` | `action.yml` and `tools/audit-action.mjs` agree on the inputs, and the action exits as the CLI does |
 | `tests/templates.test.mjs` | `templates.css` is built from the page templates, and each template keeps its styles and has no ✗ error with the network blocked |
+| `tests/template-behaviour.test.mjs` | The page templates with keyboard, mouse, small windows and print: focus, selection, menus, messages, saving, and values from the URL or from data that never run as HTML |
 | `tests/template-icons.test.mjs` | The page templates use icons as `references/icons.md` says |
 | `tests/icons-guidance.test.mjs` | `SKILL.md`, `references/icons.md` and `DESIGN.template.md` agree on icons |
 | `tests/app.test.mjs` | The sign-in app in `tests/app/` that other tests and agent runs use |
 | `tests/consistency-eval.test.mjs`, `tests/consistency-theme.test.mjs`, `tests/one-screen-check.test.mjs` | The five-page test app and the graders in `tests/agent-eval/consistency/` |
 
-CI runs all of them on every push to `main` and every pull request, spread over four machines, and the ones that need no browser also with Node 22 on Windows and, after a merge, on macOS (`npm run test:unit`). A failing test shows as an annotation on the pull request. The check named "Tests" is green only when all of them pass.
+CI runs all of them on every push to `main` and every pull request, spread over four machines, and the ones that need no browser also with Node 22 on Windows (`npm run test:unit`). The macOS workflow runs those after a merge and every Monday. When GitHub has no free macOS machine, it fails without running anything: start it again from the Actions tab. A failing test shows as an annotation on the pull request. The check named "Tests" is green only when all of them pass.
 
 ## Changing SKILL.md
 
-The snippets in `adapters/` copy four parts of `SKILL.md`: the "Every screen ships with" list, the Foundations table, the "Template tells to remove" table and the Verify checklist. After you change any of them, run `npm run build:adapters` and commit the result.
+The snippets in `adapters/` copy five parts of `SKILL.md`: the rule about an existing design system, the "Every screen ships with" list, the Foundations table, the "Template tells to remove" table and the Verify checklist. After you change any of them, run `npm run build:adapters` and commit the result.
 
 When the line count of `SKILL.md` changes, update the line count in the three READMEs. The test failure names each place.
 

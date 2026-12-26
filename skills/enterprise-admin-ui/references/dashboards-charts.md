@@ -6,6 +6,7 @@ Read this when you build a dashboard, a KPI tile, a chart or a "needs attention"
 - [Operational vs analytical dashboards](#operational-vs-analytical-dashboards)
 - [Header](#header)
 - [KPI tile anatomy](#kpi-tile-anatomy)
+- [Figures that agree](#figures-that-agree)
 - [Choosing a chart](#choosing-a-chart)
 - [Needs attention list](#needs-attention-list)
 - [Widget states](#widget-states)
@@ -42,6 +43,17 @@ Rules:
 - A tile with a drill-down is one link to the filtered list, and the whole tile is the target (80px or more high, far above the 24px minimum).
 - Cards use a 1px border and no shadow: `border border-border bg-card`.
 
+## Figures that agree
+
+The first thing people do with a dashboard is compare two numbers on it. When they disagree, nobody trusts the page again.
+
+- Compute every tile, chart, list and delta from one set of records and one period. That includes mock data: write the records once and derive the rest, instead of typing a figure into each widget.
+- A comparison counts the same thing on both sides. "-4 vs day 4 of October" uses the October records in the way it uses November's.
+- A link opens what it counted: "4 accounts with a difference" leads to 4 rows, not to the whole table.
+- When amounts can be positive and negative, say which total it is: "Differences, absolute 69.180 ₫" or "Net difference -23.480 ₫".
+- A new period changes every figure, balances included. A period without records shows each widget's empty state.
+- What needs a decision leads to the place to decide: "Review 4 approvals" opens rows with amount and age, and each record there has Approve and Reject.
+
 ## Choosing a chart
 
 | Purpose | Chart |
@@ -68,7 +80,7 @@ Baseline without this skill: the generated dashboards used a pie and a donut and
 
 Baseline without this skill: items such as "7 late shipments" were plain text that linked nowhere.
 
-- Each item is a row with a count, a plain-language label and a link to the pre-filtered list: "7 late shipments" → `/shipments?status=late`. The count in the row equals the row total on the target page.
+- Each item is a row with a count, a plain-language label, the total amount or the age of the oldest when people act on it ("7 late shipments · oldest 9 days"), and a link to the pre-filtered list, `/shipments?status=late`. The count in the row equals the row total on the target page.
 - Order by urgency, then count. Show at most 5 and add "View all" beyond that [inferred].
 - A status badge with text may sit beside the count: `bg-danger-subtle text-danger-subtle-foreground` for overdue, `bg-warning-subtle text-warning-subtle-foreground` for due soon.
 - Zero items is a result, not an empty box: "Nothing needs attention" plus the check time.
@@ -101,25 +113,29 @@ Fix the widget's height while loading so the layout does not jump [inferred]. Pa
 ```tsx
 import { Link } from 'react-router-dom' // uses `to`; Next.js next/link uses `href` instead
 import { Skeleton } from '@/components/ui/skeleton'
-import { formatMoney, formatNumber } from '@/lib/format'
+import { formatEmpty, formatMoney, formatNumber } from '@/lib/format'
 
 const tones = { danger: 'bg-danger-subtle text-danger-subtle-foreground', warning: 'bg-warning-subtle text-warning-subtle-foreground' }
 const box = 'rounded-md border border-border bg-card'
 
-// `delta` is a ratio (0.12 prints +12%); pass `currency` for amounts. Pages pass `locale={LOCALE}` from '@/lib/locale'.
-export function KpiTile({ label, value, currency, delta, period, href, loading, locale }: {
-  label: string; value: number; currency?: string; delta: number; period: string; href: string; loading?: boolean; locale: string
+// `delta` is a ratio (0.12 prints +12%); when the earlier value is 0 or missing it prints —. Pass `currency` for amounts and `locale={LOCALE}` from '@/lib/locale'.
+export function KpiTile({ label, value, currency, delta, period, href, loading, error, onRetry, locale }: {
+  label: string; value?: number; currency?: string; delta?: number | null; period: string; href: string; loading?: boolean; error?: boolean; onRetry?: () => void; locale: string
 }) {
-  if (loading) return <div className={`${box} h-24 p-4`}><Skeleton className="h-3 w-24" /><Skeleton className="mt-3 h-6 w-16" /></div>
+  if (error) return (
+    <div className={`${box} min-h-24 p-4`}>
+      <p className="text-xs font-medium text-muted-foreground">{label}</p>
+      <p className="mt-1 text-sm">Could not load this figure. <button type="button" className="h-8 underline" aria-label={`Retry ${label}`} onClick={onRetry}>Retry</button></p>
+    </div>)
+  if (loading || value === undefined) return <div className={`${box} h-24 p-4`}><Skeleton className="h-3 w-24" /><Skeleton className="mt-3 h-6 w-16" /></div>
   const full = currency ? formatMoney(value, currency, locale) : formatNumber(value, locale)
   const size = full.length > 13 ? 'text-xl' : 'text-2xl' // always the full value; a long one drops one type size
+  const change = Number.isFinite(delta) ? formatNumber(delta!, locale, { style: 'percent', signDisplay: 'exceptZero', maximumFractionDigits: 1 }) : formatEmpty()
   return (
     <Link to={href} className={`${box} block min-h-24 p-4 hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring`}>
       <p className="text-xs font-medium text-muted-foreground">{label}</p>
       <p className={`mt-1 font-semibold tabular-nums ${size}`}>{full}</p>
-      <p className="text-xs text-muted-foreground tabular-nums">
-        {formatNumber(delta, locale, { style: 'percent', signDisplay: 'exceptZero', maximumFractionDigits: 1 })} {period}
-      </p>
+      <p className="text-xs text-muted-foreground tabular-nums">{change} {period}{!Number.isFinite(delta) && ' (nothing to compare with)'}</p>
     </Link>
   )
 }
