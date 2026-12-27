@@ -26,14 +26,6 @@ Then try a prompt:
 
 [See every screen without and with the skill](https://vietit2002.github.io/enterprise-admin-ui-benchmark/?suite=v070). More moments from the orders page above: [a search with no results](docs/img/same-data-orders-2-no-results.png) and [deleting an order](docs/img/same-data-orders-3-delete.png).
 
-## See it work
-
-The request was one line: *Build the orders list page for our ERP: filters, bulk actions, pagination.* With the skill and a file of 128 fictional orders, Claude Sonnet 5.6 built this page. The recording shows the page as it is:
-
-[![An orders page in use. A search without a match offers Clear filters. Selecting the page offers all 128 orders. Cancelling them asks first and names how many change. Filters stay in the address](docs/img/orders-demo.gif)](https://vietit2002.github.io/enterprise-admin-ui-benchmark/video/)
-
-**[Watch the video](https://vietit2002.github.io/enterprise-admin-ui-benchmark/video/)** (5 minutes, narration and subtitles in English): what is in the skill, how to install it, what the checks find, and where it does not help.
-
 ## Try it on the screens you have
 
 The skill's source scan runs without installing anything. Point it at the folder with your screens (HTML, JSX, TSX, Vue, Svelte, Angular or server templates):
@@ -338,7 +330,6 @@ See [CHANGELOG.md](CHANGELOG.md) for what changed in each version.
 | [The audit](docs/audit.md) | how to run it, pages behind a sign-in, the GitHub Action, what it does on your machine |
 | [Troubleshooting](docs/troubleshooting.md) | installing, loading, scan and audit problems |
 | [Results](docs/results.md) | every measurement, with its method and limits |
-| [Technical design](docs/technical-design.en.md) | requirements, architecture, testing, release and operation |
 | [Changelog](CHANGELOG.md) | what changed in each version |
 
 Questions and ideas are welcome in the [discussions](https://github.com/vietIT2002/enterprise-admin-ui/discussions). [Getting help](SUPPORT.md) says where to go with what.
