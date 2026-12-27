@@ -26,6 +26,14 @@ Windows PowerShell 中运行 `npx.cmd skills add vietIT2002/enterprise-admin-ui 
 
 [查看每个界面未使用与使用本技能的对比](https://vietit2002.github.io/enterprise-admin-ui-benchmark/?suite=v070)。上面这个订单页的更多时刻：[没有结果的搜索](docs/img/same-data-orders-2-no-results.png)和[删除订单](docs/img/same-data-orders-3-delete.png)。
 
+## 实际效果
+
+请求只有一句话：*Build the orders list page for our ERP: filters, bulk actions, pagination.*（为我们的 ERP 构建订单列表页：筛选、批量操作、分页。）Claude Sonnet 5.6 使用本技能和一个包含 128 个虚构订单的文件构建了这个页面。录屏展示的就是这个页面本身：
+
+[![正在使用的订单页。搜索没有结果时提供“Clear filters”。选中当前页后可选择全部 128 个订单。取消订单前会先询问，并说明有多少订单会改变。筛选条件保存在地址中](docs/img/orders-demo.gif)](https://vietit2002.github.io/enterprise-admin-ui-benchmark/video/)
+
+**[观看视频](https://vietit2002.github.io/enterprise-admin-ui-benchmark/video/)**（5 分钟，英文旁白和字幕）：技能里有什么、如何安装、检查能发现什么，以及它在哪些地方帮不上忙。
+
 ## 先在你现有的界面上试一试
 
 技能自带的源码扫描无需安装即可运行。把它指向存放界面的文件夹（HTML、JSX、TSX、Vue、Svelte、Angular 或服务端模板）：
@@ -50,6 +58,7 @@ a11y
 ## 实测，而非自称
 
 - **盲评结果：** 在 12 个从未针对其调优的界面上（Claude Sonnet 5.5，技能 v0.7.0，每个界面 3 个页面；三组页面分别为 57%–63%），不使用本技能时，页面完成了每个界面所需内容的 27%；使用后为 60%。提升超过一倍，但一个界面所需内容仍有约 40% 缺失，因此它构建的内容需要你审查。验收清单为独立编写，页面经盲评。[测量方法](docs/results.md#two-kinds-of-numbers)
+- **更新的模型：** Claude Sonnet 5.6 自己就能做对更多。在一次小规模盲评中，选取了三个从未用来改进本技能的界面：不使用本技能时，页面满足清单的 60%；使用后为 80%。每个界面只构建了一个页面，因此仅供参考。[详情](docs/results.md#a-small-check-on-a-newer-model)
 - **一致性结果：** 在一个五页的测试应用中，技能 0.7.0 版本在 8/8 次运行中（其中 4 次在一个自带主题的变体上）让所有页面的分页和筛选栏保持一致，而技能的早期版本为 0/4 次。包括页面标题区在内的全部 6 种共享模式在 7/8 次运行中一致。测量于 2026-12-09，使用一个模型、一个测试应用及其变体，以及项目自己构建的评分器。[详情与局限](docs/results.md#consistency-across-pages)
 - **局限：** 本技能不了解你的业务。在同样 12 个界面上，提示词没有说明的规则（例如工资单上的法定扣款）从 33% 提高到 46%。提示词写明的规则，技能会照此应用：两个界面上写明的 6 条规则，在 3/3 个页面上都得到体现。请把它们写进提示词，或写进 `DESIGN.md` 的 Business rules 部分。[它能帮上什么，帮不上什么](docs/results.md#where-it-helps-and-where-it-cannot)
 
