@@ -26,14 +26,6 @@ Rồi thử một prompt:
 
 [Xem mọi màn hình, không có và có skill](https://vietit2002.github.io/enterprise-admin-ui-benchmark/?suite=v070). Thêm các khoảnh khắc từ trang đơn hàng ở trên: [tìm kiếm không có kết quả](docs/img/same-data-orders-2-no-results.png) và [xóa một đơn hàng](docs/img/same-data-orders-3-delete.png).
 
-## Xem skill hoạt động
-
-Yêu cầu chỉ có một dòng: *Build the orders list page for our ERP: filters, bulk actions, pagination.* (Làm trang danh sách đơn hàng cho ERP: bộ lọc, thao tác hàng loạt, phân trang.) Có skill và một file 128 đơn hàng hư cấu, Claude Sonnet 5.6 đã dựng trang này. Đoạn ghi hình cho thấy đúng trang đó:
-
-[![Một trang đơn hàng đang được dùng. Tìm không thấy thì có nút Clear filters. Chọn cả trang thì được mời chọn cả 128 đơn. Hủy đơn thì hỏi lại trước và nói rõ bao nhiêu đơn thay đổi. Bộ lọc nằm trong địa chỉ](docs/img/orders-demo.gif)](https://vietit2002.github.io/enterprise-admin-ui-benchmark/video/)
-
-**[Xem video](https://vietit2002.github.io/enterprise-admin-ui-benchmark/video/)** (5 phút, thuyết minh và phụ đề tiếng Anh): trong skill có gì, cài thế nào, các bước kiểm tra tìm thấy gì, và skill không giúp được ở đâu.
-
 ## Thử ngay trên các màn hình bạn đang có
 
 Phần quét mã nguồn của skill chạy được mà không cần cài gì. Trỏ nó vào thư mục chứa các màn hình (HTML, JSX, TSX, Vue, Svelte, Angular hoặc template phía máy chủ):
@@ -338,7 +330,6 @@ Xem [CHANGELOG.md](CHANGELOG.md) để biết mỗi phiên bản thay đổi nh�
 | [Audit](docs/audit.md) | cách chạy, trang sau đăng nhập, GitHub Action, audit làm gì trên máy bạn |
 | [Xử lý sự cố](docs/troubleshooting.md) | các vấn đề khi cài, nạp skill, quét và audit |
 | [Kết quả đo](docs/results.md) | mọi lần đo, kèm phương pháp và giới hạn |
-| [Thiết kế kỹ thuật](docs/technical-design.vi.md) | yêu cầu, kiến trúc, kiểm thử, phát hành và vận hành (tiếng Việt) |
 | [Changelog](CHANGELOG.md) | mỗi phiên bản thay đổi những gì |
 
 Trừ tài liệu thiết kế kỹ thuật, các trang này viết bằng tiếng Anh. Câu hỏi và ý tưởng xin gửi vào mục [discussions](https://github.com/vietIT2002/enterprise-admin-ui/discussions), tiếng Việt hay tiếng Anh đều được. [Tìm trợ giúp](SUPPORT.md) cho biết việc gì nên hỏi ở đâu.
