@@ -56,7 +56,7 @@ const READMES = {
 const BADGES = {
   version: /badge\/version-(\d+\.\d+\.\d+)-/g,
 };
-const DOCS_PAGES = ['docs/audit.md', 'docs/results.md', 'docs/scan.md', 'docs/troubleshooting.md', 'docs/technical-design.en.md', 'docs/technical-design.vi.md'];
+const DOCS_PAGES = ['docs/audit.md', 'docs/results.md', 'docs/scan.md', 'docs/troubleshooting.md'];
 const COMMUNITY = ['CONTRIBUTING.md', 'SUPPORT.md', 'SECURITY.md', 'CODE_OF_CONDUCT.md'];
 
 test('the measured facts look sane', () => {
@@ -212,24 +212,6 @@ test('the READMEs name every locale profile', () => {
   const profiles = all(read(`${SKILL_DIR}/references/data-formatting.md`), /^## ([a-z]{2}-[A-Z]{2}) profile/gm);
   assert.ok(profiles.length >= 9);
   for (const file of Object.keys(READMES)) for (const locale of profiles) assert.ok(read(file).includes(locale), `${file} does not name ${locale}`);
-});
-
-test('the design document says the same in both languages', () => {
-  // What a translation keeps: the outline, the tables, the diagrams' shape, the numbers, code and link targets.
-  const shape = (file) => {
-    const text = read(file);
-    const body = prose(text).join('\n');
-    return {
-      outline: all(body, /^(#{1,6}) /gm).join(' '),
-      tables: body.split('\n').filter((line) => line.startsWith('|')).map((line) => line.split(/(?<!\\)\|/).length).join(' '),
-      bullets: body.split('\n').filter((line) => /^(?:- |\d+\. )/.test(line)).length,
-      diagrams: all(text, /```mermaid\n([\s\S]*?)```/g).map((code) => (code.match(/-->>|->>|-\.->|-->|-\. /g) || []).length).join(' '),
-      percentages: all(body, /(\d+)%/g).join(' '),
-      requirements: all(body, /^\| ((?:FR|NFR|UC)-\d+) \|/gm).join(' '),
-      targets: all(body, /\]\(([^)#]+)\)/g).filter((t) => !/technical-design|README/.test(t)).join(' '),
-    };
-  };
-  assert.deepEqual(shape('docs/technical-design.vi.md'), shape('docs/technical-design.en.md'));
 });
 
 test('the installed skill carries the licence text', () => {

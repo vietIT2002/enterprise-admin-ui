@@ -55,11 +55,9 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Docs
 - [A small blind check on Claude Sonnet 5.6](docs/results.md#a-small-check-on-a-newer-model): on three new screens the pages met 60% of the checklist without the skill and 80% with it. The results page also says where 0.8.0 fell short on this model.
-- [A five-minute video](https://vietit2002.github.io/enterprise-admin-ui-benchmark/video/) with narration and subtitles, and a short recording of an orders page in the READMEs.
 - The READMEs show how to try the source scan without installing the skill, explain the risk notice of the installer, say how to remove the skill, list all nine locale profiles, and compare with other skills as of 2026-12-27.
 - [Troubleshooting](docs/troubleshooting.md): one page for problems with installing, loading, the scan and the audit (#126). [SUPPORT.md](SUPPORT.md) says where to go with what.
 - [The audit guide](docs/audit.md) shows how to read a report and explains each rule: what it looks for, why it matters and how to fix it (#123, #125).
-- [Technical design](docs/technical-design.en.md), in English and [Vietnamese](docs/technical-design.vi.md): requirements, architecture, testing, release and operation, with diagrams.
 - The issue forms ask for the skill version and the environment, and point to the troubleshooting page and the discussions.
 - `references/data-formatting.md` has a tr-TR profile: TRY, compact chart axes in `B` and `Mn`, `Europe/Istanbul` (UTC+3 all year), VKN and TCKN identifiers, Turkish dotted/dotless `İ`/`ı` casing, and sorting/search notes. Thanks @k1yr5 (#69).
 - The GitHub Action example in `docs/audit.md` pins `@v0.8.0`.

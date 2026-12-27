@@ -26,14 +26,6 @@ Windows PowerShell 中运行 `npx.cmd skills add vietIT2002/enterprise-admin-ui 
 
 [查看每个界面未使用与使用本技能的对比](https://vietit2002.github.io/enterprise-admin-ui-benchmark/?suite=v070)。上面这个订单页的更多时刻：[没有结果的搜索](docs/img/same-data-orders-2-no-results.png)和[删除订单](docs/img/same-data-orders-3-delete.png)。
 
-## 实际效果
-
-请求只有一句话：*Build the orders list page for our ERP: filters, bulk actions, pagination.*（为我们的 ERP 构建订单列表页：筛选、批量操作、分页。）Claude Sonnet 5.6 使用本技能和一个包含 128 个虚构订单的文件构建了这个页面。录屏展示的就是这个页面本身：
-
-[![正在使用的订单页。搜索没有结果时提供“Clear filters”。选中当前页后可选择全部 128 个订单。取消订单前会先询问，并说明有多少订单会改变。筛选条件保存在地址中](docs/img/orders-demo.gif)](https://vietit2002.github.io/enterprise-admin-ui-benchmark/video/)
-
-**[观看视频](https://vietit2002.github.io/enterprise-admin-ui-benchmark/video/)**（5 分钟，英文旁白和字幕）：技能里有什么、如何安装、检查能发现什么，以及它在哪些地方帮不上忙。
-
 ## 先在你现有的界面上试一试
 
 技能自带的源码扫描无需安装即可运行。把它指向存放界面的文件夹（HTML、JSX、TSX、Vue、Svelte、Angular 或服务端模板）：
@@ -338,7 +330,6 @@ skills/enterprise-admin-ui/
 | [审计](docs/audit.md) | 如何运行、需要登录的页面、GitHub Action，以及它在你的机器上做什么 |
 | [故障排查](docs/troubleshooting.md) | 安装、加载、扫描和审计中的问题 |
 | [测量结果](docs/results.md) | 每一次测量，及其方法和局限 |
-| [技术设计](docs/technical-design.en.md) | 需求、架构、测试、发布和运维 |
 | [更新日志](CHANGELOG.md) | 每个版本的变化 |
 
 这些页面为英文。问题和想法欢迎发到 [discussions](https://github.com/vietIT2002/enterprise-admin-ui/discussions)。[获取帮助](SUPPORT.md)说明了什么问题该去哪里问。
