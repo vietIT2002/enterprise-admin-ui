@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="fr-FR">
+<head>
+<meta charset="utf-8">
+<!-- French MUI-style accessible names, without page-number buttons or a pagination class to fall back on. -->
+<meta name="audit-page-type" content="list">
+<meta name="audit-expect" content="">
+<title>Commandes</title>
+<style>
+  [hidden] { display: none !important; }
+  html { font: 14px/20px system-ui, sans-serif; color: #0f172a; background: #fff; }
+  body { margin: 0; }
+  main { padding: 16px 24px; }
+  h1 { font-size: 20px; line-height: 28px; font-weight: 600; margin: 0; }
+  button, input { font: inherit; }
+  .btn { height: 32px; padding: 0 12px; border: 1px solid #cbd5e1; border-radius: 4px; background: #fff; color: #0f172a; }
+  .primary { background: #1d4ed8; border-color: #1d4ed8; color: #fff; }
+  .header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+  .actions { display: flex; gap: 8px; }
+  .muted { color: #475569; }
+  input { height: 32px; padding: 0 8px; border: 1px solid #8592a6; border-radius: 4px; width: 280px; }
+  table { border-collapse: collapse; width: 100%; margin-top: 12px; }
+  th, td { height: 40px; padding: 0 12px; text-align: left; border-bottom: 1px solid #e2e8f0; white-space: nowrap; }
+  th { font-weight: 500; }
+  .num { text-align: right; font-variant-numeric: tabular-nums; }
+  a { color: #1d4ed8; }
+  .badge { display: inline-block; padding: 0 8px; border-radius: 9999px; font-size: 12px; line-height: 20px; background: #f0fdf4; color: #166534; }
+  .badge.info { background: #eff6ff; color: #1e40af; }
+  .barre { display: flex; align-items: center; gap: 8px; margin-top: 12px; }
+  .barre .spacer { flex: 1; }
+  select { height: 32px; padding: 0 8px; border: 1px solid #8592a6; border-radius: 4px; font: inherit; background: #fff; color: #0f172a; }
+</style>
+</head>
+<body>
+<main>
+  <div class="header">
+    <h1>Commandes</h1>
+    <div class="actions">
+      <button class="btn" type="button">Exporter en CSV</button>
+      <button class="btn primary" type="button">Créer une commande</button>
+    </div>
+  </div>
+  <div role="search">
+    <input type="search" aria-label="Rechercher une commande par référence ou par client" placeholder="Référence ou client">
+  </div>
+  <p class="muted">1&#8239;284 commandes</p>
+  <div hidden>Aucune commande sélectionnée</div>
+  <table>
+    <thead>
+      <tr><th>Référence</th><th>Client</th><th>Date</th><th>Statut</th><th class="num">Quantité</th><th class="num">Total (€)</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><a href="#DH-1043">DH-1043</a></td><td>Atelier du Parc</td><td>04/11/2026</td><td><span class="badge">Payée</span></td><td class="num">15</td><td class="num">150,00</td></tr>
+      <tr><td><a href="#DH-1042">DH-1042</a></td><td>Comptoir des Amis</td><td>03/11/2026</td><td><span class="badge info">Expédiée</span></td><td class="num">980</td><td class="num">980,00</td></tr>
+      <tr><td><a href="#DH-1041">DH-1041</a></td><td>Boutique des Halles</td><td>03/11/2026</td><td><span class="badge info">En attente</span></td><td class="num">12</td><td class="num">12,00</td></tr>
+      <tr><td><a href="#DH-1040">DH-1040</a></td><td>Maison des Fleurs</td><td>02/11/2026</td><td><span class="badge">Payée</span></td><td class="num">240</td><td class="num">432,00</td></tr>
+    </tbody>
+  </table>
+  <div class="barre">
+    <span class="muted">1–25 sur 1&#8239;284</span>
+    <span class="spacer"></span>
+    <select aria-label="Lignes par page :"><option>25 par page</option><option>50 par page</option><option>100 par page</option></select>
+    <button class="btn" type="button" aria-label="Aller à la page précédente">‹</button><button class="btn" type="button" aria-label="Aller à la page suivante">›</button>
+  </div>
+</main>
+</body>
+</html>
