@@ -392,7 +392,9 @@ Test đơn vị cho thấy công cụ đúng. Chúng không cho thấy agent d�
 | 12 màn hình, mỗi bên ba trang cho mỗi màn hình, chấm mù, Claude Sonnet 5.5, skill 0.7.0 (tháng 12 năm 2026) | 27% | 60% |
 | Ba loại chứng từ in, cùng phương pháp, skill 0.7.1 | 23% | 49% |
 | Điểm audit của chính skill trên 12 màn hình, trung vị | 73 | 90 |
-<!-- round-2 -->
+| Bảy màn hình, mỗi bên một trang cho mỗi màn hình, chấm mù, Claude Sonnet 5.6, skill trên `main` sau bản 0.8.0 (tháng 12 năm 2026) | 63% | 83% |
+
+Bảy màn hình ở dòng cuối là lần đo mới nhất và cũng nhỏ nhất. Bốn màn hình trong số đó đã được dùng để cải thiện skill. Ở ba màn hình còn lại, kết quả là 60% khi không có skill và 80% khi có skill.
 
 Chi tiết, giới hạn và các lần đo cũ hơn có trong [results.md](results.md). Khi đọc các con số này cần nhớ ba giới hạn: mẫu nhỏ, các trang do một họ mô hình dựng, và người chấm cũng là agent.
 
