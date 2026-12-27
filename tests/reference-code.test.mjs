@@ -83,6 +83,38 @@ before(async () => {
 });
 after(() => browser?.close());
 
+// ------------------------------------------------------------------ icons.md
+
+test('Icons: a sprite takes no room on a page without CSS, and its icons are outlines', async () => {
+  const page = await browser.newPage({ viewport: { width: 400, height: 300 } });
+  const example = block('icons.md', '<symbol id="i-plus"');
+  const sprite = (html) => /<svg[^>]*>\s*<symbol[\s\S]*?<\/svg>/.exec(html)[0];
+  const sprites = { 'icons.md': sprite(example) };
+  for (const name of ['list', 'detail', 'form']) sprites[`${name}.html`] = sprite(readFileSync(join(ROOT, `skills/enterprise-admin-ui/assets/templates/${name}.html`), 'utf8'));
+  for (const [name, html] of Object.entries(sprites)) {
+    await page.setContent(`<style>body { margin: 0 }</style>${html}<p id="after" style="margin: 0">Orders</p>`);
+    assert.equal(await page.evaluate(() => document.getElementById('after').getBoundingClientRect().top), 0, `${name}: the sprite pushes the page down`);
+  }
+
+  // A closed shape shows the difference: an outline is white in the middle, a filled one is black.
+  const middle = async (symbol, css = '') => {
+    await page.setContent(`<style>body { margin: 0; background: #fff } #icon { width: 96px; height: 96px; display: block } ${css}</style><svg style="display: none">${symbol}</svg><svg id="icon"><use href="#i-box"/></svg>`);
+    const shot = (await page.locator('#icon').screenshot()).toString('base64');
+    return page.evaluate(async (src) => {
+      const image = new Image(); image.src = src; await image.decode();
+      const canvas = document.createElement('canvas').getContext('2d'); canvas.drawImage(image, 0, 0);
+      return canvas.getImageData(48, 48, 1, 1).data[0];
+    }, `data:image/png;base64,${shot}`);
+  };
+  const box = '<rect x="3" y="3" width="18" height="18"/>';
+  const [open] = /<symbol id="i-plus"[^>]*>/.exec(example);
+  const [, css] = /`(svg:has\(> use\) \{[^`]+\})`/.exec(readFileSync(join(ROOT, 'skills/enterprise-admin-ui/references/icons.md'), 'utf8'));
+  assert.equal(await middle(`<symbol id="i-box" viewBox="0 0 24 24">${box}</symbol>`), 0, 'a symbol without line attributes is a black shape');
+  assert.equal(await middle(`${open.replace('i-plus', 'i-box')}${box}</symbol>`), 255, 'the attributes on the symbol');
+  assert.equal(await middle(`<symbol id="i-box" viewBox="0 0 24 24">${box}</symbol>`, css), 255, 'the rule in CSS');
+  await page.close();
+});
+
 // ------------------------------------------------------------------ reports-print.md
 
 test('Print: DRAFT and CANCELLED are on every page, and the page breaks match the issued copy', async () => {
