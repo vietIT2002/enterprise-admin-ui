@@ -8,6 +8,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { chromium } from 'playwright';
 import { AUDIT, RULES, loadFixtures } from './fixture-pages.mjs';
+import { formatText } from '../skills/enterprise-admin-ui/scripts/audit-cli.mjs';
 
 // Audits a small page given as the HTML of its <main>.
 async function auditHtml(main, pageType = null, head = '') {
@@ -279,7 +280,9 @@ test('the sample report in docs/audit.md is what the audit says about that page'
   try {
     await page.goto(new URL(`../${name}`, import.meta.url).href);
     await page.addScriptTag({ path: AUDIT });
-    assert.equal(await page.evaluate(() => enterpriseAdminAudit({ pageType: 'form' }).summary), sample);
+    const result = await page.evaluate(() => enterpriseAdminAudit({ pageType: 'form' }));
+    // The docs show the CLI's report, not only audit.js's summary (the CLI includes the measured viewport).
+    assert.equal(formatText([{ target: name, result }], 'form'), `${name}  (pageType: form)\n${sample}`);
   } finally {
     await page.close();
   }

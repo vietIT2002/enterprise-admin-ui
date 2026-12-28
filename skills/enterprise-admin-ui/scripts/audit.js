@@ -17,6 +17,9 @@
 
   const VERSION = '0.9.0';
   const WEIGHTS = { error: 10, warn: 4 };
+  // At the sidebar-collapse breakpoint, a reflowed header and table can take more vertical space.
+  // Keep all readability, accessibility and numeric/row-height measurements at every width.
+  const DESKTOP_DENSITY_RULES = ['table-row-two-line', 'table-above-fold'];
   const MAX_EXAMPLES = 5;
 
   // Every rule the audit measures, in report order. metrics.applicable has one entry per rule.
@@ -408,7 +411,8 @@
   function makeCtx(win, opts) {
     const doc = win.document;
     const styles = new Map();
-    const ctx = { win, doc, opts, metrics: {}, byRule: {}, applicable: {} };
+    const skippedRules = win.innerWidth < 1024 ? DESKTOP_DENSITY_RULES.slice() : [];
+    const ctx = { win, doc, opts, metrics: {}, byRule: {}, applicable: {}, skippedRules };
     ctx.style = (el) => {
       let s = styles.get(el);
       if (!s) {
@@ -890,6 +894,7 @@
     ctx.metrics.firstTableTop = Math.round(top);
     // Forms, record pages, dashboards and settings put tables below the fold on purpose.
     if (ctx.opts.pageType && ctx.opts.pageType !== 'list') return;
+    if (ctx.skippedRules.includes('table-above-fold')) return;
     measured(ctx, 'table-above-fold', 1);
     if (top > ctx.win.innerHeight) {
       report(
@@ -1015,8 +1020,8 @@
     };
     const stacked = double + multi;
     measured(ctx, 'table-row-height', single + double);
-    measured(ctx, 'table-row-two-line', single + stacked);
-    if (stacked > 0 && stacked * 2 >= single + stacked) {
+    if (!ctx.skippedRules.includes('table-row-two-line')) measured(ctx, 'table-row-two-line', single + stacked);
+    if (!ctx.skippedRules.includes('table-row-two-line') && stacked > 0 && stacked * 2 >= single + stacked) {
       report(
         ctx,
         'table-row-two-line',
@@ -1541,6 +1546,7 @@
       version: VERSION,
       url: root.location ? root.location.href : null,
       viewport: { width: root.innerWidth, height: root.innerHeight },
+      skippedRules: ctx.skippedRules,
       options: opts,
       score,
       metrics: ctx.metrics,

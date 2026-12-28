@@ -6,7 +6,7 @@
  *   node audit-cli.mjs <url | file.html>... [--type <type>] [--states] [--checks [--disposable]
                      [--require <checks>] [--not-applicable <checks>]]
                      [--cookie <name=value> | --cookie-file <path> | --cookie-env <name>] [--expect-text <text>]
-                     [--format text|json|markdown|github] [--strict] [--browser <path>] [--no-sandbox]
+                     [--format text|json|markdown|github] [--strict] [--viewport <WxH>] [--browser <path>] [--no-sandbox]
  *   node audit-cli.mjs --consistency <url | file.html> <url | file.html>...
                      [--cookie <name=value> | --cookie-file <path> | --cookie-env <name>] [--expect-text <text>]
                      [--format text|json|markdown|github] [--browser <path>] [--no-sandbox]
@@ -19,7 +19,7 @@
  * only with --disposable, which says the page's data is mock data or a test copy that may change; even then it blocks
  * the requests that click sends with a method other than GET, HEAD or OPTIONS.
  *
- * Each page opens the way the enterprise-admin-ui benchmark opens it: a light colour scheme on a 1440×900 screen, then
+ * Each page opens in a light colour scheme, by default at the benchmark's 1440×900 viewport (or --viewport WxH), then
  * load, network idle for 500 ms (at most 15 s), and the benchmark's settle (no DOM change for 800 ms, loading skeletons
  * gone, fonts loaded, animations finished, scrolled to the top; at most 8 s) before the audit runs. Dialogs are
  * dismissed, and a page that stops responding is reported instead of waited for. The browser is driven over the
@@ -56,6 +56,16 @@ export const FORMATS = Object.freeze(['text', 'json', 'markdown', 'github']);
 // answers slowly at every step could otherwise keep a run going for minutes.
 const DEFAULT_PAGE_TIMEOUT_S = 90;
 const TIMEOUT_USAGE = `--timeout takes a number of seconds, such as --timeout ${DEFAULT_PAGE_TIMEOUT_S}.`;
+const DEFAULT_VIEWPORT = Object.freeze({ width: 1440, height: 900 });
+const MAX_VIEWPORT_DIMENSION = 10000;
+const VIEWPORT_USAGE = '--viewport takes widthxheight in whole CSS pixels (1–10000 each), such as --viewport 390x844.';
+
+function viewportSize(value) {
+  if (value === undefined) return { ...DEFAULT_VIEWPORT };
+  const match = /^([1-9]\d*)x([1-9]\d*)$/.exec(value);
+  if (!match || match[0] !== value || match.slice(1).some((n) => Number(n) > MAX_VIEWPORT_DIMENSION)) throw new UsageError(VIEWPORT_USAGE);
+  return { width: Number(match[1]), height: Number(match[2]) };
+}
 
 export class UsageError extends Error {
   constructor(message) {
@@ -119,14 +129,20 @@ export function parseCli(argv, { env = process.env, readFile = (path) => readFil
         'cookie-env': { type: 'string', multiple: true },
         'expect-text': { type: 'string', multiple: true },
         timeout: { type: 'string' },
+        viewport: { type: 'string' },
         'no-sandbox': { type: 'boolean' },
         consistency: { type: 'boolean' },
         help: { type: 'boolean', short: 'h' },
       },
     });
   } catch (err) {
-    // parseArgs reads "--timeout -3" as a missing value; say what --timeout takes instead.
-    throw new UsageError(/--timeout/.test(err.message) ? TIMEOUT_USAGE : err.message);
+    // parseArgs can read a dash-prefixed value as a missing argument. Explain the expected value without hiding
+    // an actually unknown option (such as --viewport-width).
+    if (err.code === 'ERR_PARSE_ARGS_INVALID_OPTION_VALUE') {
+      if (/--timeout(?=['"\s])/.test(err.message)) throw new UsageError(TIMEOUT_USAGE);
+      if (/--viewport(?=['"\s])/.test(err.message)) throw new UsageError(VIEWPORT_USAGE);
+    }
+    throw new UsageError(err.message);
   }
   const { values, positionals } = parsed;
   const opts = {
@@ -142,12 +158,14 @@ export function parseCli(argv, { env = process.env, readFile = (path) => readFil
     cookies: values.cookie ?? [],
     expectText: values['expect-text'] ?? [],
     timeout: values.timeout === undefined ? DEFAULT_PAGE_TIMEOUT_S : Number(values.timeout),
+    viewport: values.viewport === undefined ? { ...DEFAULT_VIEWPORT } : null,
     browser: values.browser ?? null,
     noSandbox: Boolean(values['no-sandbox']),
     consistency: Boolean(values.consistency),
     help: Boolean(values.help),
   };
   if (opts.help) return opts;
+  opts.viewport = viewportSize(values.viewport);
   if (!FORMATS.includes(opts.format)) throw new UsageError(`Unknown --format "${opts.format}". Use one of: ${FORMATS.join(', ')}.`);
   for (const path of values['cookie-file'] ?? []) {
     let text;
@@ -172,6 +190,7 @@ export function parseCli(argv, { env = process.env, readFile = (path) => readFil
       ['--not-applicable', values['not-applicable'] !== undefined],
       ['--disposable', opts.disposable],
       ['--strict', opts.strict],
+      ['--viewport', values.viewport !== undefined],
     ];
     const flag = audits.find(([, given]) => given);
     if (flag) throw new UsageError(`--consistency compares the pages' patterns and audits nothing, so it takes no ${flag[0]}. Audit each page in a run of its own.`);
@@ -560,10 +579,19 @@ function stateLine(s) {
   return `✓ loading: ${d.placeholders} loading placeholder(s)`;
 }
 
+function viewportLines(result) {
+  if (!result?.viewport) return [];
+  const { width, height } = result.viewport;
+  const lines = [`Viewport: ${width}×${height}`];
+  if (result.skippedRules?.length) lines.push(`Skipped desktop-density rules: ${result.skippedRules.join(', ')}`);
+  return lines;
+}
+
 export function formatText(pages, pageType = null) {
   return pages
     .map((p) => {
       const lines = [`${p.target}  (pageType: ${pageType || 'none'})`, p.error ? `✗ Could not audit: ${p.error}` : p.result.summary];
+      lines.splice(1, 0, ...viewportLines(p.result));
       if (p.loadingPlaceholders > 0) {
         lines.push(`! Still loading after 8 s: ${p.loadingPlaceholders} loading placeholder(s) on the page, so the audit saw a loading state.`);
       }
@@ -602,7 +630,10 @@ const mdCell = (s) => String(s).replace(/\r?\n/g, ' ').replace(/\|/g, '\\|').rep
 
 // One table row per page, then what to fix on each page that has something to fix.
 export function formatMarkdown(pages, pageType = null) {
-  const lines = [`### Audit${pageType ? ` (${pageType})` : ''}`, '', '| | Page | Score | Errors | Warnings | States | Checks |', '|---|---|---|---|---|---|---|'];
+  const lines = [`### Audit${pageType ? ` (${pageType})` : ''}`, ''];
+  // All pages in this CLI run use the same viewport. Only describe a viewport that was actually measured.
+  for (const line of viewportLines(pages.find((p) => p.result?.viewport)?.result)) lines.push(line, '');
+  lines.push('| | Page | Score | Errors | Warnings | States | Checks |', '|---|---|---|---|---|---|---|');
   const details = [];
   for (const p of pages) {
     const problems = problemsOf(p);
@@ -874,7 +905,6 @@ const NETWORK_IDLE = { quietMs: 500, timeoutMs: 15000 };
 const SETTLE = { quietMs: 800, capMs: 8000 };
 const SETTLE_TIMEOUT_MS = SETTLE.capMs + 10000;
 const AUDIT_TIMEOUT_MS = 30000;
-const VIEWPORT = { width: 1440, height: 900 };
 const PROFILE_PREFIX = 'eaui-audit-';
 const STALE_PROFILE_MS = 24 * 3600 * 1000;
 
@@ -1928,7 +1958,7 @@ export function samePath(requested, final) {
 // cookies or expectText, the page must stay on url's path and hash route (else a Setup error: it redirected, e.g. to a
 // login page) and show every expectText once settled (else a Setup error: wrong user, role or page); nothing is graded
 // then.
-async function withPage(browser, url, { waitForPlaceholders = true, cookies = [], expectText = [] } = {}, work) {
+async function withPage(browser, url, { waitForPlaceholders = true, cookies = [], expectText = [], viewport = DEFAULT_VIEWPORT } = {}, work) {
   const { browserContextId } = await browser.send('Target.createBrowserContext');
   try {
     const { targetId } = await browser.send('Target.createTarget', { url: 'about:blank', browserContextId });
@@ -1979,7 +2009,7 @@ async function withPage(browser, url, { waitForPlaceholders = true, cookies = []
       await send('Page.enable');
       await send('Network.enable');
       await send('Runtime.enable');
-      await send('Emulation.setDeviceMetricsOverride', { ...VIEWPORT, deviceScaleFactor: 1, mobile: false, screenWidth: VIEWPORT.width, screenHeight: VIEWPORT.height });
+      await send('Emulation.setDeviceMetricsOverride', { ...viewport, deviceScaleFactor: 1, mobile: false, screenWidth: viewport.width, screenHeight: viewport.height });
       await send('Emulation.setEmulatedMedia', { media: '', features: MEDIA_FEATURES });
       await send('Emulation.setFocusEmulationEnabled', { enabled: true });
 
@@ -2185,8 +2215,8 @@ function confirmCheck(browser, url, who = {}) {
 // The five checks of CHECKS, in order, each tab under the same per-page time limit. A check that fails to run gets an error.
 // Only with disposable is the destructive action clicked; without it, confirm is unverified. A check declared not
 // applicable is not run at all (no tab, no click); every other result gets its status from withRequirement.
-async function behaviourChecks(limited, url, pageType, disposable, { require = [], notApplicable: declared = [], cookies = [], expectText = [] } = {}) {
-  const who = { cookies, expectText };
+async function behaviourChecks(limited, url, pageType, disposable, { require = [], notApplicable: declared = [], cookies = [], expectText = [], viewport = DEFAULT_VIEWPORT } = {}) {
+  const who = { cookies, expectText, viewport };
   const failed = failedCheck;
   const wrap = (check, result) => withRequirement(result, { required: require.includes(check) });
   const todo = CHECKS.filter((check) => !declared.includes(check));
@@ -2282,7 +2312,7 @@ const pagesFor = (targets, fields) =>
 // With states, each page that was audited is also opened with ?state=empty, error and loading; with checks, it gets the
 // behaviour checks. Each page, state and check tab gets at most timeoutS; one that takes longer may have hung the
 // browser, so it is stopped and a new one started.
-export async function auditTargets(targets, { pageType = null, browser: executable, states = false, checks = false, require = [], notApplicable = [], disposable = false, cookies = [], expectText = [], timeoutS = DEFAULT_PAGE_TIMEOUT_S, startTimeoutMs, sandbox = sandboxBlocked() === null }) {
+export async function auditTargets(targets, { pageType = null, browser: executable, states = false, checks = false, require = [], notApplicable = [], disposable = false, cookies = [], expectText = [], timeoutS = DEFAULT_PAGE_TIMEOUT_S, startTimeoutMs, viewport = DEFAULT_VIEWPORT, sandbox = sandboxBlocked() === null }) {
   const pages = pagesFor(targets, { result: null, states: null, checks: null });
   const todo = pages.filter((p) => !p.error);
   if (!todo.length) return pages;
@@ -2292,7 +2322,7 @@ export async function auditTargets(targets, { pageType = null, browser: executab
     for (const page of todo) {
       let base;
       try {
-        const audited = await limited((b) => auditPage(b, page.url, pageType, auditSource, { snapshot: states, cookies, expectText }));
+        const audited = await limited((b) => auditPage(b, page.url, pageType, auditSource, { snapshot: states, cookies, expectText, viewport }));
         base = audited.base;
         delete audited.base;
         Object.assign(page, audited);
@@ -2305,13 +2335,13 @@ export async function auditTargets(targets, { pageType = null, browser: executab
         for (const state of STATES) {
           const url = stateUrl(page.url, state);
           try {
-            page.states.push(await limited((b) => auditState(b, url, state, base, { cookies, expectText })));
+            page.states.push(await limited((b) => auditState(b, url, state, base, { cookies, expectText, viewport })));
           } catch (err) {
             page.states.push({ state, url, ok: false, problems: [], details: {}, error: err.message, status: 'error' });
           }
         }
       }
-      if (checks) page.checks = await behaviourChecks(limited, page.url, pageType, disposable, { require, notApplicable, cookies, expectText });
+      if (checks) page.checks = await behaviourChecks(limited, page.url, pageType, disposable, { require, notApplicable, cookies, expectText, viewport });
     }
   } finally {
     await close();
@@ -2346,16 +2376,18 @@ export async function consistencyTargets(targets, { browser: executable, cookies
 
 // ------------------------------------------------------------------ command line
 
-const HELP = `Usage: node audit-cli.mjs <url | file.html>... [--type <type>] [--states] [--checks [--disposable] [--require <checks>] [--not-applicable <checks>]] [--cookie <name=value> | --cookie-file <path> | --cookie-env <name>] [--expect-text <text>] [--format ${FORMATS.join('|')}] [--strict] [--browser <path>] [--no-sandbox]
+const HELP = `Usage: node audit-cli.mjs <url | file.html>... [--type <type>] [--states] [--checks [--disposable] [--require <checks>] [--not-applicable <checks>]] [--cookie <name=value> | --cookie-file <path> | --cookie-env <name>] [--expect-text <text>] [--format ${FORMATS.join('|')}] [--strict] [--viewport <WxH>] [--browser <path>] [--no-sandbox]
        node audit-cli.mjs --consistency <url | file.html> <url | file.html>... [--cookie <name=value> | --cookie-file <path> | --cookie-env <name>] [--expect-text <text>] [--format ${FORMATS.join('|')}] [--browser <path>] [--no-sandbox]
 
-Audits each page with enterprise-admin-ui's audit.js in a headless Chrome, Edge or Chromium at 1440×900.
+Audits each page with enterprise-admin-ui's audit.js in a headless Chrome, Edge or Chromium. Default viewport: 1440×900.
 
   <url | file.html>  an http(s) URL, such as a running dev server, or a local HTML file
   --type <type>      the page type: ${PAGE_TYPES.join(', ')}
   --format <name>    text (default); json, the full results (also --json); markdown, tables for a pull request comment;
                      github, which adds annotations and writes the job summary when GITHUB_STEP_SUMMARY is set
   --strict           exit 1 on warnings too
+  --viewport <WxH>   viewport in whole CSS pixels (1–10000 each), such as 390x844 or 320x180; default 1440x900.
+                     Below 1024px wide, desktop table-density rules are skipped and named in the report.
   --states           also open the page with ?state=empty, ?state=error and ?state=loading and check each state:
                      a changed page; empty: no data rows and an action of its own; error: a role="alert" message
                      and Retry; loading: a skeleton. For pages with mock data, as SKILL.md asks
@@ -2445,7 +2477,7 @@ export async function main(argv = process.argv.slice(2)) {
   try {
     const sandbox = !opts.noSandbox && sandboxBlocked() === null;
     if (opts.consistency) report = await consistencyTargets(opts.targets, { browser: executable, cookies: opts.cookies, expectText: opts.expectText, timeoutS: opts.timeout, sandbox });
-    else pages = await auditTargets(opts.targets, { pageType: opts.pageType, browser: executable, states: opts.states, checks: opts.checks, require: opts.require, notApplicable: opts.notApplicable, disposable: opts.disposable, cookies: opts.cookies, expectText: opts.expectText, timeoutS: opts.timeout, sandbox });
+    else pages = await auditTargets(opts.targets, { pageType: opts.pageType, browser: executable, states: opts.states, checks: opts.checks, require: opts.require, notApplicable: opts.notApplicable, disposable: opts.disposable, cookies: opts.cookies, expectText: opts.expectText, timeoutS: opts.timeout, viewport: opts.viewport, sandbox });
   } catch (err) {
     process.stderr.write(err.message + '\n');
     return 2;
