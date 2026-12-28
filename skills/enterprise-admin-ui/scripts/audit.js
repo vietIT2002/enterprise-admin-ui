@@ -76,7 +76,7 @@
 
   // A control that goes to the next page: "Next", "Next ›", "Go to next page", "Trang sau", "Kế tiếp", "›". Arrow glyphs
   // around the words are ignored. "Next step" is not one.
-  const NEXT_RE = /^(?:(?:go to )?next(?: page)?|(?:(?:tới|đến) )?(?:trang )?(?:sau|(?:kế )?tiếp(?: theo)?)|nächste(?: seite)?|weiter|(?:page )?suivante?|(?:página )?seguinte|próxim[ao](?: página)?|sonraki(?: sayfa)?|下一[页頁]|次(?:へ|のページ(?:へ)?)|다음(?: 페이지)?)$/iu;
+  const NEXT_RE = /^(?:(?:go to )?next(?: page)?|(?:(?:tới|đến) )?(?:trang )?(?:sau|(?:kế )?tiếp(?: theo)?)|nächste(?: seite)?|weiter|(?:page )?suivante?|aller à la page suivante|(?:página )?seguinte|próxim[ao](?: página)?|sonraki(?: sayfa)?|下一[页頁]|次(?:へ|のページ(?:へ)?)|다음(?: 페이지)?)$/iu;
   function isNextPageName(name) {
     const s = String(name || '').trim();
     if (/^[›»→>]$/.test(s)) return true;

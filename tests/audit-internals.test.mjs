@@ -171,12 +171,12 @@ test('hasRangeOrTotal: range and total text in English and Vietnamese', () => {
 
 test('isNextPageName: next-page controls', () => {
   for (const name of ['Next', 'Next page', 'Go to next page', 'Next Page', 'Sau', 'Trang sau', 'TRANG SAU', 'Tiếp', 'Tiếp theo', '›', '»', '→', 'Next ›', 'Next →', 'Next »', 'Sau ›', 'Tiếp »', '› ', 'Kế tiếp', 'Trang kế tiếp', 'Tới trang tiếp theo']) assert.equal(t.isNextPageName(name), true, name);
-  for (const name of ['Next step', 'Continue', 'Save', 'Sau đó', '']) assert.equal(t.isNextPageName(name), false, name);
+  for (const name of ['Next step', 'Continue', 'Save', 'Sau đó', 'Étape suivante', 'Aller à la page précédente', 'Aller à la page suivante du dossier', '']) assert.equal(t.isNextPageName(name), false, name);
 });
 
 test('isLoadMoreName: load-more controls', () => {
   for (const name of ['Load more', 'Show more', 'View more', 'Xem thêm', 'Xem Thêm', 'XEM THÊM', 'Tải thêm', 'Load more (10)', 'Load 20 more', 'Show 10 more', 'Xem thêm 10']) assert.equal(t.isLoadMoreName(name), true, name);
-  for (const name of ['More filters', 'More actions', 'Load', 'Show more filters', 'View more details', 'See more activity', 'Show more columns', '']) assert.equal(t.isLoadMoreName(name), false, name);
+  for (const name of ['More filters', 'More actions', 'Load', 'Show more filters', 'View more details', 'See more activity', 'Show more columns', 'Afficher plus de filtres', '']) assert.equal(t.isLoadMoreName(name), false, name);
 });
 
 test('isPageSizeLabel: page-size labels and options', () => {
@@ -192,7 +192,7 @@ test('isPageSizeText: explicit page-size wording only', () => {
 // One pager per locale profile in references/data-formatting.md, as people write it there.
 const PAGERS = {
   'de-DE': { total: ['1–25 von 128', '1 bis 25 von 128 Einträgen', '25 von 128 Bestellungen', 'Insgesamt 128'], position: ['Seite 1 von 12', 'Seite 1 von 12 Weiter', '1 von 12 Seiten'], next: ['Weiter', 'Nächste Seite', 'Nächste ›'], more: ['Mehr laden', 'Mehr anzeigen'], size: ['Zeilen pro Seite', '25 / Seite'] },
-  'fr-FR': { total: ['1–25 sur 128', '1 à 25 sur 1 284', '25 sur 128 commandes', '128 résultats'], position: ['Page 1 sur 12', 'Page 1 sur 12 Suivant', '1 sur 12 pages'], next: ['Suivant', 'Page suivante', 'Suivante »'], more: ['Charger plus', 'Afficher plus (10)'], size: ['Lignes par page', '25 par page'] },
+  'fr-FR': { total: ['1–25 sur 128', '1 à 25 sur 1 284', '25 sur 128 commandes', '128 résultats'], position: ['Page 1 sur 12', 'Page 1 sur 12 Suivant', '1 sur 12 pages'], next: ['Suivant', 'Page suivante', 'Suivante »', 'Aller à la page suivante'], more: ['Charger plus', 'Afficher plus (10)'], size: ['Lignes par page', '25 par page'] },
   'pt-BR': { total: ['1–25 de 128', '1 a 25 de 128 pedidos', '25 de 128 pedidos', 'Total de 128'], position: ['Página 1 de 12', 'Página 1 de 12 Próxima', '1 de 12 páginas'], next: ['Próxima', 'Próxima página', 'Seguinte'], more: ['Carregar mais', 'Ver mais'], size: ['Linhas por página', '25 / página'] },
   'tr-TR': { total: ['128 kayıttan 1–25', '1–25 / 128', 'Toplam 128'], position: ['Sayfa 1 / 12', '1 / 12 sayfa'], next: ['Sonraki', 'Sonraki sayfa ›'], more: ['Daha fazla göster', 'Daha fazla yükle'], size: ['Sayfa başına satır', '25 / sayfa'] },
   'zh-CN': { total: ['第 1–25 条，共 128 条', '共 1,284 条', '共128条记录'], position: ['第 1 页，共 12 页', '共 12 页', '每页 25 条'], next: ['下一页', '下一页 ›'], more: ['加载更多', '查看更多'], size: ['每页 25 条', '25 条/页', '每页行数'] },
