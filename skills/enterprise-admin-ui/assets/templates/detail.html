@@ -207,7 +207,12 @@
   document.querySelectorAll('.cur').forEach((e) => (e.textContent = CURRENCY));
 
   // Mock data. Replace with the real record.
-  const order = { date: '2026-11-04T09:12:00', due: '2026-12-04T00:00:00', vatRate: 0.1 };
+  const today = startOfDay(new Date());
+  function daysFromToday(numberOfDays, hours = 0, mins = 0){
+    return new Date(today.getFullYear(), today.getMonth(), today.getDate() + numberOfDays, hours, mins);
+  }
+  const order = { date: daysFromToday(-2, 9, 12), due: daysFromToday(28), vatRate: 0.1 };
+  
   let lines = [
     { product: 'Steel shelf 120 cm', code: 'SH-120', qty: 12, price: 89.5 },
     { product: 'Pallet jack 2.5 t', code: 'PJ-25', qty: 2, price: 420 },
@@ -250,13 +255,26 @@
     if (inside) (beforeToast?.offsetParent ? beforeToast : document.querySelector('h1')).focus();
   }
   $('toast').addEventListener('focusin', (e) => { if (!$('toast').contains(e.relatedTarget)) beforeToast = e.relatedTarget; });
+  
+  function startOfDay(day){
+    return new Date(day.getFullYear(), day.getMonth(), day.getDate())
+  };
+
+  function fmtDue(iso){
+    const MILLISECONDS_PER_DAY = 86400000;
+    const days = Math.round((startOfDay(new Date(iso)) - startOfDay(new Date())) / MILLISECONDS_PER_DAY);
+    if (days === 0) return 'due today';
+    if (days > 0) return `in ${days} day${days === 1 ? '' : 's'}`;
+    const overdue = -days;
+    return `${overdue} day${overdue === 1 ? '' : 's'} overdue`;
+  };
 
   function render() {
     const subtotal = lines.reduce((s, l) => s + l.qty * l.price, 0);
     const vat = Math.round(subtotal * order.vatRate * 100) / 100;
     $('kf-date').textContent = fmtDate(order.date);
     $('kf-total').textContent = `${fmtAmount(subtotal + vat)} ${CURRENCY}`;
-    $('due').textContent = `${fmtDate(order.due)} · in 28 days`;
+    $('due').textContent = `${fmtDate(order.due)} · ${fmtDue(order.due)}`;
     fill($('lines'), lines.map((l) => `<tr class="h-10 border-b border-slate-200"><td class="max-w-72 truncate px-3" title="${esc(l.product)}">${esc(l.product)}</td><td class="px-3">${esc(l.code)}</td><td class="tnum px-3 text-right">${fmtNumber(l.qty)}</td><td class="tnum px-3 text-right">${fmtAmount(l.price)}</td><td class="tnum px-3 text-right">${fmtAmount(l.qty * l.price)}</td></tr>`).join(''));
     fill($('totals'), [['Subtotal', subtotal], [`VAT ${fmtNumber(order.vatRate, { style: 'percent', maximumFractionDigits: 2 })}`, vat], ['Total', subtotal + vat]].map(([k, v], i) => `<tr class="h-8 ${i === 2 ? 'font-semibold text-slate-900' : ''}"><th scope="row" colspan="4" class="px-3 text-right font-normal ${i === 2 ? 'font-semibold' : ''}">${k}</th><td class="tnum px-3 text-right">${fmtAmount(v)}</td></tr>`).join(''));
     fill($('activity'), activity.map((a) => `<li><p><span class="font-medium">${esc(a.who)}</span> ${esc(a.what)}</p><p class="tnum text-slate-600"><time datetime="${esc(a.at)}">${fmtDateTime(a.at)}</time></p></li>`).join(''));
