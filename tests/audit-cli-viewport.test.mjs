@@ -6,8 +6,8 @@ import { html, run } from './helpers/audit-cli.mjs';
 
 const readable = '<h1>Customers</h1><p>Find the current customer’s last order and choose a new delivery address.</p>';
 const responsive = html(readable, '@media(max-width:767px){p{font-size:9px;color:#cbd5e1}}');
-// Wide tables remain subject to numeric/alignment/height and accessibility checks. Here only
-// the desktop density rules should be skipped when the rows grow and the page header wraps.
+// Wide tables remain subject to density, numeric/alignment/height and accessibility checks. Only the table
+// placement rule should be skipped when the rows grow and the page header wraps.
 const density = html('<h1>Orders</h1><div style="height:1000px"></div><table><thead><tr><th>Product</th><th>Customer</th></tr></thead><tbody><tr><td>Paper<br>Office</td><td>Lan</td></tr><tr><td>Ink<br>Studio</td><td>Minh</td></tr></tbody></table>',
   'table{border-collapse:collapse}td,th{height:40px;line-height:20px;text-align:left;padding:0 8px}');
 const states = html('<h1>Orders</h1><div id="slot"></div><script>const state = new URLSearchParams(location.search).get("state"); if(innerWidth===390 && state==="empty") slot.innerHTML="<p>No orders</p><button>Add order</button>"; else if(innerWidth===390 && state==="error") slot.innerHTML="<p role=alert>Could not load orders</p><button>Retry</button>"; else if(innerWidth===390 && state==="loading") slot.innerHTML="<div aria-busy=true>Loading orders</div>"; else slot.innerHTML="<table><tbody><tr><td>Paper</td><td>Lan</td></tr></tbody></table>";</script>',
@@ -45,11 +45,11 @@ test('a phone width actually activates the small-screen CSS; default stays 1440�
   assert.ok(rules.includes('text-contrast'), phone.page.result.summary);
 });
 
-test('only desktop density rules are skipped at widths below 1024; all text/markdown reports name it', async () => {
-  const skipped = ['table-row-two-line', 'table-above-fold'];
+test('only desktop table placement is skipped below 1024; every report names it once', async () => {
+  const skipped = ['table-above-fold'];
   const desktop = await resultFor('/density', ['--type', 'list', '--viewport', '1024x900']);
   assert.deepEqual(desktop.page.result.skippedRules, []);
-  for (const rule of skipped) assert.ok(desktop.page.result.violations.some((v) => v.rule === rule), desktop.page.result.summary);
+  for (const rule of ['table-row-two-line', ...skipped]) assert.ok(desktop.page.result.violations.some((v) => v.rule === rule), desktop.page.result.summary);
   const tablet = await resultFor('/density', ['--type', 'list', '--viewport', '800x700']);
   assert.deepEqual(tablet.page.result.viewport, { width: 800, height: 700 });
   assert.deepEqual(tablet.page.result.skippedRules, skipped);
@@ -58,12 +58,14 @@ test('only desktop density rules are skipped at widths below 1024; all text/mark
     assert.ok(!tablet.page.result.violations.some((v) => v.rule === rule));
   }
   assert.ok(tablet.page.result.metrics.applicable['table-row-height'] > 0, 'row height still measured');
+  assert.equal(tablet.page.result.metrics.applicable['table-row-two-line'], 2);
+  assert.ok(tablet.page.result.violations.some((v) => v.rule === 'table-row-two-line'), tablet.page.result.summary);
   const justBelow = await resultFor('/density', ['--type', 'list', '--viewport', '1023x900']);
   assert.deepEqual(justBelow.page.result.skippedRules, skipped);
   for (const format of ['text', 'markdown', 'github']) {
     const report = await run([base + '/density', '--type', 'list', '--viewport', '320x180', '--format', format]);
     assert.match(report.stdout, /320×180/, report.output);
-    assert.match(report.stdout, /Skipped.*table-row-two-line.*table-above-fold/i, report.output);
+    assert.deepEqual(report.stdout.match(/Skipped desktop-density rules: [^\n]+/g), ['Skipped desktop-density rules: table-above-fold'], report.output);
   }
 });
 

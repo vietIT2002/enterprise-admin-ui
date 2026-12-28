@@ -14,7 +14,7 @@ node <skill folder>/scripts/audit-cli.mjs http://localhost:3000/orders --type li
 - The target can be a URL or an HTML file. A relative file path is read from the folder you run the command in.
 - `--type` names the page type: `list`, `detail`, `form`, `dashboard`, `settings`, `wizard`, `report`, `document`, `calendar`, `board` or `tree`.
 - The CLI opens the page at 1440×900 by default in an installed Chrome, Edge or Chromium and prints a score from 0 to 100. Use `--viewport 390x844` (or `--viewport 320x180` to check narrow and short reflow). Width and height are whole CSS pixels, from 1 to 10000 each, and the chosen viewport is used for every page, state and behaviour check in the run.
-- Below 1024 px wide, `table-row-two-line` and `table-above-fold` are skipped: a reflowed header and narrower table may need more vertical space than on a desktop. The report names the skipped rules; contrast, text size, numeric alignment, row height, target sizes, field names and other rules remain checked. This changes the scope of the score: compare two results at the same viewport. It does not emulate a touch device or certify the manual reflow checklist.
+- Below 1024 px wide, only `table-above-fold` is skipped: a reflowed header may need more vertical space than on a desktop. The report (including the direct audit summary) names the skipped rule. Contrast, text size, numeric alignment, multi-line cells, target sizes, field names and other rules remain checked; row height is still measured for rows whose cells stay side by side, not for rows reflowed into cards with stacked cells. This changes the scope of the score: compare two results at the same viewport. It does not emulate a touch device or certify the manual reflow checklist.
 - It exits with 1 on an ✗ error, a failed state or a failed check, so an agent or a CI job can act on it. It exits with 2 when a page, state or check could not run. A target that is not an HTML page, a page that shows nothing and a page without its stylesheet count as not run: nothing useful can be measured on them, so they get no score.
 
 `--format markdown` prints a table for a pull request comment, `--format json` (or `--json`) prints data for a script, and `--format github` adds annotations and a job summary on GitHub Actions.
@@ -195,7 +195,7 @@ A rule can be wrong about your page. If so, please [report it](https://github.co
 ### Tables
 
 #### table-row-height
-✗ A row with one line of text is 32 to 48 px high, and a row with two lines at most 64 px. Lower rows are hard to click and to follow, and higher ones show too few records. Set the height once for the table: 40 px, or 32 px for a compact view. A row without a record, such as "No orders match" or the spacer of a virtual list, is left out.
+✗ A row with one line of text is 32 to 48 px high, and a row with two lines at most 64 px. Lower rows are hard to click and to follow, and higher ones show too few records. Set the height once for the table: 40 px, or 32 px for a compact view. A row without a record, such as "No orders match" or the spacer of a virtual list, is left out. Below 1024 px, a record whose visible cells are stacked vertically into a card is also left out of the row-height rule, but not the other table checks.
 
 #### table-row-two-line
 ! At least half of the rows stack two or more lines in a cell, so the screen shows about half as many records. Move the second line into its own column or to the detail page. A few rows with two lines are fine.

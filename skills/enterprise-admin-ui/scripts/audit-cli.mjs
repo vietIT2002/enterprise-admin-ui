@@ -579,11 +579,11 @@ function stateLine(s) {
   return `✓ loading: ${d.placeholders} loading placeholder(s)`;
 }
 
-function viewportLines(result) {
+function viewportLines(result, { includeSkippedRules = true } = {}) {
   if (!result?.viewport) return [];
   const { width, height } = result.viewport;
   const lines = [`Viewport: ${width}×${height}`];
-  if (result.skippedRules?.length) lines.push(`Skipped desktop-density rules: ${result.skippedRules.join(', ')}`);
+  if (includeSkippedRules && result.skippedRules?.length) lines.push(`Skipped desktop-density rules: ${result.skippedRules.join(', ')}`);
   return lines;
 }
 
@@ -591,7 +591,7 @@ export function formatText(pages, pageType = null) {
   return pages
     .map((p) => {
       const lines = [`${p.target}  (pageType: ${pageType || 'none'})`, p.error ? `✗ Could not audit: ${p.error}` : p.result.summary];
-      lines.splice(1, 0, ...viewportLines(p.result));
+      lines.splice(1, 0, ...viewportLines(p.result, { includeSkippedRules: false }));
       if (p.loadingPlaceholders > 0) {
         lines.push(`! Still loading after 8 s: ${p.loadingPlaceholders} loading placeholder(s) on the page, so the audit saw a loading state.`);
       }

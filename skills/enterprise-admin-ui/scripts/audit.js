@@ -17,9 +17,9 @@
 
   const VERSION = '0.9.0';
   const WEIGHTS = { error: 10, warn: 4 };
-  // At the sidebar-collapse breakpoint, a reflowed header and table can take more vertical space.
-  // Keep all readability, accessibility and numeric/row-height measurements at every width.
-  const DESKTOP_DENSITY_RULES = ['table-row-two-line', 'table-above-fold'];
+  // At the sidebar-collapse breakpoint, a reflowed header can take more vertical space.
+  // Keep cell readability, numeric and accessibility checks at every width.
+  const DESKTOP_DENSITY_RULES = ['table-above-fold'];
   const MAX_EXAMPLES = 5;
 
   // Every rule the audit measures, in report order. metrics.applicable has one entry per rule.
@@ -988,6 +988,17 @@
     return cells.some((c) => cellLines(ctx, c).length > 0 || Array.from(c.querySelectorAll('input, select, textarea, button, img, svg')).some((el) => ctx.visible(el)));
   }
 
+  // A narrow layout can turn a record into a card with its cells one below another.
+  // Use rendered cell geometry, not the tag or display value: table, flex and grid
+  // rows that still have side-by-side cells must keep the normal row-height check.
+  function hasStackedCells(ctx, cells) {
+    if (ctx.win.innerWidth >= 1024) return false;
+    const boxes = cells.filter((cell) => ctx.visible(cell)).map((cell) => cell.getBoundingClientRect());
+    return boxes.some((a, i) => boxes.slice(i + 1).some((b) =>
+      Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 &&
+      (a.bottom <= b.top + 1 || b.bottom <= a.top + 1)));
+  }
+
   function checkTables(ctx) {
     const rows = ctx.rows().filter((r) => holdsRecord(ctx, r));
     const rowMsg = 'Table rows: single-line 32–48px (40px default, 32px compact); two-line rows at most 64px';
@@ -1000,15 +1011,14 @@
       const h = row.getBoundingClientRect().height;
       const lines = cells.reduce((m, c) => Math.max(m, cellLines(ctx, c).length), 0);
       if (lines >= 2) firstStacked = firstStacked || row;
-      if (lines <= 1) {
-        single++;
+      if (lines <= 1) single++;
+      else if (lines === 2) double++;
+      else multi++;
+      if (lines <= 2 && !hasStackedCells(ctx, cells)) {
         heights.push(h);
-        if (h < 31.5 || h > 48.5) report(ctx, 'table-row-height', 'error', rowMsg, row, round(h) + 'px single-line', '32–48px');
-      } else if (lines === 2) {
-        double++;
-        heights.push(h);
-        if (h > 64.5) report(ctx, 'table-row-height', 'error', rowMsg, row, round(h) + 'px two-line', '≤64px');
-      } else multi++;
+        if (lines <= 1 && (h < 31.5 || h > 48.5)) report(ctx, 'table-row-height', 'error', rowMsg, row, round(h) + 'px single-line', '32–48px');
+        if (lines === 2 && h > 64.5) report(ctx, 'table-row-height', 'error', rowMsg, row, round(h) + 'px two-line', '≤64px');
+      }
     }
     ctx.metrics.rows = {
       single,
@@ -1019,9 +1029,9 @@
       maxHeight: heights.length ? round(Math.max(...heights)) : null,
     };
     const stacked = double + multi;
-    measured(ctx, 'table-row-height', single + double);
-    if (!ctx.skippedRules.includes('table-row-two-line')) measured(ctx, 'table-row-two-line', single + stacked);
-    if (!ctx.skippedRules.includes('table-row-two-line') && stacked > 0 && stacked * 2 >= single + stacked) {
+    measured(ctx, 'table-row-height', heights.length);
+    measured(ctx, 'table-row-two-line', single + stacked);
+    if (stacked > 0 && stacked * 2 >= single + stacked) {
       report(
         ctx,
         'table-row-two-line',
@@ -1522,14 +1532,15 @@
 
   // ------------------------------------------------------------------ entry point
 
-  function summarize(score, violations) {
-    if (!violations.length) return 'Score 100/100 — no measurable violations. Still walk the manual checklist in SKILL.md.';
-    const lines = ['Score ' + score + '/100 — ' + violations.length + ' rule(s) violated:'];
+  function summarize(score, violations, skippedRules) {
+    const lines = [violations.length ? 'Score ' + score + '/100 — ' + violations.length + ' rule(s) violated:'
+      : 'Score 100/100 — no measurable violations. Still walk the manual checklist in SKILL.md.'];
     for (const v of violations) {
       const ex = v.examples[0];
       const where = ex ? ' — e.g. ' + (ex.selector || 'page') + ': ' + ex.actual + ' (expected ' + ex.expected + ')' : '';
       lines.push((v.severity === 'error' ? '✗ ' : '! ') + v.rule + ' ×' + v.count + ': ' + v.message + where);
     }
+    if (skippedRules.length) lines.push('Skipped desktop-density rules: ' + skippedRules.join(', '));
     return lines.join('\n');
   }
 
@@ -1551,7 +1562,7 @@
       score,
       metrics: ctx.metrics,
       violations,
-      summary: summarize(score, violations),
+      summary: summarize(score, violations, ctx.skippedRules),
     };
   }
 
