@@ -43,9 +43,22 @@ test('PAGE_TYPES lists the 11 page types in order', () => {
 });
 
 test('parseCli: targets and flags', () => {
-  assert.deepEqual(parseCli(['a.html', '--type', 'list']), { targets: ['a.html'], pageType: 'list', format: 'text', strict: false, states: false, checks: false, require: [], notApplicable: [], disposable: false, cookies: [], expectText: [], timeout: 90, browser: null, noSandbox: false, consistency: false, help: false });
+  assert.deepEqual(parseCli(['a.html', '--type', 'list']), { targets: ['a.html'], pageType: 'list', format: 'text', strict: false, states: false, checks: false, require: [], notApplicable: [], disposable: false, cookies: [], expectText: [], timeout: 90, viewport: { width: 1440, height: 900 }, browser: null, noSandbox: false, consistency: false, help: false });
   const all = parseCli(['--json', '--strict', '--states', '--checks', '--disposable', '--timeout', '120', '--browser', '/x/chrome', '--no-sandbox', 'a', 'b']);
-  assert.deepEqual(all, { targets: ['a', 'b'], pageType: null, format: 'json', strict: true, states: true, checks: true, require: [], notApplicable: [], disposable: true, cookies: [], expectText: [], timeout: 120, browser: '/x/chrome', noSandbox: true, consistency: false, help: false });
+  assert.deepEqual(all, { targets: ['a', 'b'], pageType: null, format: 'json', strict: true, states: true, checks: true, require: [], notApplicable: [], disposable: true, cookies: [], expectText: [], timeout: 120, viewport: { width: 1440, height: 900 }, browser: '/x/chrome', noSandbox: true, consistency: false, help: false });
+});
+
+test('parseCli: viewport accepts complete positive pixel dimensions only', () => {
+  assert.deepEqual(parseCli(['a']).viewport, { width: 1440, height: 900 });
+  assert.deepEqual(parseCli(['a', '--viewport', '390x844']).viewport, { width: 390, height: 844 });
+  assert.deepEqual(parseCli(['a', '--viewport=320x180']).viewport, { width: 320, height: 180 });
+  for (const bad of ['', '0x844', '390x0', '390.5x844', '390x844extra', '390x844\n', '390x844\r\n', '390x-1', '390X844', 'Infinityx844', '10001x844', '390 x844', '390', '390x844x1', '999999999999999999999x844']) {
+    assert.throws(() => parseCli(['a', '--viewport', bad]), (err) => err instanceof UsageError && /--viewport/.test(err.message), bad);
+  }
+  assert.throws(() => parseCli(['a', '--viewport']), (err) => err instanceof UsageError && /--viewport takes/.test(err.message));
+  assert.throws(() => parseCli(['a', '--viewport-width', '390']), (err) => err instanceof UsageError && /Unknown option '--viewport-width'/.test(err.message));
+  assert.throws(() => parseCli(['a', '--viewport', '--strict']), (err) => err instanceof UsageError && /--viewport takes/.test(err.message));
+  assert.throws(() => parseCli(['--consistency', 'a', 'b', '--viewport', '390x844']), /--consistency.*no --viewport/);
 });
 
 test('parseCli: --require and --not-applicable take check names', () => {

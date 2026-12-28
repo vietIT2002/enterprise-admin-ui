@@ -13,7 +13,8 @@ node <skill folder>/scripts/audit-cli.mjs http://localhost:3000/orders --type li
 - `<skill folder>` is where the skill is installed, such as `.claude/skills/enterprise-admin-ui`.
 - The target can be a URL or an HTML file. A relative file path is read from the folder you run the command in.
 - `--type` names the page type: `list`, `detail`, `form`, `dashboard`, `settings`, `wizard`, `report`, `document`, `calendar`, `board` or `tree`.
-- The CLI opens the page at 1440×900 in an installed Chrome, Edge or Chromium and prints a score from 0 to 100.
+- The CLI opens the page at 1440×900 by default in an installed Chrome, Edge or Chromium and prints a score from 0 to 100. Use `--viewport 390x844` (or `--viewport 320x180` to check narrow and short reflow). Width and height are whole CSS pixels, from 1 to 10000 each, and the chosen viewport is used for every page, state and behaviour check in the run.
+- Below 1024 px wide, only `table-above-fold` is skipped: a reflowed header may need more vertical space than on a desktop. The report (including the direct audit summary) names the skipped rule. Contrast, text size, numeric alignment, multi-line cells, target sizes, field names and other rules remain checked; row height is still measured for rows whose cells stay side by side, not for rows reflowed into cards with stacked cells. This changes the scope of the score: compare two results at the same viewport. It does not emulate a touch device or certify the manual reflow checklist.
 - It exits with 1 on an ✗ error, a failed state or a failed check, so an agent or a CI job can act on it. It exits with 2 when a page, state or check could not run. A target that is not an HTML page, a page that shows nothing and a page without its stylesheet count as not run: nothing useful can be measured on them, so they get no score.
 
 `--format markdown` prints a table for a pull request comment, `--format json` (or `--json`) prints data for a script, and `--format github` adds annotations and a job summary on GitHub Actions.
@@ -29,6 +30,7 @@ This is the whole report for [a customer form with the usual mistakes](../tests/
 ```text
 $ node skills/enterprise-admin-ui/scripts/audit-cli.mjs tests/fixtures/form-mistakes.html --type form
 tests/fixtures/form-mistakes.html  (pageType: form)
+Viewport: 1440×900
 Score 44/100 — 8 rule(s) violated:
 ✗ target-size ×2: Pointer targets are at least 24×24px, or have 24px of clear space (WCAG 2.5.8) — e.g. main > form > div.field:nth-of-type(4) > button.tiny:nth-of-type(1): 16×16px (expected ≥24×24px)
 ✗ icon-button-name ×1: Icon-only controls need an accessible name that names the object (aria-label="Edit invoice 1043") — e.g. div.shell > main > form > button.btn.icon: no accessible name (expected aria-label)
@@ -52,10 +54,12 @@ With `--json`, the CLI prints an array with one object per page:
 |---|---|
 | `target`, `url` | the page as you named it, and the address that was opened |
 | `error` | why the page could not be audited, or `null` |
+| `result.viewport` | the measured CSS pixel width and height |
+| `result.skippedRules` | desktop-density rules omitted at this viewport, or an empty array |
 | `result.score` | 0 to 100 |
 | `result.violations` | one entry per broken rule: `rule`, `severity` (`error` or `warn`), `count`, `message`, and up to five `examples`, each with `selector`, `actual` and `expected` |
 | `result.summary` | the report above as one text |
-| `result.metrics` | the measured values, such as `fontSizes`, `radii` and `rows`. `applicable` says for each rule how many things it looked at: 0 means the page gave it nothing to judge |
+| `result.metrics` | the measured values, such as `fontSizes`, `radii` and `rows`. `applicable` says for each rule how many things it looked at: 0 means the page gave it nothing to judge or the rule was intentionally skipped (see `skippedRules`) |
 | `states`, `checks` | the results of `--states` and `--checks`, or `null` |
 
 ## Pages behind a sign-in
@@ -191,7 +195,7 @@ A rule can be wrong about your page. If so, please [report it](https://github.co
 ### Tables
 
 #### table-row-height
-✗ A row with one line of text is 32 to 48 px high, and a row with two lines at most 64 px. Lower rows are hard to click and to follow, and higher ones show too few records. Set the height once for the table: 40 px, or 32 px for a compact view. A row without a record, such as "No orders match" or the spacer of a virtual list, is left out.
+✗ A row with one line of text is 32 to 48 px high, and a row with two lines at most 64 px. Lower rows are hard to click and to follow, and higher ones show too few records. Set the height once for the table: 40 px, or 32 px for a compact view. A row without a record, such as "No orders match" or the spacer of a virtual list, is left out. Below 1024 px, a record whose visible cells are stacked vertically into a card is also left out of the row-height rule, but not the other table checks.
 
 #### table-row-two-line
 ! At least half of the rows stack two or more lines in a cell, so the screen shows about half as many records. Move the second line into its own column or to the detail page. A few rows with two lines are fine.
@@ -203,7 +207,7 @@ A rule can be wrong about your page. If so, please [report it](https://github.co
 ✗ Numbers in a table use digits of equal width, so that they line up. Put `tabular-nums` on the table.
 
 #### table-above-fold
-✗ On a list page, the first table starts within the first 900 px. People open a list for its records, and KPI cards or a greeting push them away. Move the figures into the status tabs or one line of text. With `--type list` this is an error, without a type a warning, and other page types are not checked.
+✗ On a list page at desktop widths, the first table starts within the first viewport (900 px by default). People open a list for its records, and KPI cards or a greeting push them away. Move the figures into the status tabs or one line of text. With `--type list` this is an error, without a type a warning, and other page types are not checked.
 
 #### pagination
 ! On a list page, the pager shows the range and the total ("1–25 of 128") and lets people choose the rows per page, and records do not end in "Load more". People need to know how much there is and to get back to where they were. Only `--type list` is checked. A list without a pager is not reported, since everything may fit on one page. If your API can only page by cursor, keep your pager and write the reason in `DESIGN.md`.
