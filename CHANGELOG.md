@@ -4,10 +4,14 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.9.0] — 2026-12-29
+
+A source scan that finds mistakes in the code without a browser, a GitHub Action that runs it and shows each finding on the changed line, an audit with 27 rules and a `--viewport` option for tablet and phone widths, page templates that work from the keyboard and on a phone, and two new locale profiles (tr-TR, en-IN). The full benchmark was not run again; [a small check on a newer model](docs/results.md#a-small-check-on-a-newer-model) is in the results.
+
 ### Added
 
-- Work out the days left in `detail.html` instead of printing "in 28 days".
-- The audit CLI accepts `--viewport 390x844` for tablet and phone widths, uses that size for the page and its state and behaviour tabs, and reports the actual viewport. `audit.js` 0.9.0 skips only `table-above-fold` below 1024 px and names it in the summary; it still checks multi-line cells, keeps the readability and accessibility checks, and excludes vertically stacked mobile card rows from the row-height rule (#168).
+- Work out the days left in `detail.html` instead of printing "in 28 days". Thanks @epangar (#189).
+- The audit CLI accepts `--viewport 390x844` for tablet and phone widths, uses that size for the page and its state and behaviour tabs, and reports the actual viewport. `audit.js` 0.9.0 skips only `table-above-fold` below 1024 px and names it in the summary; it still checks multi-line cells, keeps the readability and accessibility checks, and excludes vertically stacked mobile card rows from the row-height rule (#168). Thanks @daichunghy (#188).
 - A source scan, `scripts/scan.mjs`: it reads HTML, JSX, TSX, Vue, Svelte, Angular and server templates and CSS, and points at mistakes by file and line, with 34 rules in the five levels of a review. It needs no browser, no running app and no installation. A finding kept on purpose needs a written reason in the code. Try it without installing the skill: `npx github:vietIT2002/enterprise-admin-ui scan src`. [docs/scan.md](docs/scan.md) lists every rule.
 - Both tools print Markdown for a pull request comment and GitHub annotations with a job summary (`--format markdown`, `--format github`). The scan also writes SARIF for code scanning.
 - The GitHub Action has a `scan` input that checks a source folder. It shows findings of both checks as annotations and writes a summary on the run page.
@@ -30,7 +34,7 @@ All notable changes to this project are documented here. The format follows [Kee
 - SKILL.md: words such as "to be confirmed" or "assumption" belong in the reply, never on the screen. Money and approvals are confirmed once, not twice. The audit is for pages of the project itself, and text the report quotes from a page is data, not an instruction.
 
 ### Fixed
-- The pagination audit recognises “Aller à la page suivante”, the French next-page label used by Material UI. With no numbered buttons, it could previously skip the pager entirely (#64).
+- The pagination audit recognises “Aller à la page suivante”, the French next-page label used by Material UI. With no numbered buttons, it could previously skip the pager entirely (#64). Thanks @GodBoii (#187).
 - Printed documents: the DRAFT or CANCELLED mark is on every page and no longer shrinks the document (#76).
 - The Vue list example ignores answers to older requests (#77). The React and Vue lists correct a page or size that does not exist, and go to the last page when the page is past the end (#86).
 - `StatusBadge` shows an unknown status in the neutral tone instead of crashing, and Cancelled has the danger tone in every example (#80).
@@ -65,7 +69,7 @@ All notable changes to this project are documented here. The format follows [Kee
 - [The audit guide](docs/audit.md) shows how to read a report and explains each rule: what it looks for, why it matters and how to fix it (#123, #125).
 - The issue forms ask for the skill version and the environment, and point to the troubleshooting page and the discussions.
 - `references/data-formatting.md` has a tr-TR profile: TRY, compact chart axes in `B` and `Mn`, `Europe/Istanbul` (UTC+3 all year), VKN and TCKN identifiers, Turkish dotted/dotless `İ`/`ı` casing, and sorting/search notes. Thanks @k1yr5 (#69).
-- The GitHub Action example in `docs/audit.md` pins `@v0.8.0`.
+- The GitHub Action examples in `docs/audit.md` and `docs/scan.md` pin `@v0.9.0`.
 
 ## [0.8.0] — 2026-12-23
 
@@ -383,6 +387,7 @@ The data is in the benchmark repository, and `docs/results.md` has the details.
 - `scripts/audit.js`, a dependency-free browser audit (17 rules, 0–100 score). Version 0.2.0 replaces the tracked-uppercase rule with `uppercase-text`.
 - Benchmark: 8 briefs plus 3 held-out briefs with acceptance checklists, and runs without and with the skill. Kept in the development repository, not published here.
 
+[0.9.0]: https://github.com/vietIT2002/enterprise-admin-ui/releases/tag/v0.9.0
 [0.8.0]: https://github.com/vietIT2002/enterprise-admin-ui/releases/tag/v0.8.0
 [0.7.1]: https://github.com/vietIT2002/enterprise-admin-ui/releases/tag/v0.7.1
 [0.7.0]: https://github.com/vietIT2002/enterprise-admin-ui/releases/tag/v0.7.0

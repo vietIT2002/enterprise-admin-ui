@@ -47,7 +47,7 @@ A result on one model says little about the next one. On 2026-12-27, Claude Sonn
 | All seven (70 items) | 63% (44) | 83% (58) |
 
 - **Newer models need less help.** They get more right on their own, so there is less for the skill to add. Do not compare these percentages with the 27% and 60% above: the screens and the checklists are different.
-- **Version 0.8.0 helped little here.** In the first round it passed 30 of 40 items against 28 without the skill, and the reviewer preferred two pages of each. The misses led to the rules that are on `main` since then ([CHANGELOG](../CHANGELOG.md)). With them the same four screens pass 34 of 40.
+- **Version 0.8.0 helped little here.** In the first round it passed 30 of 40 items against 28 without the skill, and the reviewer preferred two pages of each. The misses led to rules that are new in 0.9.0 ([CHANGELOG](../CHANGELOG.md)). With them the same four screens pass 34 of 40.
 - **What it still gets wrong.** 12 of 70 items, among them an approval without a question, two changes that a screen reader does not hear about, and figures without a definition. The list is in the run's README.
 - **Three list pages by three agents.** Orders, customers and invoices, each built by an agent that did not know about the other two. With the skill, `--consistency` finds no page that differs, and all three score 100 on the audit. Without it, one page of three differs in its filter bar and header, and the scores are 100, 92 and 82. With the skill a page took about twice as long and used 88,000 to 116,000 tokens instead of about 50,000.
 

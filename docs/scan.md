@@ -67,12 +67,12 @@ The [GitHub Action](audit.md#in-ci-the-github-action) runs the scan with one inp
 
 ```yaml
 - uses: actions/checkout@v7
-- uses: vietIT2002/enterprise-admin-ui@main
+- uses: vietIT2002/enterprise-admin-ui@v0.9.0
   with:
     scan: src
 ```
 
-`scan-args` takes any option from the table above, such as `--strict --exclude app/(marketing)`. The `scan` input is not in a release yet, which is why this example uses `@main`.
+`scan-args` takes any option from the table above, such as `--strict --exclude app/(marketing)`.
 
 To see the findings in GitHub code scanning, upload the SARIF file:
 

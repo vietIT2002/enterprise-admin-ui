@@ -140,7 +140,7 @@ Limits:
 The repository is also a GitHub Action. Start your app in an earlier step, then add one step:
 
 ```yaml
-- uses: vietIT2002/enterprise-admin-ui@v0.8.0
+- uses: vietIT2002/enterprise-admin-ui@v0.9.0
   with:
     targets: http://localhost:3000/orders http://localhost:3000/customers
     type: list
@@ -148,11 +148,11 @@ The repository is also a GitHub Action. Start your app in an earlier step, then 
 
 - The step fails on an ✗ error, like the CLI. Add `strict: true` to fail on warnings too.
 - `states: true` and `checks: true` turn on `--states` and `--checks`. `require`, `not-applicable`, `disposable` and `expect-text` work as the flags do. `args` takes any other flag, such as `--timeout 120`. `states`, `checks`, `disposable` and `strict` take `true` or `false`; anything else stops the step before it audits.
-- `scan: src` also runs [the source scan](scan.md) on a folder of the checkout, and `scan-args` takes its options. With `scan` alone, no app has to run. This input is on `@main` and not in a release yet.
+- `scan: src` also runs [the source scan](scan.md) on a folder of the checkout, and `scan-args` takes its options. With `scan` alone, no app has to run.
 - Each finding shows as an annotation, and the run page gets a summary with every page and rule.
 - For pages behind a sign-in, pass `cookie: ${{ secrets.AUDIT_COOKIE }}`. The action hands it to the audit through an environment variable, never on a command line.
 - It uses the runner's Chrome. It needs Node.js 22 or later and sets up Node.js 24 when the runner has an older one.
-- `@v0.8.0` pins this release, so a later change to the audit cannot fail your build on its own. `@main` follows the latest changes, including ones not yet released.
+- `@v0.9.0` pins this release, so a later change to the audit cannot fail your build on its own. `@main` follows the latest changes, including ones not yet released.
 
 Without GitHub, run `audit-cli.mjs` from a copy of the skill folder in any CI that has Node.js and Chrome.
 
