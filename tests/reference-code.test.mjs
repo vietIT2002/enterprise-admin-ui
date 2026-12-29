@@ -10,7 +10,10 @@ import { chromium } from 'playwright';
 import { ROOT } from '../tools/build-adapters.mjs';
 
 const require = createRequire(import.meta.url);
-const { transform } = createRequire(require.resolve('tailwindcss/package.json'))('sucrase'); // comes with Tailwind 3; Node strips types, but not JSX
+const fromTailwind = createRequire(require.resolve('tailwindcss/package.json')); // what comes with Tailwind 3
+const { transform } = fromTailwind('sucrase'); // Node strips types, but not JSX
+const postcss = fromTailwind('postcss');
+const tailwindcss = require('tailwindcss');
 const resolveConfig = require('tailwindcss/resolveConfig');
 require('../skills/enterprise-admin-ui/scripts/audit.js');
 const { contrastRatio, parseCssColor } = globalThis.enterpriseAdminAudit._internals;
@@ -65,6 +68,14 @@ function useReact() {
   const show = (element) => { next = 0; const nodes = render(element); effects.splice(0).forEach((effect) => effect()); return nodes; };
   return { show, react: { useState, useEffect: (effect) => effects.push(effect), Fragment: FRAGMENT } };
 }
+
+// Rendered elements as HTML. A component of a UI module that has no element of its own becomes a <span>.
+const html = (nodes) => nodes.map((n) => {
+  if (typeof n === 'string') return n.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  const tag = /^[a-z]/.test(n.type) ? n.type : { Button: 'button' }[n.type] ?? 'span';
+  const attributes = Object.entries(n.props).filter(([name, value]) => !['children', 'key'].includes(name) && value !== undefined && typeof value !== 'function');
+  return `<${[tag, ...attributes.map(([name, value]) => `${name === 'className' ? 'class' : name}="${String(value).replace(/"/g, '&quot;')}"`)].join(' ')}>${html(n.children)}</${tag}>`;
+}).join('');
 
 const ui = new Proxy({}, { get: (_, name) => name }); // <Button> of a UI or icon module renders as an element called Button
 const cn = (...classes) => classes.filter(Boolean).join(' ');
@@ -175,6 +186,13 @@ test('Order columns: an unknown status renders, and Cancelled is danger as in DE
 const css = read('assets/tokens.css');
 const theme = (selector) => Object.fromEntries([...css.split(`\n${selector} {\n`)[1].split('\n}')[0].matchAll(/^ +(?:--)?([\w-]+): ([^;]+);/gm)].map((m) => [m[1], m[2]]));
 
+const tailwindConfig = () => new Function(`const tailwind = {};\n${block('tokens.md', "tailwind.config = {\n  darkMode: 'class',")}\nreturn tailwind.config;`)();
+// The CSS of a project that has `code` in it: tokens.css and the Tailwind classes that the code names.
+async function styles(code) {
+  const built = await postcss([tailwindcss({ ...tailwindConfig(), content: [{ raw: code }] })]).process('@tailwind base; @tailwind components; @tailwind utilities;', { from: undefined });
+  return `${css}\n${built.css}`;
+}
+
 test('tokens.css: red text is readable on every surface of both themes, with the numbers of tokens.md', () => {
   const guide = read('references/tokens.md');
   for (const [name, colors] of [['Light', theme(':root')], ['Dark', theme('.dark')]]) {
@@ -190,8 +208,7 @@ test('text-destructive is the readable red in Tailwind 4 and 3; bg-destructive s
   const mapping = css.split('@theme inline {')[1];
   assert.match(mapping, /^ +--text-color-destructive: var\(--destructive-text\);/m, 'tokens.css, Tailwind 4');
   assert.match(mapping, /^ +--color-destructive: var\(--destructive\);/m, 'tokens.css, Tailwind 4');
-  const config = new Function(`const tailwind = {};\n${block('tokens.md', "tailwind.config = {\n  darkMode: 'class',")}\nreturn tailwind.config;`)();
-  const { textColor, backgroundColor } = resolveConfig({ ...config, content: [] }).theme;
+  const { textColor, backgroundColor } = resolveConfig({ ...tailwindConfig(), content: [] }).theme;
   assert.deepEqual([textColor, backgroundColor].map((c) => c.destructive), ['--destructive-text', '--destructive'].map((name) => ({ DEFAULT: `var(${name})`, foreground: 'var(--destructive-foreground)' })));
   assert.equal(textColor.foreground, 'var(--foreground)', 'the other text colours are still there');
 });
@@ -288,6 +305,48 @@ test('Calendar: the region gives the week start and the weekend, with and withou
   } finally {
     for (const [name, own] of saved) Object.defineProperty(Intl.Locale.prototype, name, own);
   }
+});
+
+test('Calendar: working days are the same in every time zone, also where a day has no midnight', () => {
+  const { workingDays } = calendar();
+  const own = process.env.TZ;
+  const inZone = (zone, count) => {
+    process.env.TZ = zone;
+    try { return count(); } finally { if (own === undefined) delete process.env.TZ; else process.env.TZ = own; }
+  };
+  assert.equal(inZone('Africa/Cairo', () => new Date(2026, 3, 24).getHours()), 1, 'summer time starts in Cairo on 24 April 2026 at 00:00, so that day begins at 01:00');
+  assert.equal(inZone('Africa/Cairo', () => workingDays('2026-04-21', '2026-04-27', new Set(), 'en-GB')), 5, 'Tuesday 21 to Monday 27 April in Cairo');
+  assert.equal(inZone('Africa/Cairo', () => workingDays('2026-04-21', '2026-04-27', new Set(['2026-04-27']), 'en-GB')), 4, 'the last day is a holiday');
+
+  const day = (n) => new Date(Date.UTC(2026, 0, 1 + n)).toISOString().slice(0, 10);
+  const year = () => Array.from({ length: 365 }, (_, i) => [0, 1, 6, 13, 30].map((more) => workingDays(day(i), day(i + more), new Set(['2026-05-01']), 'en-GB')).join(' '));
+  const expected = inZone('UTC', year);
+  for (const zone of ['Africa/Cairo', 'Asia/Beirut', 'America/Santiago', 'America/Havana', 'Asia/Ho_Chi_Minh']) assert.deepEqual(inZone(zone, year), expected, zone);
+});
+
+// ------------------------------------------------------------------ boards.md
+
+test('Board: column titles and counts are readable in both themes', async () => {
+  const example = block('boards.md', 'aria-label="Ticket board"');
+  const { Board } = run(`export const Board = ({ columns }) => (${example})`, {}, { globals: { BoardToolbar: () => null } });
+  const board = html(render(h(Board, { columns: [{ id: 'new', label: 'New', count: 4 }, { id: 'doing', label: 'In progress', count: 5, limit: 6 }] })));
+  const style = await styles(`${example} bg-background text-foreground`);
+  const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+  for (const name of ['light', 'dark']) {
+    await page.setContent(`<html class="${name}"><style>${style}</style><body class="bg-background text-foreground">${board}</body></html>`);
+    const texts = await page.evaluate(() => [...document.querySelectorAll('h2, h2 span')].map((el) => {
+      let behind = el;
+      while (getComputedStyle(behind).backgroundColor === 'rgba(0, 0, 0, 0)') behind = behind.parentElement;
+      return { text: el.textContent, color: getComputedStyle(el).color, surface: getComputedStyle(behind).backgroundColor };
+    }));
+    assert.deepEqual(texts.map((t) => t.text), ['New 4', '4', 'In progress 5 / 6', '5 / 6']);
+    for (const { text, color, surface } of texts) {
+      const ratio = contrastRatio(parseCssColor(color), parseCssColor(surface));
+      assert.ok(ratio >= 4.5, `${name}: "${text}" has ${ratio.toFixed(2)}:1 on its column`);
+    }
+  }
+  await page.close();
+  assert.doesNotMatch(read('references/boards.md'), /slate-/, 'the text and the example name theme colours only');
 });
 
 // ------------------------------------------------------------------ trees.md
@@ -481,18 +540,74 @@ test('Vue list: the page and size in the URL are corrected, and the range descri
 
 // ------------------------------------------------------------------ navigation-layout.md, react-shadcn.md, reports-print.md
 
-test('AppShell: the collapse button says what it does, and a skip link leads to the content', () => {
+// AppShell on a screen of this width. `show()` gives its elements; the sheet stands in for shadcn's and holds its content only while it is open.
+function appShell(width) {
   const { show, react } = useReact();
-  const { AppShell } = run(block('navigation-layout.md', 'export function AppShell'), { react, 'lucide-react': ui, '@/lib/utils': { cn }, '@/components/ui/button': ui });
-  const shell = () => show(h(AppShell, { groups: [{ label: 'Sales', items: [{ label: 'Orders', href: '/orders', icon: 'Icon' }] }], activeHref: '/orders' }, 'Content'));
-  const button = () => all(shell(), (n) => n.type === 'Button')[0].props;
-  assert.deepEqual([button()['aria-label'], button().title, button()['aria-expanded']], ['Collapse sidebar', 'Collapse sidebar', true]);
-  button().onClick();
-  assert.deepEqual([button()['aria-label'], button().title, button()['aria-expanded']], ['Expand sidebar', 'Expand sidebar', false]);
+  const matchMedia = (query) => ({ matches: width >= Number(/min-width: (\d+)px/.exec(query)[1]), addEventListener() {}, removeEventListener() {} });
+  react.useSyncExternalStore = (subscribe, now, onServer) => { assert.equal(typeof onServer(), 'boolean', 'a value for the server'); return now(); };
+  let sheet;
+  const sheets = {
+    Sheet: (props) => { sheet = props; return props.children; },
+    SheetTrigger: ({ children }) => ({ ...children, props: { ...children.props, onClick: () => sheet.onOpenChange(true) } }),
+    SheetContent: (props) => (sheet.open ? h('dialog', { open: '', className: props.className }, props.children) : null),
+    SheetTitle: 'h2',
+  };
+  const { AppShell } = run(block('navigation-layout.md', 'export function AppShell'), { react, 'lucide-react': ui, '@/lib/utils': { cn }, '@/components/ui/button': ui, '@/components/ui/sheet': sheets }, { globals: { matchMedia, window: { matchMedia } } });
+  const groups = [{ label: 'Sales', items: [{ label: 'Purchase orders', href: '/orders', icon: 'Icon' }, { label: 'Customers', href: '/customers', icon: 'Icon' }] }];
+  return () => show(h(AppShell, { groups, activeHref: '/orders' }, h('h1', {}, 'Purchase orders')));
+}
+const find = (nodes, type, label) => all(nodes, (n) => n.type === type && (!label || n.props['aria-label'] === label || text([n]) === label))[0];
 
-  const [first] = all(shell(), (n) => ['a', 'button', 'Button'].includes(n.type));
+test('AppShell: a full sidebar from 1024px, a rail from 768px and a menu button below, without sideways scrolling', async () => {
+  const style = `${await styles(block('navigation-layout.md', 'export function AppShell'))}\nbutton { min-width: 36px; min-height: 36px }`; // as Button's size="icon"
+  const page = await browser.newPage();
+  const seen = async (width) => {
+    await page.setViewportSize({ width, height: 700 });
+    await page.setContent(`<style>${style}</style><body>${html(appShell(width)())}</body>`);
+    return page.evaluate(() => {
+      const size = (el) => Math.round(el.getBoundingClientRect().width);
+      return { sidebar: size(document.querySelector('aside')), buttons: [...document.querySelectorAll('header button')].filter(size).map((b) => b.getAttribute('aria-label')), sideways: document.documentElement.scrollWidth - innerWidth };
+    });
+  };
+  const expected = [[1440, 240, 'Collapse sidebar'], [1024, 240, 'Collapse sidebar'], [1023, 56, 'Expand sidebar'], [768, 56, 'Expand sidebar'], [767, 0, 'Open menu'], [320, 0, 'Open menu']];
+  for (const [width, sidebar, button] of expected) assert.deepEqual(await seen(width), { sidebar, buttons: [button], sideways: 0 }, `${width}px`);
+  await page.close();
+});
+
+test('AppShell: the sidebar button says what it does in each state, and links keep their names on the rail', () => {
+  for (const [width, open] of [[1280, true], [900, false]]) {
+    const show = appShell(width);
+    for (const expanded of [open, !open, open]) {
+      const nodes = show(), name = expanded ? 'Collapse sidebar' : 'Expand sidebar', button = find(nodes, 'Button', name);
+      assert.ok(button, `${width}px: a button "${name}"`);
+      assert.deepEqual([button.props.title, button.props['aria-expanded']], [name, expanded]);
+      const link = all(all(nodes, (n) => n.type === 'aside'), (n) => n.type === 'a')[0];
+      assert.deepEqual([link.props['aria-label'] ?? text([link]), link.props['aria-current']], ['Purchase orders', 'page']);
+      assert.equal(text([link]), expanded ? 'Purchase orders' : '', 'the rail shows icons only');
+      button.props.onClick();
+    }
+  }
+});
+
+test('AppShell: on a phone the menu opens over the page and closes when a link is chosen', () => {
+  const show = appShell(390);
+  assert.equal(find(show(), 'dialog'), undefined);
+  const button = find(show(), 'Button', 'Open menu');
+  assert.ok(button, 'a button "Open menu"');
+  button.props.onClick();
+  const menu = find(show(), 'dialog');
+  assert.ok(text([find([menu], 'h2')]), 'the dialog has a title');
+  const links = all([menu], (n) => n.type === 'a');
+  assert.deepEqual(links.map((n) => text([n])), ['Purchase orders', 'Customers'], 'icons with their labels');
+  links[1].props.onClick();
+  assert.equal(find(show(), 'dialog'), undefined, 'closed');
+});
+
+test('AppShell: a skip link leads to the content', () => {
+  const nodes = appShell(1280)();
+  const [first] = all(nodes, (n) => ['a', 'button', 'Button'].includes(n.type));
   assert.equal(text([first]), 'Skip to main content');
-  const [main] = all(shell(), (n) => n.type === 'main');
+  const main = find(nodes, 'main');
   assert.deepEqual([first.props.href, main.props.tabIndex], [`#${main.props.id}`, -1]);
 });
 
@@ -567,5 +682,33 @@ test('parseNumber: reads what people type in their locale, and never turns "1,00
   // What the formatters print is read back as the same number, in every locale of the profiles.
   for (const [, locale] of read('references/data-formatting.md').matchAll(/^## ([a-z]{2}-[A-Z]{2}) profile/gm)) {
     for (const value of [0, 7, 1000, -1250, 1234567.25]) assert.equal(format.parseNumber(format.formatNumber(value, locale), locale, 2), value, `${value} in ${locale}`);
+  }
+});
+
+test('Relative time: rounds up to the next unit, and counts calendar days in the project time zone', () => {
+  const guide = read('references/data-formatting.md');
+  const [, now, zone, table] = /With `now` at `([^`]+)` and the time zone `([^`]+)`:\n\n([\s\S]*?)\n\n/.exec(guide) ?? assert.fail('data-formatting.md has no table of examples');
+  const [head, , ...rows] = table.split('\n').map((line) => line.split('|').slice(1, -1).map((cell) => cell.trim()));
+  assert.ok(rows.length >= 6, 'the examples');
+  for (const [event, ...printed] of rows) {
+    const [, iso] = /^`([^`]+)`/.exec(event);
+    printed.forEach((expected, i) => assert.equal(format.formatRelative(iso, head[i + 1], zone, new Date(now)), expected, `${event} in ${head[i + 1]}`));
+  }
+
+  const relative = (iso, seenAt, timeZone = 'Asia/Ho_Chi_Minh') => format.formatRelative(iso, 'en', timeZone, new Date(seenAt));
+  const ago = (seconds) => relative(new Date(Date.parse('2026-11-06T12:00:00Z') - seconds * 1000).toISOString(), '2026-11-06T12:00:00Z', 'UTC');
+  assert.deepEqual([59, 60, 3569, 3570, 3599, 3600, 5399, 5400].map(ago), ['now', '1 minute ago', '59 minutes ago', '1 hour ago', '1 hour ago', '1 hour ago', '1 hour ago', '2 hours ago']);
+  assert.deepEqual([-59, -60, -3569, -3599, -5399, -5400].map(ago), ['now', 'in 1 minute', 'in 59 minutes', 'in 1 hour', 'in 1 hour', 'in 2 hours'], 'the future follows the same rules');
+  for (let minutes = 0; minutes < 3 * 24 * 60; minutes += 7) for (const sign of [1, -1]) assert.doesNotMatch(ago(sign * minutes * 60), /\b(60 minutes|24 hours|0 \w+)\b/, `${sign * minutes} minutes`);
+
+  // The same two moments are one calendar day apart in London and two in Vietnam.
+  assert.equal(relative('2026-11-04T15:30:00Z', '2026-11-05T18:00:00Z', 'Europe/London'), 'yesterday');
+  assert.equal(relative('2026-11-04T15:30:00Z', '2026-11-05T18:00:00Z'), '2 days ago');
+  assert.equal(relative('2026-11-06T00:05:00+07:00', '2026-11-06T23:50:00+07:00'), 'today', '23 h 45 min, all on one day');
+
+  // A due date is a day, not a moment: no hours, and no zone moves it.
+  for (const timeZone of ['America/Sao_Paulo', 'Asia/Ho_Chi_Minh', 'UTC']) {
+    const due = (iso) => relative(iso, '2026-11-05T15:00:00Z', timeZone);
+    assert.deepEqual(['2026-11-04', '2026-11-05', '2026-11-06', '2026-11-10'].map(due), ['yesterday', 'today', 'tomorrow', 'in 5 days'], timeZone);
   }
 });

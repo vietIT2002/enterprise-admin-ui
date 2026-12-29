@@ -129,17 +129,25 @@ Baseline without this skill: grouped left navigation was missing on settings pag
 
 ## Code: AppShell
 
-A light neutral sidebar, 48px header and a content region. Collapse toggles between 240px and 56px.
+A light neutral sidebar, 48px header and a content region, with the widths of [Responsive behaviour](#responsive-behaviour): 240px from 1024px, the 56px rail from 768px, and below that a menu button that opens the navigation over the page. The sidebar button switches between 240px and 56px, and the user's choice then wins over the width. The overlay is shadcn's `Sheet`, a modal dialog: it keeps focus inside, closes on Esc and returns focus to the menu button.
 
 ```tsx
-import { useState, type ComponentType, type ReactNode } from 'react'
-import { PanelLeft } from 'lucide-react'
+import { useState, useSyncExternalStore, type ComponentType, type ReactNode } from 'react'
+import { Menu, PanelLeft } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
+import { Sheet, SheetContent, SheetTitle, SheetTrigger } from '@/components/ui/sheet'
 
 export type NavGroup = {
   label: string
   items: { label: string; href: string; icon: ComponentType<{ className?: string }> }[]
+}
+
+const wide = () => matchMedia('(min-width: 1024px)')
+const onWidthChange = (changed: () => void) => {
+  const query = wide()
+  query.addEventListener('change', changed)
+  return () => query.removeEventListener('change', changed)
 }
 
 export function AppShell({ groups, activeHref, children }: {
@@ -147,41 +155,60 @@ export function AppShell({ groups, activeHref, children }: {
   activeHref: string
   children: ReactNode
 }) {
-  const [collapsed, setCollapsed] = useState(false), toggle = collapsed ? 'Expand sidebar' : 'Collapse sidebar'
+  const isWide = useSyncExternalStore(onWidthChange, () => wide().matches, () => true) // the server renders the desktop width
+  const [choice, setChoice] = useState<boolean>() // set by the sidebar button; until then the width decides
+  const [menuOpen, setMenuOpen] = useState(false)
+  const expanded = choice ?? isWide, toggle = expanded ? 'Collapse sidebar' : 'Expand sidebar'
   return (
     <div className="flex min-h-screen bg-background text-foreground">
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-2 focus:z-50 focus:rounded focus:bg-background focus:px-3 focus:py-2 focus:text-sm">Skip to main content</a>
-      <aside className={cn('shrink-0 border-r border-sidebar-border bg-sidebar text-sidebar-foreground', collapsed ? 'w-14' : 'w-60')}>
-        <nav aria-label="Main" className="flex flex-col gap-4 p-2">
-          {groups.map((group) => (
-            <div key={group.label} className="flex flex-col gap-0.5">
-              {!collapsed && <p className="px-2 py-1 text-xs font-medium text-muted-foreground">{group.label}</p>}
-              {group.items.map(({ label, href, icon: Icon }) => (
-                <a
-                  key={href}
-                  href={href}
-                  aria-label={collapsed ? label : undefined}
-                  title={collapsed ? label : undefined}
-                  aria-current={href === activeHref ? 'page' : undefined}
-                  className={cn('flex h-8 items-center gap-2 rounded px-2 text-sm hover:bg-sidebar-accent', href === activeHref && 'bg-sidebar-accent font-medium text-sidebar-accent-foreground')}
-                >
-                  <Icon className="size-4 shrink-0" />
-                  {!collapsed && <span className="truncate">{label}</span>}
-                </a>
-              ))}
-            </div>
-          ))}
-        </nav>
+      <aside className={cn('hidden shrink-0 border-r border-sidebar-border bg-sidebar text-sidebar-foreground md:block', expanded ? 'w-60' : 'w-14')}>
+        <MainNav groups={groups} activeHref={activeHref} rail={!expanded} />
       </aside>
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="flex h-12 items-center border-b border-border px-4">
-          <Button variant="ghost" size="icon" aria-label={toggle} title={toggle} aria-expanded={!collapsed} onClick={() => setCollapsed((c) => !c)}>
+          <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
+            <SheetTrigger asChild>
+              <Button variant="ghost" size="icon" className="size-10 md:hidden" aria-label="Open menu" title="Open menu"><Menu className="size-4" /></Button>
+            </SheetTrigger>
+            <SheetContent side="left" aria-describedby={undefined} className="w-60 gap-0 overflow-y-auto bg-sidebar p-0 text-sidebar-foreground">
+              <SheetTitle className="flex h-12 shrink-0 items-center px-4 text-sm font-medium">Menu</SheetTitle>
+              <MainNav groups={groups} activeHref={activeHref} onChoose={() => setMenuOpen(false)} />
+            </SheetContent>
+          </Sheet>
+          <Button variant="ghost" size="icon" className="hidden md:inline-flex" aria-label={toggle} title={toggle} aria-expanded={expanded} onClick={() => setChoice(!expanded)}>
             <PanelLeft className="size-4" />
           </Button>
         </header>
         <main id="main" tabIndex={-1} className="min-w-0 flex-1 p-6 focus:outline-none">{children}</main>
       </div>
     </div>
+  )
+}
+
+function MainNav({ groups, activeHref, rail = false, onChoose }: { groups: NavGroup[]; activeHref: string; rail?: boolean; onChoose?: () => void }) {
+  return (
+    <nav aria-label="Main" className="flex flex-col gap-4 p-2">
+      {groups.map((group) => (
+        <div key={group.label} className="flex flex-col gap-0.5">
+          {!rail && <p className="px-2 py-1 text-xs font-medium text-muted-foreground">{group.label}</p>}
+          {group.items.map(({ label, href, icon: Icon }) => (
+            <a
+              key={href}
+              href={href}
+              onClick={onChoose}
+              aria-label={rail ? label : undefined}
+              title={rail ? label : undefined}
+              aria-current={href === activeHref ? 'page' : undefined}
+              className={cn('flex h-10 items-center gap-2 rounded px-2 text-sm hover:bg-sidebar-accent md:h-8', href === activeHref && 'bg-sidebar-accent font-medium text-sidebar-accent-foreground')}
+            >
+              <Icon className="size-4 shrink-0" />
+              {!rail && <span className="truncate">{label}</span>}
+            </a>
+          ))}
+        </div>
+      ))}
+    </nav>
   )
 }
 ```
