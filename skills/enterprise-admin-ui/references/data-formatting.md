@@ -104,9 +104,9 @@ Every output below was produced by running Node 24 (`Intl` and the formatters in
 ## Relative time
 
 - Use relative time only for events within about 7 days, and always together with the absolute value [inferred; Ant switches to absolute after 24 hours, Primer after 30 days].
-- Format it with `formatRelative(iso, locale, now)`, which wraps `Intl.RelativeTimeFormat(locale, { numeric: 'auto' })`, says "now" under a minute and then counts minutes, hours or days: vi-VN prints `bây giờ`, `2 phút trước`, `2 giờ trước`, `Hôm qua`, `3 ngày trước`.
+- Format it with `formatRelative(iso, locale, timeZone, now)`, which wraps `Intl.RelativeTimeFormat(locale, { numeric: 'auto' })`, says "now" under a minute and then counts minutes, hours or days: vi-VN prints `bây giờ`, `2 phút trước`, `2 giờ trước`, `Hôm qua`, `3 ngày trước`. Days are calendar days in the project time zone, so "yesterday" is always the previous date; the table under [Code: formatters](#code-formatters) shows the edges.
 - The absolute value is always visible text, and the relative value may follow it: "04/11/2026 15:58 · 2 giờ trước" (Record detail recipe in SKILL.md; `permissions-audit.md`). This holds everywhere a time appears: activity feeds, history tabs, "Last changed" stamps, notification lists and comment headers. Where space is tight, drop the relative part, never the absolute one [inferred].
-- Wrap both in one `<time>` whose `dateTime` holds the ISO value: `<time dateTime={iso} className="tabular-nums">{formatDateTime(iso, locale, timeZone)} · {formatRelative(iso, locale)}</time>`.
+- Wrap both in one `<time>` whose `dateTime` holds the ISO value: `<time dateTime={iso} className="tabular-nums">{formatDateTime(iso, locale, timeZone)} · {formatRelative(iso, locale, timeZone)}</time>`.
 - Events older than about 7 days show the absolute value alone, and accounting and audit columns always do [inferred].
 - Re-render relative text every minute so "2 phút trước" does not go stale [inferred].
 
@@ -471,13 +471,19 @@ export function formatDateTime(iso: string, locale: string, timeZone: string, sh
   return `${text} (${parts.find((p) => p.type === 'timeZoneName')?.value})`
 }
 
-// Follows the absolute value, never replaces it: "04/11/2026 15:58 · 2 giờ trước".
-export function formatRelative(iso: string, locale: string, now = new Date()) {
-  const s = (new Date(iso).getTime() - now.getTime()) / 1000
-  const a = Math.abs(s)
-  const [n, unit]: [number, Intl.RelativeTimeFormatUnit] =
-    a < 60 ? [0, 'second'] : a < 3600 ? [s / 60, 'minute'] : a < 86400 ? [s / 3600, 'hour'] : [s / 86400, 'day']
-  return rtf(locale).format(Math.round(n), unit)
+// Follows the absolute value, never replaces it: "04/11/2026 15:58 · 2 giờ trước". It rounds before it picks the unit, so 3,599
+// seconds are an hour, not 60 minutes. After that it counts calendar days in `timeZone`, as it does for a date without a time.
+export function formatRelative(iso: string, locale: string, timeZone: string, now = new Date()) {
+  const ms = new Date(iso).getTime() - now.getTime()
+  const count = (size: number) => Math.sign(ms) * Math.round(Math.abs(ms) / size) // the past and the future round alike
+  const say = (n: number, unit: Intl.RelativeTimeFormatUnit) => rtf(locale).format(n, unit)
+  if (!DATE_ONLY.test(iso)) {
+    if (Math.abs(ms) < 60000) return say(0, 'second')
+    if (Math.abs(count(60000)) < 60) return say(count(60000), 'minute')
+    if (Math.abs(count(3600000)) < 24) return say(count(3600000), 'hour')
+  }
+  const day = (d: Date) => df('sv', { ...DATE, timeZone }).format(d) // 'sv' writes 2026-11-04
+  return say((Date.parse(DATE_ONLY.test(iso) ? iso : day(new Date(iso))) - Date.parse(day(now))) / 86400000, 'day')
 }
 
 // The one empty mark; render it through EmptyValue so it has the accessible name "Not set".
@@ -486,5 +492,17 @@ export const formatEmpty = () => '—'
 // Search folding, used by every file that matches text: "Nguyễn Văn Đức" → "nguyen van duc".
 export const foldVi = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase()
 ```
+
+What `formatRelative` prints close to an hour, a day and midnight. With `now` at `2026-11-06T01:00:00+07:00` and the time zone `Asia/Ho_Chi_Minh`:
+
+| Event | en-GB | vi-VN |
+|---|---|---|
+| `2026-11-06T00:59:30+07:00`, 30 seconds ago | now | bây giờ |
+| `2026-11-06T00:00:01+07:00`, 3,599 seconds ago | 1 hour ago | 1 giờ trước |
+| `2026-11-05T01:15:00+07:00`, 23 h 45 min ago | yesterday | Hôm qua |
+| `2026-11-04T22:30:00+07:00`, 26 h 30 min ago | 2 days ago | Hôm kia |
+| `2026-11-06T01:59:59+07:00`, in 3,599 seconds | in 1 hour | sau 1 giờ nữa |
+| `2026-11-07T23:00:00+07:00`, in 46 hours | tomorrow | Ngày mai |
+| `2026-11-10`, a due date | in 4 days | sau 4 ngày nữa |
 
 Usage: a page imports `LOCALE` and `TIME_ZONE` from `@/lib/locale` and passes them down (`<OrdersTable locale={LOCALE} timeZone={TIME_ZONE} />`). Cells call `formatAmount(row.total, 'VND', locale)`, `formatMoney(row.total, row.currency, locale)` or `formatDateTime(row.changedAt, locale, timeZone)`.

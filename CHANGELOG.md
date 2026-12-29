@@ -4,6 +4,13 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Fixed
+
+- The `AppShell` example follows the screen width: the full sidebar from 1024px, the 56px rail from 768px, and below that a menu button that opens the navigation over the page. The menu keeps focus inside and closes on Esc or when a link is chosen (#138).
+- `formatRelative` says "1 hour ago" for 3,599 seconds, not "60 minutes ago", and counts calendar days in the project time zone, so "yesterday" is always the previous date. It takes the time zone as its third argument, as `formatDateTime` does (#135).
+- `workingDays` counts the last day in time zones where summer time starts at midnight, such as Cairo, Beirut, Santiago and Havana (#134).
+- The board example uses theme colours, so its column titles are readable in dark mode (#137).
+
 ## [0.9.0] — 2026-12-29
 
 A source scan that finds mistakes in the code without a browser, a GitHub Action that runs it and shows each finding on the changed line, an audit with 27 rules and a `--viewport` option for tablet and phone widths, page templates that work from the keyboard and on a phone, and two new locale profiles (tr-TR, en-IN). The full benchmark was not run again; [a small check on a newer model](docs/results.md#a-small-check-on-a-newer-model) is in the results.

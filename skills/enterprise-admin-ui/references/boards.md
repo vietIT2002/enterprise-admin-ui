@@ -23,7 +23,7 @@ Baseline without this skill (and with only the general rules):
 - **The board fills the viewport under the page header.** The page header and toolbar stay put, and the board region gets the rest: `h-[calc(100dvh-var(--header-h))]` with `flex` columns.
 - **Columns scroll on their own:** `overflow-y-auto` on a column body inside that bounded height. A column inside a page that scrolls cannot keep its header in view (audit `sticky-inert`).
 - **The board scrolls sideways** when columns do not fit (`overflow-x-auto` on the board region). Columns are 280–320px wide; never shrink cards to fit.
-- **The column header sticks** to the top of its column (`sticky top-0 bg-slate-50`), and the page header never scrolls away.
+- **The column header sticks** to the top of its column (`sticky top-0 bg-muted`), and the page header never scrolls away.
 
 ## Columns
 
@@ -81,7 +81,7 @@ Cards have a 1px border and no shadow; they lift only while being dragged. A car
   <BoardToolbar />                                            {/* search, filter chips, Board · List */}
   <div className="flex min-h-0 flex-1 gap-3 overflow-x-auto pb-2" role="region" aria-label="Ticket board">
     {columns.map((col) => (
-      <section key={col.id} aria-labelledby={`col-${col.id}`} className="flex w-[300px] shrink-0 flex-col rounded-md border border-border bg-slate-50">
+      <section key={col.id} aria-labelledby={`col-${col.id}`} className="flex w-[300px] shrink-0 flex-col rounded-md border border-border bg-muted">
         <h2 id={`col-${col.id}`} className="sticky top-0 flex items-center justify-between px-3 py-2 text-sm font-medium">
           {col.label} <span className="tabular-nums text-muted-foreground">{col.count}{col.limit ? ` / ${col.limit}` : ''}</span>
         </h2>

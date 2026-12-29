@@ -101,10 +101,10 @@ export function weekInfo(locale: string): { firstDay: number; weekend: number[] 
 // Working days between two ISO dates inclusive, without public holidays and the locale's weekend; pass [7] for a company that works on Saturdays.
 export function workingDays(start: string, end: string, holidays: Set<string>, locale: string, weekend = weekInfo(locale).weekend): number {
   let n = 0
-  for (let d = new Date(start + 'T00:00:00'); d <= new Date(end + 'T00:00:00'); d.setDate(d.getDate() + 1)) {
-    // Local date parts: toISOString() is UTC and gives the previous day east of Greenwich.
-    const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-    if (!weekend.includes(d.getDay() || 7) && !holidays.has(iso)) n++
+  // In UTC from start to end: new Date('2026-04-21') is midnight UTC. Local midnight does not exist on the day summer time
+  // starts in Cairo, Beirut, Santiago or Havana, and a loop over local days then stops before the last one.
+  for (let d = new Date(start); d <= new Date(end); d.setUTCDate(d.getUTCDate() + 1)) {
+    if (!weekend.includes(d.getUTCDay() || 7) && !holidays.has(d.toISOString().slice(0, 10))) n++
   }
   return n
 }
