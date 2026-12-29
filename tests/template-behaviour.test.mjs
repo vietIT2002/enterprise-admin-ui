@@ -666,3 +666,25 @@ for (const name of ALL) {
     });
   });
 }
+
+test('detail: due date shows relative days left, and sample dates stay aligned with today', async () => {
+  await open('detail', { clock: true }, async (page) => {
+    assert.equal(await text(page, '#due'), '12/04/2026 · in 28 days');
+    const orderDate = await text(page, '#kf-date');
+    assert.equal(orderDate, '11/04/2026');
+    const placedLine = await text(page, '#activity li >> nth=2');
+    assert.ok(placedLine.includes(orderDate), 'order date and placed activity show the same day');
+
+    await page.evaluate(() => {
+      order.due = daysFromToday(0);
+      render();
+    });
+    assert.equal(await text(page, '#due'), '11/06/2026 · due today');
+
+    await page.evaluate(() => {
+      order.due = daysFromToday(-5);
+      render();
+    });
+    assert.equal(await text(page, '#due'), '11/01/2026 · 5 days overdue');
+  });
+});
