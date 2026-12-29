@@ -219,9 +219,9 @@
     { product: 'Safety gloves (box of 50)', code: 'GL-50', qty: 30, price: 14.2 },
   ];
   const activity = [
-    { at: '2026-11-05T15:58:00', who: 'Le Thu Ha', what: 'confirmed stock for 3 lines' },
-    { at: '2026-11-04T09:20:00', who: 'Le Thu Ha', what: 'sent the order confirmation to binh@minhphat.example' },
-    { at: '2026-11-04T09:12:00', who: 'Nguyen Van Binh', what: 'placed the order online' },
+    { at: daysFromToday(-1, 15, 58).toISOString(), who: 'Le Thu Ha', what: 'confirmed stock for 3 lines' },
+    { at: daysFromToday(-2, 9, 20).toISOString(), who: 'Le Thu Ha', what: 'sent the order confirmation to binh@minhphat.example' },
+    { at: daysFromToday(-2, 9, 12).toISOString(), who: 'Nguyen Van Binh', what: 'placed the order online' },
   ];
 
   const $ = (id) => document.getElementById(id);
