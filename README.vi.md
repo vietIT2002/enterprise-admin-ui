@@ -4,7 +4,7 @@
 
 **Màn hình quản trị chạy đúng ngay từ ngày đầu.** enterprise-admin-ui là một Agent Skill cho Claude Code, Codex, Cursor và GitHub Copilot. Skill này dạy coding agent của bạn cách phần mềm doanh nghiệp lâu năm vận hành. Dùng skill cho trang quản trị, công cụ back-office, ERP, CRM và các màn hình khác nằm sau trang đăng nhập.
 
-[![CI](https://github.com/vietIT2002/enterprise-admin-ui/actions/workflows/ci.yml/badge.svg)](https://github.com/vietIT2002/enterprise-admin-ui/actions/workflows/ci.yml) ![Giấy phép: MIT](https://img.shields.io/badge/license-MIT-blue) ![Phiên bản 0.8.0](https://img.shields.io/badge/version-0.8.0-blue)
+[![CI](https://github.com/vietIT2002/enterprise-admin-ui/actions/workflows/ci.yml/badge.svg)](https://github.com/vietIT2002/enterprise-admin-ui/actions/workflows/ci.yml) ![Giấy phép: MIT](https://img.shields.io/badge/license-MIT-blue) ![Phiên bản 0.9.0](https://img.shields.io/badge/version-0.9.0-blue)
 
 [![Cùng một trang đơn hàng, từ cùng prompt và cùng dữ liệu. Không có skill: các ô KPI phía trên bảng và tiêu đề cột viết hoa toàn bộ. Có skill: tab trạng thái kèm số lượng, số kết quả kèm tổng tiền, tiêu đề cột chỉ viết hoa chữ đầu, chọn hàng và nút Export](docs/img/same-data-orders-1-first-screen.png)](https://vietit2002.github.io/enterprise-admin-ui-benchmark/?suite=v070)
 

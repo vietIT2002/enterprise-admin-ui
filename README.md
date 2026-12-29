@@ -4,7 +4,7 @@
 
 **Admin screens that work on day one.** enterprise-admin-ui is an Agent Skill for Claude Code, Codex, Cursor and GitHub Copilot that teaches your coding agent how mature business software behaves. Use it for admin panels, back-office tools, ERP, CRM and other screens behind a login.
 
-[![CI](https://github.com/vietIT2002/enterprise-admin-ui/actions/workflows/ci.yml/badge.svg)](https://github.com/vietIT2002/enterprise-admin-ui/actions/workflows/ci.yml) ![License: MIT](https://img.shields.io/badge/license-MIT-blue) ![Version 0.8.0](https://img.shields.io/badge/version-0.8.0-blue)
+[![CI](https://github.com/vietIT2002/enterprise-admin-ui/actions/workflows/ci.yml/badge.svg)](https://github.com/vietIT2002/enterprise-admin-ui/actions/workflows/ci.yml) ![License: MIT](https://img.shields.io/badge/license-MIT-blue) ![Version 0.9.0](https://img.shields.io/badge/version-0.9.0-blue)
 
 [![The same orders page from the same prompt and the same data. Without the skill: KPI cards above the table and ALL-CAPS column headers. With the skill: status tabs with counts, the result count with its total, sentence-case headers, row selection and Export](docs/img/same-data-orders-1-first-screen.png)](https://vietit2002.github.io/enterprise-admin-ui-benchmark/?suite=v070)
 
