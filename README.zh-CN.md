@@ -263,7 +263,7 @@ skills/enterprise-admin-ui/
 | `icons.md` | 项目图标集、哪些控件带图标、操作与图标对照表、图标字体 |
 | `dashboards-charts.md` | 运营仪表盘、KPI 卡片、图表选型 |
 | `tokens.md` | 在 shadcn、Tailwind v3/v4 或纯 CSS 中应用 token |
-| `data-formatting.md` | 数字、金额、日期、时区、空值，以及九个 locale 的配置 |
+| `data-formatting.md` | 数字、金额、日期、时区、空值，以及十个 locale 的配置 |
 | `bulk-import-export.md` | 全选所有匹配项、部分失败、CSV 导入、导出 |
 | `accessibility.md` | 面向管理后台界面的 WCAG 2.2 AA 检查清单 |
 | `anti-patterns.md` | 24 个“AI 模板”痕迹，每个都附带修复方法和检测方式 |
@@ -308,7 +308,7 @@ skills/enterprise-admin-ui/
 
 **它会在我的机器上运行什么？数据会离开我的机器吗？** 技能本身是供 Agent 阅读的 Markdown。它让 Agent 运行的审计会以无头模式启动你已安装的 Chrome 或 Edge，使用一次性的临时配置文件，自身不向任何地址发送数据，并把报告打印在终端里。只有加上 `--disposable`（用于模拟数据）时，它才会点击“删除”。页面模板在联网时从 CDN 加载 Tailwind；旁边的 `templates.css` 让它们离线也有样式。[它在你的机器上运行什么](docs/audit.md#what-runs-on-your-machine)
 
-**支持中文和其他语言与地区吗？** 支持。格式化统一通过 `Intl` 并使用项目的 locale。`data-formatting.md` 中有 zh-CN、vi-VN、en-GB、de-DE、fr-FR、tr-TR、pt-BR、ja-JP 和 ko-KR 的配置，涵盖金额、日期、税号、排序和搜索。以 zh-CN 为例：图表坐标轴使用万和亿，搜索支持拼音。没有你需要的 locale？[添加一套配置](CONTRIBUTING.md#good-first-contributions)是很好的首次贡献。
+**支持中文和其他语言与地区吗？** 支持。格式化统一通过 `Intl` 并使用项目的 locale。`data-formatting.md` 中有 zh-CN、vi-VN、en-GB、en-IN、de-DE、fr-FR、tr-TR、pt-BR、ja-JP 和 ko-KR 的配置，涵盖金额、日期、税号、排序和搜索。以 zh-CN 为例：图表坐标轴使用万和亿，搜索支持拼音。没有你需要的 locale？[添加一套配置](CONTRIBUTING.md#good-first-contributions)是很好的首次贡献。
 
 **安装程序显示 “Medium” 风险，为什么？** `npx skills add` 会显示三个扫描工具的评估。对 0.8.0 版本，其中两个认为安全。Snyk 提醒：审计会打开你指定的页面，并且可以在模拟数据上点击“删除”。[各扫描工具的结论，以及这两点受到的限制](docs/troubleshooting.md#the-installer-shows-a-medium-risk)
 
