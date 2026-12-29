@@ -263,7 +263,7 @@ skills/enterprise-admin-ui/
 | `icons.md` | Icon set, which controls carry an icon, action–icon map, icon fonts |
 | `dashboards-charts.md` | operational dashboards, KPI tiles, chart choice |
 | `tokens.md` | applying tokens in shadcn, Tailwind v3/v4 or plain CSS |
-| `data-formatting.md` | numbers, money, dates, time zones, empty values, profiles for nine locales |
+| `data-formatting.md` | numbers, money, dates, time zones, empty values, profiles for ten locales |
 | `bulk-import-export.md` | select all matching, partial failures, CSV import, export |
 | `accessibility.md` | WCAG 2.2 AA checklist for admin screens |
 | `anti-patterns.md` | 24 "AI template" tells, each with its fix and a way to detect it |
@@ -308,7 +308,7 @@ The skills work together. Use an aesthetics skill for the marketing site and thi
 
 **What does it run on my machine, and does any data leave it?** The skill is Markdown that your agent reads. The audit it asks the agent to run starts your installed Chrome or Edge in headless mode with a throwaway profile, sends nothing to any address of its own, and prints its report in the terminal. It clicks Delete only with `--disposable`, for mock data. The page templates load Tailwind from its CDN when online; `templates.css` beside them styles them without it. [What runs on your machine](docs/audit.md#what-runs-on-your-machine)
 
-**Does it handle my language and formats?** Formatting goes through `Intl` with the project locale. `data-formatting.md` has profiles for vi-VN, en-GB, de-DE, fr-FR, tr-TR, pt-BR, zh-CN, ja-JP and ko-KR, with money, dates, tax numbers, sorting and search. For example vi-VN: `1.250.000 ₫`, `dd/MM/yyyy HH:mm`, and a search that finds "Nguyễn" when somebody types "nguyen". Yours is missing? [Adding one](CONTRIBUTING.md#good-first-contributions) is a good first contribution.
+**Does it handle my language and formats?** Formatting goes through `Intl` with the project locale. `data-formatting.md` has profiles for vi-VN, en-GB, en-IN, de-DE, fr-FR, tr-TR, pt-BR, zh-CN, ja-JP and ko-KR, with money, dates, tax numbers, sorting and search. For example vi-VN: `1.250.000 ₫`, `dd/MM/yyyy HH:mm`, and a search that finds "Nguyễn" when somebody types "nguyen". Yours is missing? [Adding one](CONTRIBUTING.md#good-first-contributions) is a good first contribution.
 
 **The installer shows a "Medium" risk. Why?** `npx skills add` shows what three scanners think. For version 0.8.0, two say safe. Snyk notes that the audit opens a page you choose and can click Delete on mock data. [What each scanner says, and what limits those two things](docs/troubleshooting.md#the-installer-shows-a-medium-risk)
 
