@@ -66,6 +66,15 @@ test('isNumericText: Intl.NumberFormat currency output for every shipped locale 
   }
 });
 
+test('isNumericText: a percent sign before the number, as tr-TR writes it, or after it', () => {
+  for (const text of ['%20', '%12,5', '+%3,6', '-%1,2', '20%', '12,5 %']) assert.equal(t.isNumericText(text, 'tr-TR'), true, text);
+  for (const value of [0.2, 0.125, -0.012]) {
+    const text = new Intl.NumberFormat('tr-TR', { style: 'percent', maximumFractionDigits: 1, signDisplay: 'exceptZero' }).format(value);
+    assert.equal(t.isNumericText(text, 'tr-TR'), true, text);
+  }
+  for (const text of ['%', '+%', '%20 indirim']) assert.equal(t.isNumericText(text, 'tr-TR'), false, text);
+});
+
 test('isNumericText: IDs, codes, phone numbers, dates and text are not numbers', () => {
   for (const text of ['', '—', '0123', 'DH-1043', 'INV-2026-0187', '04/11/2026', '2026-11-04', '15:58', '0903 123 456', '+84903123456', 'Paid', '1.250.000 ₫ (đã trả)', 'x'.repeat(33)]) {
     assert.equal(t.isNumericText(text), false, text);
