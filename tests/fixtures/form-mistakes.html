@@ -6,7 +6,7 @@
      (it never sticks), an inline label beside a date field, an email field without type="email", an email shown as
      plain text, a hidden element that a display class keeps visible, an unnamed icon button and tiny stepper buttons. -->
 <meta name="audit-page-type" content="form">
-<meta name="audit-expect" content="contact-link hidden-overridden icon-button-name input-type label-beside-field sticky-inert target-size">
+<meta name="audit-expect" content="contact-link hidden-overridden icon-button-name input-type label-beside-field placeholder-label sticky-inert target-size">
 <title>Tạo khách hàng</title>
 <style>
   html { font: 14px/20px system-ui, sans-serif; color: #0f172a; background: #fff; }
@@ -45,6 +45,7 @@
         <label class="block" for="qty">Số chi nhánh</label>
         <input id="qty" class="qty" name="qty" type="number" value="1"> <button class="tiny" type="button">−</button><button class="tiny" type="button">+</button>
       </div>
+      <div class="field"><input id="reference" placeholder="Mã tham chiếu"></div>
       <p>Hỗ trợ: <span>hotro@minhphat.vn</span></p>
       <div hidden class="flex notice">Có thay đổi chưa lưu</div>
       <button class="btn icon" type="button"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 4h10M6 4V2h4v2M5 4l1 10h4l1-10" fill="none" stroke="currentColor"></path></svg></button>

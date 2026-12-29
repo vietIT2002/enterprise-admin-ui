@@ -13,10 +13,16 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  test:
-    name: Tests
+  # The browser tests are slow, so the test files are spread over four machines. A new tests/*.test.mjs file joins a
+  # group by itself.
+  browser:
+    name: Tests (${{ matrix.group }} of 4)
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v7
 
@@ -37,7 +43,37 @@ jobs:
       # Unit tests for audit.js, the fixture pages in Chromium, adapters in step with SKILL.md,
       # and the numbers the READMEs, manifests and CHANGELOG state.
       - name: Test
-        run: npm run test:ci
+        run: npm run test:ci -- --test-shard=${{ matrix.group }}/4 "tests/*.test.mjs"
+
+  # The skill's scripts run on the reader's own machine: the same code on the oldest supported Node, on Windows.
+  windows:
+    name: Node 22 on Windows
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      - name: Test what needs no browser
+        run: npm run test:unit
+
+  # One check to look at (and to require): green only when every group above is.
+  test:
+    name: Tests
+    if: always()
+    needs: [browser, windows]
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Every group passed
+        run: test "${{ needs.browser.result }}" = success && test "${{ needs.windows.result }}" = success
 
   action:
     name: GitHub Action

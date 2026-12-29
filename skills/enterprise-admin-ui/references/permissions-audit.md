@@ -39,6 +39,11 @@ Baseline without this skill: permission screens passed 36% of the checklist, and
 - After a decision the action area is replaced by the outcome: "Approved by Trần Minh Quân on 04/11/2026 15:58" or "Rejected by … — Reason: …".
 - An approver cannot approve their own request when the policy says so; show "You requested this, so another approver must decide" `[inferred]`.
 
+- The header names the requester and the date of the request ("Requested by Daniel Okafor on 23/12/2026"), so the approver knows how long it has waited.
+- **A typed reason is work.** Closing the dialog with Esc or Cancel keeps the text for the next time it opens on the same record, and leaving the page with an unsent reason asks first. The same goes for every dialog with a reason or note (Return, Cancel order, Terminate).
+- When another approval follows, say so instead of "Approved": "Approved by you. Now with Priya Nair (Finance manager)." The status stays In approval.
+- When the decision cannot be saved, the dialog stays open with the reason, the error and focus on the button to try again.
+
 ## Field-level permissions
 
 - A field the role can see but not edit renders as read-only display: label above, value as plain text (`text-foreground`), not a greyed input. Disabled inputs read as broken and fail contrast [Fiori edit/display split; `[inferred]`].
@@ -108,6 +113,7 @@ Baseline without this skill: approval step details and Approve/Reject-with-reaso
 5. **Delegation and reassignment** are audit events: "Trần Minh Quân delegated to Lê Hoa until 10/11/2026".
 6. **Attachments** are a small table or list: file name (link), type ("PDF"), size ("1,2 MB" via `formatNumber(1.2, locale, { style: 'unit', unit: 'megabyte', maximumFractionDigits: 1 })`), uploaded by and when, and two actions, `Preview` and `Download`, both with the file name in their accessible name ("Download hop-dong-minh-phat.pdf"). Files that cannot be previewed (zip, unknown) hide `Preview`. A failed preview shows an inline error with `Download` as the way out. Show the upload progress and a per-file error with Retry.
 7. **Comments** on the request are part of the same timeline, with author and absolute time. Mentions notify but do not approve.
+8. **Deciding.** Approve and Reject ask once, naming the request and the amount ("Approve PR-2026-0147, 4.250.000 ₫?"), also when the button sits in a table row or on a dashboard: a decision cannot be taken back. Afterwards the new status shows everywhere at once: the badge beside the title, the step, the row in the list and the count of what is waiting. When more approvers follow, the badge says so ("Approved by you · waiting for Finance").
 
 ## Impersonation banner
 
@@ -149,7 +155,7 @@ Baseline without this skill: rainbow status palettes appeared in 4 of 16 reviews
 
 ## Code: StatusBadge
 
-One component, one tone map. Pass the entity status through a per-entity map in the feature code so the tone stays out of JSX.
+One component, one tone map. Pass the entity status through a per-entity map in the feature code so the tone stays out of JSX. A status the map does not know, such as one the back end added, shows its own text in the neutral tone, never an error.
 
 ```tsx
 import { Circle, CircleCheck, CircleX, Clock, TriangleAlert, type LucideIcon } from 'lucide-react'
@@ -175,8 +181,8 @@ export const invoiceStatus: Record<string, StatusTone> = {
   Overdue: 'danger',
 }
 
-export function StatusBadge({ tone, children, className }: {
-  tone: StatusTone
+export function StatusBadge({ tone = 'neutral', children, className }: {
+  tone?: StatusTone // undefined for a status missing from the map
   children: string
   className?: string
 }) {

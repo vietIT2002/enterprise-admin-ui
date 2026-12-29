@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- The fields of list-unnamed-fields.html, each with a name: a <label>, aria-label, aria-labelledby, title or its own
+     text. Hidden copies that a component library keeps for the form are not fields. The audit must find nothing. -->
+<meta name="audit-page-type" content="list">
+<meta name="audit-expect" content="">
+<title>Products</title>
+<style>
+  html { font: 14px/20px system-ui, sans-serif; color: #0f172a; background: #fff; }
+  body { margin: 0; }
+  main { padding: 16px 24px; }
+  h1 { font-size: 20px; line-height: 28px; font-weight: 600; margin: 0 0 16px; }
+  .filters { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+  table { border-collapse: collapse; width: 100%; }
+  th, td { height: 40px; padding: 0 12px; text-align: left; border-bottom: 1px solid #e2e8f0; white-space: nowrap; }
+  th { font-weight: 500; }
+  select, .field, .select { font: inherit; height: 32px; padding: 0 8px; border: 1px solid #8592a6; border-radius: 4px; background: #fff; color: #0f172a; box-sizing: border-box; }
+  .field { width: 80px; }
+  [type="checkbox"] { width: 16px; height: 16px; margin: 0; }
+  .hit { display: inline-flex; width: 24px; height: 24px; align-items: center; justify-content: center; position: relative; }
+  .box { width: 16px; height: 16px; border: 1px solid #8592a6; border-radius: 4px; box-sizing: border-box; }
+  .hit .native { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; }
+  .switch { width: 40px; height: 24px; padding: 0; border: 1px solid #8592a6; border-radius: 9999px; background: #e2e8f0; }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Products</h1>
+  <div class="filters">
+    <label for="status">Status</label><select id="status"><option>All</option><option>Active</option></select>
+    <span id="owner-label">Owner</span><button class="select" type="button" role="combobox" aria-expanded="false" aria-labelledby="owner-label">All owners</button>
+    <select aria-hidden="true" tabindex="-1" style="position:absolute;width:1px;height:1px;opacity:0"><option>All owners</option></select>
+    <div role="combobox" aria-expanded="false" aria-haspopup="listbox"><input class="field" type="text" aria-label="Warehouse"></div>
+    <span role="switch" tabindex="0" aria-checked="false">Low stock only</span>
+  </div>
+  <table>
+    <thead><tr><th><label class="hit"><input type="checkbox" aria-label="Select all rows on this page"></label></th><th>Product</th><th>Reorder at</th><th>Active</th></tr></thead>
+    <tbody>
+      <tr><td><label class="hit"><input type="checkbox" aria-label="Select Desk lamp"></label></td><td>Desk lamp</td><td><input class="field" type="number" value="20" title="Reorder at, Desk lamp"></td><td><button class="switch" type="button" role="switch" aria-checked="true" aria-label="Desk lamp active"></button></td></tr>
+      <tr><td><label class="hit"><input class="native" type="checkbox"><span class="box"></span><span class="sr-only">Select Office chair</span></label></td><td>Office chair</td><td><input class="field" type="number" value="8" aria-label="Reorder at, Office chair"></td><td><button class="switch" type="button" role="switch" aria-checked="true" aria-label="Office chair active"></button><input type="checkbox" checked aria-hidden="true" tabindex="-1" style="position:absolute;opacity:0;pointer-events:none"></td></tr>
+    </tbody>
+  </table>
+</main>
+</body>
+</html>

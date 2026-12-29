@@ -21,6 +21,7 @@ Read this when a screen looks generic or AI-built, before you hand a screen over
   - **Why it reads as a template:** what the user loses.
   - **Build instead:** the replacement, with the token classes of `assets/tokens.css` (`bg-card`, `border-border`, `text-muted-foreground` …) or the Tailwind palette classes SKILL.md names.
   - **Detect:** an audit rule from `scripts/audit.js` (run in a browser, see SKILL.md Verify), an `rg` command for the source, or both.
+- `scripts/scan.mjs` (SKILL.md Verify) looks for most of these tells in one run. Use the `rg` commands for the rest, or to look closer.
 - In each `rg` command, replace `src` with the screen's source folder or file. Most single-line patterns also work with `grep -rnE`; `rg -U` patterns span lines.
 - A pattern finds candidates. Open each hit and confirm it before you report it: a shadow on a menu or dialog, or initials for an employee, is correct.
 - In a project with its own theme, fix a tell where the theme defines it (a CSS variable, the Tailwind config, a shared component's classes), once, not on each page; SKILL.md Scope and precedence says when.
@@ -151,7 +152,7 @@ Read this when a screen looks generic or AI-built, before you hand a screen over
 - **Looks like:** `<input placeholder="Customer name">` with no `<label>`, or a floating label that lives in the placeholder.
 - **Why it reads as a template:** The hint disappears when the user types or the browser autofills, and placeholder grey is faint; placeholders are never labels [NN/g, Carbon; WCAG 3.3.2].
 - **Build instead:** A visible label above each field, `<label for="customer" class="text-sm font-medium">Customer</label>`; a placeholder holds an example value ("name@company.com").
-- **Detect:** `rg -n '<(input|Input|textarea|Textarea)\b[^>]*placeholder=' src | rg -v ' id='` (fields no `<label for>` can point at); check the other placeholder fields for a matching `<label for>` or `htmlFor`. shadcn `<FormControl><Input placeholder=… /></FormControl>` is a false positive: `FormControl` passes the field the id that `FormLabel` points at, so skip hits inside a `FormItem` that has a `FormLabel`.
+- **Detect:** audit `placeholder-label`; `rg -n '<(input|Input|textarea|Textarea)\b[^>]*placeholder=' src | rg -v ' id='` (fields no `<label for>` can point at); check the other placeholder fields for a matching `<label for>` or `htmlFor`. shadcn `<FormControl><Input placeholder=… /></FormControl>` is a false positive: `FormControl` passes the field the id that `FormLabel` points at, so skip hits inside a `FormItem` that has a `FormLabel`.
 
 ### save-disabled-before-submit
 - **Looks like:** `<Button type="submit" disabled={!isValid}>`, `disabled={!isDirty}`, `save.disabled = !form.checkValidity()`.
@@ -179,7 +180,7 @@ Read this when a screen looks generic or AI-built, before you hand a screen over
 4. **Rank.** Put each finding in one of five levels, most severe first:
    - `data`: lost or wrong data (saving, destructive actions; `save-disabled-before-submit`);
    - `states`: missing states (`hidden-overridden`);
-   - `a11y`: contrast, names, targets, field types and links (`text-contrast`, `icon-button-name`, `target-size`, `placeholder-label`, `input-type`, `contact-link`);
+   - `a11y`: contrast, names, targets, field types and links (`text-contrast`, `icon-button-name`, `field-name`, `target-size`, `placeholder-label`, `input-type`, `contact-link`);
    - `layout`: density and alignment (`table-row-height`, `table-row-two-line`, `stacked-table-rows`, `numeric-align`, `tabular-nums`, `font-size-base`, `type-scale`, `table-above-fold`, `kpi-strip-above-table`, `single-primary-action`, `sticky-inert`, `label-beside-field`);
    - `tells`: template tells (every other entry and audit rule).
 5. **Report.** Write one finding per line, grouped by level: `path:line — <rule> — <fix>`, where the rule is an audit rule, an entry heading here or a SKILL.md section. For example: `app/orders/page.tsx:12 — kpi-strip-above-table — move the four counts into the status tabs ("All 96 · Pending 3")`. End with the count per level: `data 1 · states 2 · a11y 3 · layout 4 · tells 2`. Change code when the user asks for fixes.

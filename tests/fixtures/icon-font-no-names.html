@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- Icon buttons whose only text is the icon itself: a ligature hidden from screen readers, and a private-use character.
+     Neither is a name. The third button has one. -->
+<meta name="audit-page-type" content="list">
+<meta name="audit-expect" content="icon-button-name">
+<title>Orders</title>
+<style>
+  html { font: 14px/20px system-ui, sans-serif; color: #0f172a; background: #fff; }
+  body { margin: 0; }
+  main { padding: 16px 24px; }
+  h1 { font-size: 20px; line-height: 28px; font-weight: 600; margin: 0 0 16px; }
+  table { border-collapse: collapse; width: 100%; }
+  th, td { height: 40px; padding: 0 12px; text-align: left; border-bottom: 1px solid #e2e8f0; white-space: nowrap; }
+  th { font-weight: 500; }
+  button { font: inherit; height: 32px; padding: 0 12px; border: 1px solid #cbd5e1; border-radius: 4px; background: #fff; color: #0f172a; }
+  .icon { width: 32px; padding: 0 5px; }
+  .material-icons, .fa { display: inline-block; width: 20px; height: 20px; overflow: hidden; vertical-align: middle; }
+  .material-icons { font-family: "Material Icons"; }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Orders</h1>
+  <table>
+    <thead><tr><th>Order</th><th>Customer</th><th><span class="sr-only">Actions</span></th></tr></thead>
+    <tbody>
+      <tr><td>DH-1043</td><td>Minh Phat</td><td><button id="ligature" class="icon" type="button"><i class="material-icons" aria-hidden="true">delete</i></button></td></tr>
+      <tr><td>DH-1042</td><td>An Binh</td><td><button id="glyph" class="icon" type="button"><i class="fa">&#xf1f8;</i></button></td></tr>
+      <tr><td>DH-1041</td><td>Hoa Hao</td><td><button id="named" class="icon" type="button" aria-label="Delete order DH-1041"><i class="material-icons" aria-hidden="true">delete</i></button></td></tr>
+    </tbody>
+  </table>
+</main>
+</body>
+</html>

@@ -74,7 +74,7 @@ import { StatusBadge, type StatusTone } from '@/components/status-badge'
 import { formatAmount, formatDate, formatDateTime } from '@/lib/format'
 declare module '@tanstack/react-table' { interface ColumnMeta<TData extends RowData, TValue> { align?: 'left' | 'right' } }
 export type Order = { id: string; number: string; customer: string; status: string; created_at: string; total: number; updated_at: string | null }
-const orderStatus: Record<string, StatusTone> = { Pending: 'info', Shipping: 'info', Delivered: 'success', Late: 'danger', Cancelled: 'neutral' } // DESIGN.md
+const orderStatus: Record<string, StatusTone> = { Pending: 'info', Shipping: 'info', Delivered: 'success', Late: 'danger', Cancelled: 'danger' } // DESIGN.md
 const hit = 'relative after:absolute after:-inset-1', when = (iso: string, text: string) => <time dateTime={iso} className="tabular-nums">{text}</time>
 export const orderColumns = (locale: string, timeZone: string, headerCheckbox: Ref<HTMLButtonElement>): ColumnDef<Order>[] => [
   { id: 'select', enableSorting: false, enableHiding: false,
@@ -106,7 +106,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { cn } from '@/lib/utils'
 import { formatNumber } from '@/lib/format'
 import { orderColumns, type Order } from './columns'
-import { fromSorting, toSorting, useOrderFilters, useOrderParams } from './order-params'
+import { fromSorting, pageSizes, toSorting, useOrderFilters, useOrderParams } from './order-params'
 const align = (a?: string) => (a === 'right' ? 'text-right tabular-nums' : 'text-left'), ariaSort = { asc: 'ascending', desc: 'descending' } as const
 export type BulkSelection = { ids: string[]; allMatching: boolean; selectIds: (ids: string[]) => void; clear: () => void }
 type Props = { data: Order[]; rowCount: number; locale: string; timeZone: string; busy: boolean; stateBody?: (cols: number) => ReactNode
@@ -156,7 +156,7 @@ export function OrdersPagination({ rowCount, locale }: { rowCount: number; local
   return (<div className="flex h-10 items-center gap-2 border-t border-border px-3 text-sm">
     <span className="mr-auto tabular-nums">{fmt((page - 1) * size + 1)}–{fmt(Math.min(page * size, rowCount))} of {fmt(rowCount)}</span>
     <Select value={String(size)} onValueChange={(v) => setSize(Number(v))}><SelectTrigger size="sm" aria-label="Rows per page"><SelectValue /></SelectTrigger>
-      <SelectContent>{[25, 50, 100].map((s) => <SelectItem key={s} value={String(s)}>{fmt(s)} per page</SelectItem>)}</SelectContent></Select>
+      <SelectContent>{pageSizes.map((s) => <SelectItem key={s} value={String(s)}>{fmt(s)} per page</SelectItem>)}</SelectContent></Select>
     <Button variant="outline" size="sm" disabled={page <= 1} onClick={() => setPage(page - 1)}>Previous</Button>
     <Button variant="outline" size="sm" disabled={page * size >= rowCount} onClick={() => setPage(page + 1)}>Next</Button></div>)
 }
@@ -164,13 +164,16 @@ export function OrdersPagination({ rowCount, locale }: { rowCount: number; local
 
 ## Table state in the URL
 
-- Page, size, sort, filters and search live in the URL (`filters-search.md`) through nuqs `useQueryStates`; Next `useSearchParams` with `router.replace` works too (`useListParams` in `filters-search.md`). nuqs v2 drops values equal to their default, `null` removes a key, and `parseAsInteger` falls back to the default for a non-numeric page. Repeated keys (`?status=late&status=shipping`) need `parseAsNativeArrayOf` (nuqs 2.7+); `parseAsArrayOf` writes one comma-separated value.
+- Page, size, sort, filters and search live in the URL (`filters-search.md`) through nuqs `useQueryStates`; Next `useSearchParams` with `router.replace` works too (`useListParams` in `filters-search.md`). nuqs v2 drops values equal to their default, and `null` removes a key. A page or size that cannot exist falls back to the default, and `usePageInRange` replaces a page past the end with the last one. Repeated keys (`?status=late&status=shipping`) need `parseAsNativeArrayOf` (nuqs 2.7+); `parseAsArrayOf` writes one comma-separated value.
 - A filter, search or size change also sets `page: null`, which is page 1. Typing and filters replace the history entry; page changes push one so Back works. `OrdersPagination` above calls `setPage` and `setSize`.
 
 ```tsx
-import { parseAsInteger, parseAsNativeArrayOf, parseAsString, useQueryStates } from 'nuqs'
+import { useEffect } from 'react'
+import { createParser, parseAsNativeArrayOf, parseAsNumberLiteral, parseAsString, useQueryStates } from 'nuqs'
 import type { SortingState } from '@tanstack/react-table'
-export const orderParams = { page: parseAsInteger.withDefault(1), size: parseAsInteger.withDefault(50), sort: parseAsString.withDefault('-created_at'),
+export const pageSizes = [25, 50, 100]
+const parseAsPage = createParser({ parse: (v) => (/^[1-9]\d*$/.test(v) ? Number(v) : null), serialize: String }) // 0, -3, 2.5 and abc are page 1
+export const orderParams = { page: parseAsPage.withDefault(1), size: parseAsNumberLiteral(pageSizes).withDefault(50), sort: parseAsString.withDefault('-created_at'),
   q: parseAsString.withDefault(''), status: parseAsNativeArrayOf(parseAsString) } // status defaults to []
 export const useOrderParams = () => useQueryStates(orderParams, { history: 'replace' })
 export const toSorting = (sort: string): SortingState => [{ id: sort.replace(/^-/, ''), desc: sort.startsWith('-') }]
@@ -182,6 +185,11 @@ export function useOrderFilters() {
     setStatus: (status: string[]) => setParams({ status, page: null }), setSize: (size: number) => setParams({ size, page: null }),
     setPage: (page: number) => setParams({ page }, { history: 'push' }),
     clearAll: () => setParams({ q: null, status: null, page: null }) } // keeps sort and size
+}
+// An old link, or the last row of the last page was deleted: go to the last page. Pass the total once it is known.
+export function usePageInRange(total?: number) {
+  const [{ page, size }, setParams] = useOrderParams(), last = total === undefined ? page : Math.max(1, Math.ceil(total / size))
+  useEffect(() => { if (page > last) setParams({ page: last }) }, [page, last])
 }
 ```
 
@@ -199,15 +207,16 @@ import { TableBody, TableCell, TableRow } from '@/components/ui/table'
 import { EmptyState, TableSkeleton } from '@/components/data-states'
 import { formatMoney, formatNumber } from '@/lib/format'
 import { OrdersPagination, OrdersTable } from './orders-table'
-import { useOrderFilters } from './order-params'
+import { useOrderFilters, usePageInRange } from './order-params'
 import { fetchOrders } from './api' // resolves { rows, total, sum, currency }
 const copyPlural = new Intl.PluralRules('en') // the copy is English; with i18n, use its plural messages instead
 const Message = ({ cols, children }: { cols: number; children: ReactNode }) => <TableBody><TableRow className="hover:bg-transparent"><TableCell colSpan={cols}>{children}</TableCell></TableRow></TableBody>
 export function OrdersList({ locale, timeZone, onCreate }: { locale: string; timeZone: string; onCreate: () => void }) {
   const { params, filtered, clearAll } = useOrderFilters()
   const { data, isPending, isError, isPlaceholderData, refetch } = useQuery({ queryKey: ['orders', params], queryFn: () => fetchOrders(params), placeholderData: keepPreviousData })
+  usePageInRange(isPlaceholderData ? undefined : data?.total)
   const retry = <Button variant="outline" size="sm" onClick={() => refetch()}>Retry</Button>
-  const stateBody = isPending ? (cols: number) => <TableSkeleton columns={Array.from({ length: cols }, () => null)} />
+  const stateBody = isPending || (data?.total && !data.rows.length) ? (cols: number) => <TableSkeleton columns={Array.from({ length: cols }, () => null)} />
     : isError && !data ? (cols: number) => <Message cols={cols}><div className="my-4 flex items-center gap-3 rounded-md bg-danger-subtle px-4 py-3 text-sm text-danger-subtle-foreground"><CircleAlert className="size-4 shrink-0" aria-hidden="true" />Couldn't load orders. Check your connection and try again.{retry}</div></Message>
     : data?.total === 0 ? (cols: number) => <Message cols={cols}>{filtered ? <EmptyState variant="no-results" icon={SearchX} entity="orders" onClear={clearAll} />
         : <EmptyState variant="first-use" icon={ShoppingCart} entity="orders" description="Orders from every channel appear here." actionLabel="Create order" onAction={onCreate} />}</Message>
@@ -218,14 +227,14 @@ export function OrdersList({ locale, timeZone, onCreate }: { locale: string; tim
   return (<section className="space-y-2">
     <div className="flex min-h-8 items-center gap-3"><p role="status" className="text-sm tabular-nums text-muted-foreground">{summary}</p>{isError && data && retry}</div>
     <OrdersTable data={data?.rows ?? []} rowCount={data?.total ?? 0} locale={locale} timeZone={timeZone} busy={isPlaceholderData || (isError && !!data)} stateBody={stateBody}>
-      {!!data?.total && <OrdersPagination rowCount={data.total} locale={locale} />}</OrdersTable>
+      {!!data?.rows.length && <OrdersPagination rowCount={data.total} locale={locale} />}</OrdersTable>
   </section>)
 }
 ```
 
 ## Forms, leave guard and confirmations
 
-- `useForm({ resolver: zodResolver(schema), mode: 'onTouched' })` validates a field on blur, then on each keystroke until it is fixed; submit validates every field (`forms.md`). `FormControl` wires `id`, `aria-invalid` and `aria-describedby`. Only `isSubmitting` disables Save. "* Required" appears once, above the fields.
+- `useForm({ resolver: zodResolver(schema), mode: 'onTouched' })` validates a field on blur, then on each keystroke until it is fixed; submit validates every field (`forms.md`). `FormControl` wires `id`, `aria-invalid` and `aria-describedby`. While `isSubmitting`, Save ignores presses but keeps focus (`aria-disabled`, not `disabled`). The line for a field's message is always there, so an error never moves the button under the pointer. "* Required" appears once, above the fields.
 - Three or more errors show `ErrorSummary` (`forms.md`). Focus goes to the first invalid field, not to the summary [SKILL.md Saving]: `shouldFocusError` (on by default) does it for client errors, `setFocus` for server errors. Server errors map to fields with `setError(name, { type: 'server', message })`; an error with no field, or a request that fails outright, goes to `root.server` and one banner. The user's input stays.
 - `isDirty` drives `beforeunload` (reload, tab close, typed URL), the router guard and "Unsaved changes"; `reset(values)` after a save clears it. React Router's `useBlocker(isDirty)` works only under a data router and sees only router navigation, so in-app links use its `Link`. Next.js App Router has no blocker: intercept your `Link` wrapper and `popstate` (`forms.md`) `[inferred]`. Cancel only navigates; a dirty form gets the dialog from the blocker. The footer is `sticky bottom-0 border-t bg-card`, no shadow, with "Unsaved changes" in an always-rendered `role="status"` beside Cancel then Save; `scroll-pb-20` on the scroll container keeps it off the focused field [WCAG 2.4.11].
 - **Destructive confirmation**, the leave dialog included: `AlertDialogCancel` comes first and Radix focuses it on open, so Enter never deletes; `AlertDialogAction className={buttonVariants({ variant: 'destructive' })}` comes last with a verb + object label. Neither takes a `variant` prop. The title names the object and the impact ("Delete role Sales staff?" · "12 users will lose these permissions."), the buttons read `Keep role` and `Delete role` (`feedback-states.md`), and danger-zone actions also require typing the name. For a request, `onClick={(e) => { e.preventDefault(); void confirm() }}` keeps the dialog open with a spinner, closes it on success and shows a failure inside it in an always-rendered `role="alert"`.
@@ -252,7 +261,7 @@ const fields = [['customer', 'Customer'], ['email', 'Billing email'], ['taxCode'
 type Props = { invoice: string; defaults: Values; save: (v: Values) => Promise<SaveResult>; onCancel: () => void }
 export function InvoiceForm({ invoice, defaults, save, onCancel }: Props) {
   const form = useForm<Values>({ resolver: zodResolver(schema), mode: 'onTouched', defaultValues: defaults })
-  const { errors, isDirty, isSubmitting } = form.formState, leaveDialog = useLeaveGuard(isDirty)
+  const { errors, isDirty, isSubmitting, submitCount } = form.formState, leaveDialog = useLeaveGuard(isDirty)
   const onSubmit = form.handleSubmit(async (values) => {
     const res = await save(values).catch((): SaveResult => ({ ok: false, message: "Couldn't save the invoice. Check your connection and try again." }))
     if (res.ok) { form.reset(values); toast.success(`Invoice ${invoice} saved`); return }
@@ -261,13 +270,13 @@ export function InvoiceForm({ invoice, defaults, save, onCancel }: Props) {
     if (failed[0]) form.setFocus(failed[0]) // the first invalid field, in form order
     if (res.message) form.setError('root.server', { message: res.message })
   })
-  return (<Form {...form}><form onSubmit={onSubmit} noValidate className="space-y-6">
+  return (<Form {...form}><form onSubmit={(e) => { if (isSubmitting) e.preventDefault(); else void onSubmit(e) }} noValidate className="space-y-3">
     <div role="alert">{errors.root?.server && <p className="rounded-md bg-danger-subtle p-3 text-sm text-danger-subtle-foreground">{errors.root.server.message}</p>}</div>
-    <ErrorSummary errors={errors} fields={fields} onJump={form.setFocus} />
+    <div role="status"><ErrorSummary key={submitCount} errors={errors} fields={fields} onJump={form.setFocus} /></div>
     <p className="text-sm text-muted-foreground">* Required</p>
     {fields.map(([name, label]) => <FormField key={name} control={form.control} name={name} render={({ field }) => (
       <FormItem className="max-w-xl"><FormLabel>{label} <span aria-hidden="true">*</span></FormLabel>
-        <FormControl><Input aria-required="true" {...field} /></FormControl><FormMessage /></FormItem>)} />)}
+        <FormControl><Input type={name === 'email' ? 'email' : 'text'} aria-required="true" {...field} /></FormControl><div className="min-h-5"><FormMessage /></div></FormItem>)} />)}
     <FormFooter isDirty={isDirty} isSubmitting={isSubmitting} onCancel={onCancel} />
   </form>{leaveDialog}</Form>)
 }
@@ -287,7 +296,7 @@ function FormFooter({ isDirty, isSubmitting, onCancel }: { isDirty: boolean; isS
   return (<div className="sticky bottom-0 flex items-center justify-end gap-3 border-t border-border bg-card px-6 py-3">
     <span role="status" className="text-sm text-muted-foreground">{isDirty && <><span aria-hidden="true" className="mr-1.5 inline-block size-1.5 rounded-full bg-warning" />Unsaved changes</>}</span>
     <Button type="button" variant="outline" onClick={onCancel}>Cancel</Button>
-    <Button type="submit" disabled={isSubmitting}>{isSubmitting && <LoaderCircle className="animate-spin motion-reduce:animate-none" aria-hidden="true" />}Save</Button></div>)
+    <Button type="submit" aria-disabled={isSubmitting} className="aria-disabled:opacity-70">{isSubmitting && <LoaderCircle className="animate-spin motion-reduce:animate-none" aria-hidden="true" />}Save</Button></div>)
 }
 ```
 

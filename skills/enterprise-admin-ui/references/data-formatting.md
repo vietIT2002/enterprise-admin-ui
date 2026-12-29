@@ -21,6 +21,7 @@ Read this when a screen shows numbers, money, percentages, dates, times, empty v
 - [ko-KR profile](#ko-kr-profile)
 - [ja-JP profile](#ja-jp-profile)
 - [en-IN profile](#en-in-profile)
+- [tr-TR profile](#tr-tr-profile)
 - [Code: formatters](#code-formatters)
 
 Every output below was produced by running Node 24 (`Intl` and the formatters in [Code: formatters](#code-formatters)); U+00A0 is shown as a normal space.
@@ -30,9 +31,10 @@ Every output below was produced by running Node 24 (`Intl` and the formatters in
 1. **The locale comes from the project.** `lib/locale.ts` exports `LOCALE` and `TIME_ZONE`, copied from the DESIGN.md `## Locale` section (see [Code: formatters](#code-formatters)). Components take `locale` and `timeZone` as required props and pages pass `LOCALE` and `TIME_ZONE`; no component reads the browser language or has a default locale. When the app lets each user pick a locale, replace the constants with the user's setting.
 2. **Store raw values, format on display.** Numbers stay numbers, money is an amount plus an ISO currency code, instants are UTC ISO 8601 strings (`2026-11-04T08:58:00Z`) and calendar dates are `YYYY-MM-DD`. Sorting, filtering and exports work on the raw values [inferred].
 3. **Format through `Intl`, from one module.** `lib/format.ts` holds every formatter. Components import from `@/lib/format`; they never call `new Intl.*` themselves or build separators, decimals or date parts by hand [Polaris, Fiori].
-4. **One value, one look.** A figure reads the same in the list, the detail page, the form, the KPI tile and the toast.
-5. **Text carries the meaning.** Sign, direction and status are in the text; colour may add to them and is never the only signal [Carbon, NN/g].
-6. **Compare with the formatter, not a typed string.** `Intl` puts a no-break space (U+00A0) before `₫`, which keeps the symbol on the number's line, and vi-VN uses a hyphen-minus (U+002D) as the minus sign. Tests compare against the formatter's output.
+4. **Read what people type with the same locale.** `parseNumber` (in [Code: formatters](#code-formatters)) turns the text of a field into a number or into `null`. `parseFloat('1,000')` is 1 and `Number('1.250')` is 1.25: a wrong count or price is saved, and nobody sees an error.
+5. **One value, one look.** A figure reads the same in the list, the detail page, the form, the KPI tile and the toast.
+6. **Text carries the meaning.** Sign, direction and status are in the text; colour may add to them and is never the only signal [Carbon, NN/g].
+7. **Compare with the formatter, not a typed string.** `Intl` puts a no-break space (U+00A0) before `₫`, which keeps the symbol on the number's line, and vi-VN uses a hyphen-minus (U+002D) as the minus sign. Tests compare against the formatter's output.
 
 ## Numbers
 
@@ -355,26 +357,49 @@ Set `locale: ja-JP` and `time zone: Asia/Tokyo` in DESIGN.md. The examples use `
 
 ## en-IN profile
 
-Indian English: `en-IN`, time zone `Asia/Kolkata` (IST, UTC+05:30, no daylight saving).
+Set `locale: en-IN` and `time zone: Asia/Kolkata` in DESIGN.md. The examples use `Intl` in Node.js 24.12; other runtimes may differ in symbols and spacing.
 
-| Value | Display | Notes |
-| --- | --- | --- |
-| 123456.78 | `1,23,456.78` | Indian digit grouping: the first group has three digits, then groups of two (lakh/crore system), not groups of three |
-| 1250.4 (money) | `₹1,250.40` | INR, two decimals, rupee sign before the amount |
-| 0.036 | `3.6%` | percent, no space |
-| 12000 compact | `12K` | |
-| 1500000 compact | `15L` | L = lakh (100,000) |
-| 120000000 compact | `12Cr` | Cr = crore (10,000,000) |
-| 2026-06-15 | `15/06/2026` | day first |
-| 2026-06-15T13:05Z | `15/06/2026, 18:35` | Asia/Kolkata, 24-hour clock |
-| -1 day relative | `yesterday` | |
-| +2 hours relative | `in 2 hours` | |
+| Item | Value |
+|---|---|
+| Locale | `<html lang="en-IN">` and `LOCALE = 'en-IN'` in `lib/locale.ts` |
+| Numbers | `12,34,567.5` for 1234567.5: the first group has three digits, then groups of two (the lakh/crore system), with a decimal point. Let `Intl.NumberFormat('en-IN')` group the digits; never hand-format with western groups of three. Right-align numeric columns. |
+| Money | INR, two decimal places, `₹12,34,567.50` for 1234567.5. Keep the rupee sign attached as `Intl` outputs it. |
+| Percent and change | `3.6%` for the fraction 0.036, or `+3.6%` with `signDisplay: 'exceptZero'`; the `%` sign follows the number with no space. |
+| Compact (chart axes only) | `12K` for 12,000, `12L` for 1,200,000 and `12Cr` for 120,000,000, or `12.3L` and `12.3Cr` with `maximumFractionDigits: 1` (L = lakh, 100,000; Cr = crore, 10,000,000). Use compact labels on chart axes and in tooltips, spell out "lakh" or "crore" in the axis title, and show the full grouped value in tables and record details. |
+| Date | `15 Jun 2026` with `dateStyle: 'medium'`; `dateStyle: 'short'` gives the day-first `15/06/26`. Prefer the medium form in tables so the day and month cannot be swapped. Store calendar dates as `2026-06-15`. |
+| Date-time | `15 Jun 2026, 18:35` in Kolkata for `2026-06-15T13:05:00Z`. Set `hourCycle: 'h23'` for the 24-hour operations clock, as in the shared formatter. |
+| Financial year | The financial year runs from 1 April to 31 March: label the period starting 1 April 2026 `FY 2026-27`. Report period pickers should offer financial years and quarters on that April–March cycle, show the exact start and end dates next to the `FY` label, and never derive the label from the calendar year alone. |
+| Time zone | `Asia/Kolkata` stays on UTC+05:30 all year (no DST). With `timeZoneName: 'short'`, the example time is `18:35 IST`. |
+| Relative time | `yesterday` and `in 2 hours` with `numeric: 'auto'`. Keep the absolute time visible in record details. |
+| Phone | Store as text, preferably in E.164 with country code `+91` followed by the 10-digit mobile number. Display mobile numbers as two groups of five digits, for example `+91 98765 43210`; use a fictional number in examples and screenshots. |
+| GSTIN | Store and display as text in capitals, never as a number: 15 characters made up of a 2-digit state code, the 10-character PAN, an entity number, `Z`, and a check character. |
+| PIN code | Postal codes belong in this profile because address forms, delivery and service-area checks, and address sorting in admin screens all key off them. A PIN code is 6 digits and never starts with `0`; store and display it as text with no spaces so it is never treated as a quantity. |
+| Case | English case mapping has no locale-specific dotted/dotless-I rule: pass `'en-IN'` anyway when changing case, and keep stored names and identifiers such as GSTINs in their original capitals. |
+| Sorting | Reuse `new Intl.Collator('en-IN').compare` for names and text. |
+| Search | Normalize the query and search keys with `normalize('NFKC')` and fold case and diacritics so `cafe` matches `café`. Keep the original spelling for display. |
 
-- The Indian grouping is the main trap: never hand-format with western groups of three. `new Intl.NumberFormat('en-IN')` already groups by lakh and crore, and compact notation switches to `L` and `Cr` instead of `M` and `B`.
-- Store phone numbers in E.164 (`+91` followed by 10 digits) and display mobile numbers as two groups of five digits, for example `98765 43210`. Use a fictional number in examples and screenshots.
-- GSTINs are 15 characters: a 2-digit state code, the 10-character PAN, an entity number, `Z`, and a check character. Store as text, display in full on invoices, and mask the PAN part in lists.
-- PIN codes are 6 digits; store as text so leading zeros survive.
-- Sorting: `new Intl.Collator('en-IN')`. Search: fold case and diacritics so `cafe` matches `café`, as in the other profiles.
+With `hi-IN`, the same compact amounts come out as `12 लाख` and `12 क॰` instead of `12L` and `12Cr`. On Hindi admin screens, use the `hi-IN` formatter output as it stands rather than mixing the English `L`/`Cr` abbreviations into Hindi labels; the digit grouping, `₹` amounts, `Asia/Kolkata` times, and April–March financial year stay the same.
+
+## tr-TR profile
+
+Set `locale: tr-TR` and `time zone: Europe/Istanbul` in DESIGN.md. The examples use `Intl` in Node.js v26.13.1.
+
+| Item | Value |
+|---|---|
+| Locale | `<html lang="tr-TR">` and `LOCALE = 'tr-TR'` in `lib/locale.ts` |
+| Numbers | `1.234.567,5` with a thousands dot and decimal comma. Right-align numeric columns. |
+| Money | TRY, two decimal places, `₺1.234.567,50`. Keep the currency symbol attached as `Intl` outputs it. |
+| Percent and change | `%3,6` or `+%3,6` with `signDisplay: 'exceptZero'` (the `%` sign precedes the number in `tr-TR`). Name the comparison period, for example "+%3,6 düne göre". |
+| Compact (chart axes only) | `12 B` for 12,000, `1,2 Mn` for 1,200,000 and `120 Mn` for 120,000,000 with `notation: 'compact'` (keep the U+00A0 space from `Intl`). Show the full amount in the tooltip. |
+| Date | `15.06.2026` with a two-digit day and month separated by dots. Store calendar dates as `2026-06-15`. |
+| Date-time | `15.06.2026 18:05` in Istanbul for `2026-06-15T15:05:00Z`. Join the separate date and 24-hour (`h23`) time formatters. |
+| Time zone | `Europe/Istanbul` stays on UTC+3 all year (no DST). With `timeZoneName: 'short'`, the example time is `18:05 GMT+3`. |
+| Relative time | `dün`, `evvelsi gün` and `2 saat sonra` with `numeric: 'auto'`. Keep the absolute time visible in records. |
+| Phone | Store as text, preferably in E.164 with country code `+90`. Keep the leading `0` when rendering a domestic number. |
+| VKN and TCKN | Store and display both as text so leading zeros are never stripped: the tax number (VKN) is 10 digits for companies, and the national ID number (TCKN) is 11 digits for individuals. |
+| Case | Always pass the locale when changing case: `'İSTANBUL IŞIK'.toLowerCase()` produces `i̇stanbul işik` (a stray combining dot above `i`, and `i` where dotless `ı` belongs), while `'İSTANBUL IŞIK'.toLocaleLowerCase('tr')` gives `istanbul ışık`. Use `toLocaleLowerCase('tr')` and `toLocaleUpperCase('tr')` for search keys, filters, sort keys and uppercase labels, and rely on `<html lang="tr-TR">` when CSS `text-transform: uppercase` is used. |
+| Sorting | Reuse `new Intl.Collator('tr').compare` for names and text; it orders Turkish letters as `cam çay ılık iğne ova öz sarı şeker un üzüm`. |
+| Search | The shared NFD accent fold turns `Işık` into `isık`, and `new Intl.Collator('tr', { sensitivity: 'base' })` still treats `ışık` and `isik` as distinct words (`compare` returns `-1`). Lowercase with `toLocaleLowerCase('tr')` first; if users on non-Turkish keyboards type ASCII queries like `isik`, also fold `ı` → `i` (alongside `ç/ğ/ö/ş/ü` via NFD) on both the query and the search index, while keeping the original spelling for display. |
 
 ## Code: formatters
 
@@ -406,6 +431,18 @@ const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/
 
 export function formatNumber(value: number, locale: string, opts?: Intl.NumberFormatOptions) {
   return nf(locale, opts).format(value)
+}
+
+// Reads a number the way people type it in this locale: "1,250.5" is 1250.5 in en-US. Anything else, or more decimals than
+// the field takes, is null, so the field can say what is wrong.
+export function parseNumber(text: string, locale: string, decimals = 0): number | null {
+  const plain = (s: string) => s.trim().replace(/\s/g, ' ').replace(/’/g, "'").replace(/\u2212/g, '-') // as typed: plain spaces, quotes and hyphens
+  const decimal = nf(locale).formatToParts(1.5).find((p) => p.type === 'decimal')!.value
+  const [whole, fraction = '', extra] = plain(text).split(decimal)
+  const digits = whole.replace(/[^\d-]/g, '')
+  const grouped = plain(nf(locale, { useGrouping: true }).format(Number(digits)))
+  const valid = (whole === digits || whole === grouped) && /^-?\d*$/.test(digits) && /^\d*$/.test(fraction) && /\d/.test(digits + fraction)
+  return valid && extra === undefined && fraction.length <= decimals ? Number(`${digits}.${fraction}`) : null
 }
 
 // Currency comes from the record; Intl applies its decimals (VND 0, USD 2). opts: e.g. { currencyDisplay: 'code' }.

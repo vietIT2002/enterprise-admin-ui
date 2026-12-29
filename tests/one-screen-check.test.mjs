@@ -3,10 +3,11 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, cpSync, writeFileSync, appendFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { checkOneScreen } from './agent-eval/consistency/one-screen-check.mjs';
 
 const here = new URL('./agent-eval/consistency/', import.meta.url);
-const p = (x) => new URL(x, here).pathname.replace(/^\/([A-Za-z]:)/, '$1');
+const p = (x) => fileURLToPath(new URL(x, here));
 
 function setup() {
   const root = mkdtempSync(join(tmpdir(), 'one-screen-'));
