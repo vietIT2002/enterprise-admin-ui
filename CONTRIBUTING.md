@@ -36,6 +36,7 @@ To try the audit on a page: `npm run audit -- tests/fixtures/list-clean.html --t
 | `tests/audit-fixtures.test.mjs` | `audit.js` in Chromium at 1440×900 on every page in `tests/fixtures/` |
 | `tests/audit-cli-unit.test.mjs` | The CLI's argument parsing, browser lookup, file URLs and exit codes |
 | `tests/audit-cli.test.mjs` | `scripts/audit-cli.mjs` run as a command on the fixtures, its exit codes, and `--states` |
+| `tests/audit-cli-viewport.test.mjs` | Responsive CSS, viewport reporting, skipped desktop-density rules and state/behaviour tabs at narrow widths in Chromium |
 | `tests/audit-cli-checks.test.mjs` | `--checks` on pages served locally: search, export, print, delete, live regions |
 | `tests/audit-cli-browser.test.mjs` | Redirects, HTTP errors, refused connections, skeletons, pages that never settle, and `--timeout`. On Linux and macOS also Ctrl+C and misbehaving browsers, with `tests/helpers/fake-browser.mjs` |
 | `tests/audit-cli-signed-in.test.mjs` | `--cookie` and `--expect-text` against the sign-in app in `tests/app/` |

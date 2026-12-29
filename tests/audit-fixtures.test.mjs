@@ -8,10 +8,11 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { chromium } from 'playwright';
 import { AUDIT, RULES, loadFixtures } from './fixture-pages.mjs';
+import { formatText } from '../skills/enterprise-admin-ui/scripts/audit-cli.mjs';
 
 // Audits a small page given as the HTML of its <main>.
-async function auditHtml(main, pageType = null, head = '') {
-  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+async function auditHtml(main, pageType = null, head = '', viewport = { width: 1440, height: 900 }) {
+  const page = await browser.newPage({ viewport });
   try {
     await page.setContent(`<!doctype html><html lang="en"><head><style>html { font: 14px/20px system-ui, sans-serif } button, input, select { font: inherit; height: 32px }</style>${head}</head><body><main>${main}</main></body></html>`);
     await page.addScriptTag({ path: AUDIT });
@@ -65,6 +66,72 @@ test('every audit rule fails on at least one fixture, and at least one fixture i
   assert.ok(fixtures.some((f) => !f.expected.length), 'a fixture that expects no violations');
 });
 
+test('direct audit summary names the skipped rule at a narrow viewport, even on a clean page', async () => {
+  const narrow = { width: 900, height: 900 };
+  const fixture = fixtures.find((f) => f.file === 'list-template-tells.html');
+  const page = await browser.newPage({ viewport: narrow });
+  try {
+    await page.goto(pathToFileURL(fixture.path).href);
+    await page.addScriptTag({ path: AUDIT });
+    const result = await page.evaluate(() => enterpriseAdminAudit({ pageType: 'list' }));
+    assert.match(result.summary, /Skipped desktop-density rules: table-above-fold/);
+    assert.deepEqual(result.skippedRules, ['table-above-fold']);
+  } finally {
+    await page.close();
+  }
+
+  const clean = await auditHtml('<p>Ready to review the orders.</p>', 'list', '', narrow);
+  assert.equal(clean.score, 100);
+  assert.match(clean.summary, /Skipped desktop-density rules: table-above-fold/);
+  const desktop = await auditHtml('<p>Ready to review the orders.</p>');
+  assert.doesNotMatch(desktop.summary, /Skipped desktop-density rules/);
+});
+
+test('the multi-line cell density rule still measures a horizontal table at phone width', async () => {
+  const result = await auditHtml(
+    '<div style="overflow-x:auto"><table><tbody><tr><td>Paper<br>Office<br>Warehouse</td><td>Lan</td></tr><tr><td>Ink<br>Studio<br>Warehouse</td><td>Minh</td></tr></tbody></table></div>',
+    'list', '<style>table{width:700px;border-collapse:collapse}td{height:40px;padding:0 8px}</style>', { width: 390, height: 844 });
+  assert.equal(result.metrics.applicable['table-row-two-line'], 2);
+  assert.equal(result.violations.find((v) => v.rule === 'table-row-two-line')?.examples[0].actual, '2 of 2 rows');
+  assert.equal(result.metrics.applicable['table-above-fold'], 0);
+});
+
+test('stacked mobile card cells are excluded from row height, not neighbouring real table rows', async () => {
+  const main = `<table class="cards"><thead><tr><th>Product</th><th>Customer</th></tr></thead><tbody>
+    <tr id="card"><td>Paper</td><td>Lan</td></tr>
+  </tbody></table>
+  <div role="grid"><div role="row" id="grid-card" class="grid-card">
+    <span role="gridcell">Ink<br>Studio</span><span role="gridcell">Minh</span>
+  </div></div>
+  <table class="regular"><tbody>
+    <tr id="tall"><td>Paper</td><td>Lan</td></tr>
+    <tr id="normal"><td>Ink</td><td>Minh</td></tr>
+    <tr id="hidden-cell"><td>Pen</td><td hidden>Hidden</td></tr>
+  </tbody></table>
+  <div role="grid"><div role="row" id="grid-tall" class="grid-tall">
+    <span role="gridcell">Pen</span><span role="gridcell">An</span>
+  </div></div>`;
+  const head = `<style>
+    table{width:100%;border-collapse:collapse}td,th{height:40px;padding:0 8px;text-align:left}
+    .grid-card,.grid-tall{display:flex;align-items:stretch;height:40px}.grid-card span,.grid-tall span{flex:1}
+    .grid-tall,#tall td,#hidden-cell td{height:80px}
+    @media(max-width:767px){
+      .cards,.cards tbody,.cards tr,.cards td{display:block}.cards thead{display:none}.cards td{height:50px}
+      .grid-card{display:grid;grid-template-columns:1fr;height:auto}.grid-card span{height:50px}
+    }
+  </style>`;
+  const mobile = await auditHtml(main, 'list', head, { width: 390, height: 844 });
+  assert.equal(mobile.metrics.applicable['table-row-height'], 4);
+  assert.equal(mobile.metrics.applicable['table-row-two-line'], 6, 'card rows are still checked for multiline cells');
+  assert.deepEqual(found(mobile, 'table-row-height'), ['tr#tall', 'tr#hidden-cell', 'div#grid-tall']);
+  assert.equal(mobile.metrics.rows.double, 1);
+  assert.equal(mobile.metrics.rows.maxHeight, 80);
+
+  const desktop = await auditHtml(main, 'list', head);
+  assert.equal(desktop.metrics.applicable['table-row-height'], 6);
+  assert.deepEqual(found(desktop, 'table-row-height'), ['tr#tall', 'tr#hidden-cell', 'div#grid-tall']);
+});
+
 test('shipped list template: the pager passes the pagination rule', async () => {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
   try {
@@ -96,7 +163,7 @@ test('list-pager-arrows: the pagination finding names both gaps, and script text
 });
 
 test('pager fixtures are measured, not clean because nothing was found', async () => {
-  for (const file of ['list-pager-ant.html', 'list-pager-mui4.html', 'list-pager-tfoot.html']) {
+  for (const file of ['list-pager-ant.html', 'list-pager-clean-fr.html', 'list-pager-mui4.html', 'list-pager-tfoot.html']) {
     const fixture = fixtures.find((f) => f.file === file);
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
     try {
@@ -279,7 +346,9 @@ test('the sample report in docs/audit.md is what the audit says about that page'
   try {
     await page.goto(new URL(`../${name}`, import.meta.url).href);
     await page.addScriptTag({ path: AUDIT });
-    assert.equal(await page.evaluate(() => enterpriseAdminAudit({ pageType: 'form' }).summary), sample);
+    const result = await page.evaluate(() => enterpriseAdminAudit({ pageType: 'form' }));
+    // The docs show the CLI's report, not only audit.js's summary (the CLI includes the measured viewport).
+    assert.equal(formatText([{ target: name, result }], 'form'), `${name}  (pageType: form)\n${sample}`);
   } finally {
     await page.close();
   }
