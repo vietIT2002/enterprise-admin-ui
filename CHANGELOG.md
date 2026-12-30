@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Fixed
 
+- The source scan skips Alpine click handlers that listen outside the element or on the window or document (#212).
+
 - The `AppShell` example follows the screen width: the full sidebar from 1024px, the 56px rail from 768px, and below that a menu button that opens the navigation over the page. The menu keeps focus inside and closes on Esc or when a link is chosen (#138).
 - `formatRelative` says "1 hour ago" for 3,599 seconds, not "60 minutes ago", and counts calendar days in the project time zone, so "yesterday" is always the previous date. It takes the time zone as its third argument, as `formatDateTime` does (#135).
 - `workingDays` counts the last day in time zones where summer time starts at midnight, such as Cairo, Beirut, Santiago and Havana (#134).
