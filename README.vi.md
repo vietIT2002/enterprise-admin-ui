@@ -6,7 +6,7 @@
 
 [![CI](https://github.com/vietIT2002/enterprise-admin-ui/actions/workflows/ci.yml/badge.svg)](https://github.com/vietIT2002/enterprise-admin-ui/actions/workflows/ci.yml) ![Giấy phép: MIT](https://img.shields.io/badge/license-MIT-blue) ![Phiên bản 0.9.0](https://img.shields.io/badge/version-0.9.0-blue)
 
-[![Cùng một trang đơn hàng, từ cùng prompt và cùng dữ liệu. Không có skill: các ô KPI phía trên bảng và tiêu đề cột viết hoa toàn bộ. Có skill: tab trạng thái kèm số lượng, số kết quả kèm tổng tiền, tiêu đề cột chỉ viết hoa chữ đầu, chọn hàng và nút Export](docs/img/same-data-orders-1-first-screen.png)](https://vietit2002.github.io/enterprise-admin-ui-benchmark/?suite=v070)
+[![Cùng một trang đơn hàng, từ cùng prompt và cùng dữ liệu. Không có skill: các ô KPI phía trên bảng và tiêu đề cột viết hoa toàn bộ. Có skill: tab trạng thái kèm số lượng, số kết quả kèm tổng tiền, tiêu đề cột chỉ viết hoa chữ đầu, chọn hàng và nút Export](docs/img/same-data-orders-1-first-screen.png)](https://vietit2002.github.io/enterprise-admin-ui-benchmark/)
 
 Cài từ thư mục dự án của bạn:
 
@@ -24,7 +24,7 @@ Rồi thử một prompt:
 /enterprise-admin-ui Áp dụng skill này cho toàn bộ app, giữ màu thương hiệu của chúng tôi
 ```
 
-[Xem mọi màn hình, không có và có skill](https://vietit2002.github.io/enterprise-admin-ui-benchmark/?suite=v070). Thêm các khoảnh khắc từ trang đơn hàng ở trên: [tìm kiếm không có kết quả](docs/img/same-data-orders-2-no-results.png) và [xóa một đơn hàng](docs/img/same-data-orders-3-delete.png).
+[Tự dùng thử cả hai màn hình và xem video 90 giây](https://vietit2002.github.io/enterprise-admin-ui-benchmark/), hoặc [xem mọi màn hình, không có và có skill](https://vietit2002.github.io/enterprise-admin-ui-benchmark/benchmark/?suite=v070). Thêm các khoảnh khắc từ trang đơn hàng ở trên: [tìm kiếm không có kết quả](docs/img/same-data-orders-2-no-results.png) và [xóa một đơn hàng](docs/img/same-data-orders-3-delete.png).
 
 ## Thử ngay trên các màn hình bạn đang có
 

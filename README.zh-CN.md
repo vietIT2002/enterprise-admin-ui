@@ -6,7 +6,7 @@
 
 [![CI](https://github.com/vietIT2002/enterprise-admin-ui/actions/workflows/ci.yml/badge.svg)](https://github.com/vietIT2002/enterprise-admin-ui/actions/workflows/ci.yml) ![许可证：MIT](https://img.shields.io/badge/license-MIT-blue) ![版本 0.9.0](https://img.shields.io/badge/version-0.9.0-blue)
 
-[![同一提示词、同一数据生成的同一订单页。未使用本技能：表格上方的 KPI 卡片、全大写的列标题。使用本技能：带数量的状态标签页、带合计金额的结果数、首字母大写的列标题、行选择和导出按钮](docs/img/same-data-orders-1-first-screen.png)](https://vietit2002.github.io/enterprise-admin-ui-benchmark/?suite=v070)
+[![同一提示词、同一数据生成的同一订单页。未使用本技能：表格上方的 KPI 卡片、全大写的列标题。使用本技能：带数量的状态标签页、带合计金额的结果数、首字母大写的列标题、行选择和导出按钮](docs/img/same-data-orders-1-first-screen.png)](https://vietit2002.github.io/enterprise-admin-ui-benchmark/)
 
 在项目目录中安装：
 
@@ -24,7 +24,7 @@ Windows PowerShell 中运行 `npx.cmd skills add vietIT2002/enterprise-admin-ui 
 /enterprise-admin-ui 把这个技能应用到整个应用，保留我们的品牌色
 ```
 
-[查看每个界面未使用与使用本技能的对比](https://vietit2002.github.io/enterprise-admin-ui-benchmark/?suite=v070)。上面这个订单页的更多时刻：[没有结果的搜索](docs/img/same-data-orders-2-no-results.png)和[删除订单](docs/img/same-data-orders-3-delete.png)。
+[亲自试用两个界面并观看 90 秒视频](https://vietit2002.github.io/enterprise-admin-ui-benchmark/)，或[查看每个界面未使用与使用本技能的对比](https://vietit2002.github.io/enterprise-admin-ui-benchmark/benchmark/?suite=v070)。上面这个订单页的更多时刻：[没有结果的搜索](docs/img/same-data-orders-2-no-results.png)和[删除订单](docs/img/same-data-orders-3-delete.png)。
 
 ## 先在你现有的界面上试一试
 
