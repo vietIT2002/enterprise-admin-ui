@@ -85,6 +85,8 @@ To see the findings in GitHub code scanning, upload the SARIF file:
 
 ## Keep a finding on purpose
 
+The scanner skips markup inside Blade, Handlebars, Twig, Nunjucks, Razor, ERB, EJS and Liquid comments. You can put an `eaui-ignore` directive in a template comment above live markup.
+
 Say why, on the same line or the line above. A comment without a reason is itself reported.
 
 ```tsx

@@ -353,6 +353,34 @@ test('hidden is safe where the project says so: Tailwind 4, or a reset in its CS
   assert.deepEqual(rules([cdn], { packageJson: { devDependencies: { tailwindcss: '^4.3.5' } } }), ['hidden-overridden'], 'the CDN script is Tailwind 3');
 });
 
+test('template comments hide markup and keep line numbers and ignore reasons', () => {
+  const comments = [
+    ['blade.php', '{{--', '--}}'], ['hbs', '{{!--', '--}}'], ['handlebars', '{{!', '}}'],
+    ['twig', '{#', '#}'], ['njk', '{#', '#}'], ['cshtml', '@*', '*@'], ['razor', '@*', '*@'],
+    ['erb', '<%#', '%>'], ['ejs', '<%#', '%>'], ['liquid', '{% comment %}', '{% endcomment %}'],
+  ];
+  for (const [ext, open, close] of comments) {
+    const text = [
+      `${open} <img src="old.png">`, `<div onclick="go()">Open</div> ${close}`,
+      '<img src="live.png">', `${open} eaui-ignore img-alt: decorative ${close}`, '<img src="border.png">',
+    ].join('\r\n');
+    const findings = run(`orders.${ext}`, text);
+    assert.deepEqual(findings.map((f) => [f.rule, f.line, f.ignored]), [
+      ['img-alt', 3, null], ['img-alt', 5, 'decorative'],
+    ], ext);
+  }
+});
+
+test('template delimiters in an HTML ignore reason are kept', () => {
+  const result = run('orders.html', '<!-- eaui-ignore img-alt: label comes from {{ name }} above -->\n<img src="icon.png">');
+  assert.equal(result[0].ignored, 'label comes from {{ name }} above');
+});
+
+test('Svelte control flow is not a Twig comment', () => {
+  const text = '{#if show}{#each rows as row}<img src="icon.png">{/each}{/if}{#if more}#}{/if}';
+  assert.deepEqual(rulesIn('orders.svelte', text), ['img-alt']);
+});
+
 test('eaui-ignore: with a reason it covers its line, the next line or the file; the reason is kept', () => {
   const next = run('a.tsx', '{/* eaui-ignore img-alt: decorative, the name is beside it */}\n<img src="a.png" />\n<img src="b.png" />');
   assert.deepEqual(next.map((f) => [f.line, f.ignored]), [[2, 'decorative, the name is beside it'], [3, null]]);

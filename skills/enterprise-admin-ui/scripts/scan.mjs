@@ -132,11 +132,23 @@ const HTML = new Set(
 const IMPLIED_END = new Set(['li', 'td', 'th', 'tr', 'option']);
 const TS_TYPE = /^(?:string|number|boolean|unknown|any|void|null|undefined|never|object|bigint|symbol|[A-Z])$/;
 
+// Each delimiter belongs to a template language. In Svelte, for example, {# starts a live block.
+const TEMPLATE_COMMENTS = [
+  [/\.blade\.php$/i, /\{\{--[\s\S]*?--\}\}/g],
+  [/\.(?:hbs|handlebars)$/i, /\{\{!--[\s\S]*?--\}\}|\{\{!(?!--)[\s\S]*?\}\}/g],
+  [/\.(?:twig|njk)$/i, /\{#[\s\S]*?#\}/g],
+  [/\.(?:cshtml|razor)$/i, /@\*[\s\S]*?\*@/g],
+  [/\.(?:erb|ejs)$/i, /<%#[\s\S]*?%>/g],
+  [/\.liquid$/i, /\{%-?\s*comment\s*-?%\}[\s\S]*?\{%-?\s*endcomment\s*-?%\}/g],
+];
+
 // Blanks comments, keeping every character position and line. A // comment needs a space, bracket or line start before
 // it, so the // of a URL stays.
-export function maskComments(text, kind) {
+export function maskComments(text, kind, path = '') {
   const blank = (s) => s.replace(/[^\r\n]/g, ' ');
-  let out = text.replace(/<!--[\s\S]*?-->/g, blank);
+  const template = TEMPLATE_COMMENTS.find(([ext]) => ext.test(path));
+  let out = template ? text.replace(template[1], blank) : text;
+  out = out.replace(/<!--[\s\S]*?-->/g, blank);
   out = out.replace(/(^|[\s;{}(),=>])\/\*[\s\S]*?\*\//g, (m, before) => before + blank(m.slice(before.length)));
   if (kind !== 'css') out = out.replace(/(^|[\s;{}(),])\/\/[^\r\n]*/gm, (m, before) => before + blank(m.slice(before.length)));
   return out;
@@ -704,7 +716,7 @@ const readText = (path) => readFileSync(path, 'utf8').replace(/^\uFEFF/, '');
 
 export function readSource(path, text) {
   const kind = CSS_FILE.test(path) ? 'css' : JS_FILE.test(path) ? 'js' : 'markup';
-  const masked = maskComments(text, kind);
+  const masked = maskComments(text, kind, path);
   const { elements, styles } = kind === 'css' ? { elements: [], styles: [] } : parseMarkup(masked, { js: kind === 'js' });
   const starts = [0];
   for (let i = text.indexOf('\n'); i >= 0; i = text.indexOf('\n', i + 1)) starts.push(i + 1);
@@ -748,8 +760,10 @@ export function projectFacts(sources, packageJson = null, page = null) {
 
 function ignoresOf(file) {
   const list = [];
+  const template = TEMPLATE_COMMENTS.some(([ext]) => ext.test(file.path));
   for (const m of file.raw.matchAll(/eaui-ignore(-file)?\b[ \t]*([^\r\n]*)/g)) {
-    const said = m[2].replace(/\s*(?:\*\/\s*\}?|--%?>|\?>)\s*.*$/, '').trim();
+    const body = template ? m[2].split(/(?:--)?\}\}|#\}|\*@|%>|\{%-?\s*endcomment\s*-?%\}/, 1)[0] : m[2];
+    const said = body.replace(/\s*(?:\*\/\s*\}?|--%?>|\?>)\s*.*$/, '').trim();
     const [, names, reason] = said.match(/^([\w-]+(?:\s*,\s*[\w-]+)*)\s*:\s*(\S.*)$/) || [];
     const rules = names ? names.split(',').map((n) => n.trim()) : [];
     const valid = rules.length > 0 && rules.every((r) => RULE.has(r));
