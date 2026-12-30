@@ -84,7 +84,7 @@ export class UsageError extends Error {
 const JS_FILE = /\.(?:jsx?|tsx?|mjs|cjs)$/i;
 const CSS_FILE = /\.(?:css|scss|less|pcss|styl)$/i;
 const MARKUP_FILE = /\.(?:html?|vue|svelte|astro|blade\.php|php|erb|cshtml|razor|twig|hbs|handlebars|ejs|njk|liquid)$/i;
-const SKIP_DIR = /^(?:node_modules|bower_components|vendor|dist|build|out|coverage|storybook-static|__tests__|__mocks__|__snapshots__|e2e|cypress)$/i;
+const SKIP_DIR = /^(?:node_modules|bower_components|vendor|dist|build|out|coverage|storybook-static|tests?|spec|__tests__|__mocks__|__snapshots__|e2e|cypress)$/i;
 const SKIP_FILE = /\.(?:min\.(?:js|css)|test\.\w+|spec\.\w+|stories\.\w+|d\.ts|bundle\.js)$/i;
 const MAX_BYTES = 1024 * 1024;
 
