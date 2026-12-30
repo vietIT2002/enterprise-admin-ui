@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- A bar chart whose SVG <text> labels use a readable slate fill. text-contrast measures the `fill` and
+     must not report these labels. -->
+<meta name="audit-page-type" content="dashboard">
+<meta name="audit-expect" content="">
+<title>Sales</title>
+<style>
+  html { font: 14px/20px system-ui, sans-serif; color: #0f172a; background: #fff; }
+  body { margin: 24px; }
+  h1 { font-size: 20px; margin: 0 0 16px; }
+  .card { border: 1px solid #e2e8f0; border-radius: 6px; padding: 16px; width: 480px; }
+  h2 { font-size: 16px; margin: 0 0 8px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Sales</h1>
+  <div class="card">
+    <h2>Orders per month</h2>
+    <svg width="440" height="160" role="img" aria-label="Orders per month, January to March">
+      <rect x="40" y="60" width="60" height="80" fill="#2563eb"></rect>
+      <rect x="160" y="30" width="60" height="110" fill="#2563eb"></rect>
+      <rect x="280" y="80" width="60" height="60" fill="#2563eb"></rect>
+      <text x="70" y="156" text-anchor="middle" font-size="12" fill="#475569">January</text>
+      <text x="190" y="156" text-anchor="middle" font-size="12" fill="#475569">February</text>
+      <text x="310" y="156" text-anchor="middle" font-size="12" fill="#475569">March</text>
+    </svg>
+  </div>
+</main>
+</body>
+</html>
