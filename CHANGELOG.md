@@ -68,6 +68,9 @@ A source scan that finds mistakes in the code without a browser, a GitHub Action
 - The installed skill folder has the licence text. Before, only the repository root had it.
 - `audit.js` 0.9.0: recognise currency amounts from all shipped locale profiles in `isNumericText` — including `R$`, `₩`, full-width `￥`, `₺`, `₹`, `US$`, `원`/`円` suffixes, and ISO currency codes (`BRL`, `KRW`, `JPY`, `CNY`, `GBP`, `TRY`, `INR`) before or after the amount. Thanks @moaedsamer (#174).
 
+### Fixed
+- `--consistency` reads the pagers of Ant Design and MUI the way the pagination rule does: a MUI page-size button (`aria-haspopup="listbox"`, text `10`) is a page size and no longer a page number, the Ant total (`Total 128 items`), its `10 / page` size and its Next button in a titled list item are recognised. The same detector is in `tests/agent-eval/consistency/grade.mjs`.
+
 ### Docs
 - `references/data-formatting.md` has an en-IN profile: INR, lakh/crore chart axes, the April-March financial year, GSTIN and PIN codes, and a `hi-IN` note. Thanks @sapeyasapeya-create (#72).
 - [A small blind check on Claude Sonnet 5.6](docs/results.md#a-small-check-on-a-newer-model): on three new screens the pages met 60% of the checklist without the skill and 80% with it. The results page also says where 0.8.0 fell short on this model.

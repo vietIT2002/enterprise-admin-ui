@@ -19,9 +19,12 @@ import {
   parseCli,
 } from '../skills/enterprise-admin-ui/scripts/audit-cli.mjs';
 import { ROOT } from '../tools/build-adapters.mjs';
+import { signatures as gradeSignatures } from './agent-eval/consistency/grade.mjs';
+import { pathToFileURL } from 'node:url';
 
 const CLI = join(ROOT, 'skills/enterprise-admin-ui/scripts/audit-cli.mjs');
 const SET = join(ROOT, 'tests/fixtures/consistency');
+const FIXTURES = join(ROOT, 'tests/fixtures');
 const APP = join(ROOT, 'tests/agent-eval/consistency/fixture');
 const ENV = { ...process.env };
 try {
@@ -265,4 +268,45 @@ test('CLI --consistency: one target, or an audit flag, is a usage error; a missi
   assert.match(missing.stdout, /^missing +could not read +could not read +could not read$/m);
   assert.match(missing.stdout, /✗ missing: could not read: File not found: .*missing\.html/);
   assert.match(missing.stdout, /✓ Pagination: the same on 2 pages/);
+});
+
+test('list pager fixtures read as the pagination rule does', async () => {
+  const files = ['list-pager-clean.html', 'list-pager-clean-vi.html', 'list-pager-mui4.html', 'list-pager-ant.html'];
+  const r = await run(['--consistency', ...files, '--json'], { cwd: FIXTURES });
+  const report = JSON.parse(r.stdout);
+  const pagers = Object.fromEntries(report.pages.map((p) => [p.target, p.signatures.pagination]));
+  // the MUI and clean pagers: range text, a page-size control, Previous/Next; the "10" button is not a page number
+  for (const file of ['list-pager-clean.html', 'list-pager-clean-vi.html', 'list-pager-mui4.html']) {
+    assert.deepEqual(pagers[file], { kinds: ['page-size-select', 'prev-next', 'range-text'], position: 'below' }, file);
+  }
+  assert.equal(describeSignature('pagination', pagers['list-pager-mui4.html']), 'range, size, prev/next');
+  // the Ant pager: its total, its "10 / page" size and its Next button (its 1 and 2 are real page numbers)
+  const ant = pagers['list-pager-ant.html'];
+  assert.ok(ant.kinds.includes('range-text'), 'the total "Total 128 items" is range text');
+  assert.ok(ant.kinds.includes('page-size-select'), 'the "10 / page" text is a page-size control');
+  assert.ok(ant.kinds.includes('prev-next'), 'the Next button in its titled list item is prev/next');
+  assert.ok(ant.kinds.includes('numbered'));
+  assert.equal(ant.position, 'below');
+
+  // the grader's copy of the same detector (tests/agent-eval/consistency/grade.mjs) reads each fixture the same way
+  let browser;
+  try {
+    browser = await chromium.launch();
+  } catch {
+    browser = await chromium.launch({ channel: 'chrome' });
+  }
+  try {
+    for (const file of files) {
+      const page = await browser.newPage();
+      try {
+        await page.goto(pathToFileURL(join(FIXTURES, file)).href);
+        const graded = await gradeSignatures(page);
+        assert.deepEqual(graded.pagination, pagers[file], file);
+      } finally {
+        await page.close();
+      }
+    }
+  } finally {
+    await browser.close();
+  }
 });
