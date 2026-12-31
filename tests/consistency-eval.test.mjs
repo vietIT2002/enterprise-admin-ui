@@ -1443,8 +1443,8 @@ const onePage = (name = 'settings.html', edit = (h) => h) => {
 test('report: grader version and the audit identity are recorded', { timeout: GRADE_TIMEOUT }, async () => {
   const d = onePage();
   const report = await grade(d.before, d.after, { outDir: d.out });
-  assert.equal(GRADER_VERSION, '2.0.0');
-  assert.equal(report.grader.version, '2.0.0');
+  assert.equal(GRADER_VERSION, '2.1.0');
+  assert.equal(report.grader.version, '2.1.0');
   assert.equal(report.audit.rules, repoRuleCount());
   assert.match(report.audit.sha256, /^[0-9a-f]{64}$/);
   assert.ok(report.audit.cli.endsWith('audit-cli.mjs'));

@@ -27,6 +27,7 @@ All notable changes to this project are documented here. The format follows [Kee
 - `formatRelative` says "1 hour ago" for 3,599 seconds, not "60 minutes ago", and counts calendar days in the project time zone, so "yesterday" is always the previous date. It takes the time zone as its third argument, as `formatDateTime` does (#135).
 - `workingDays` counts the last day in time zones where summer time starts at midnight, such as Cairo, Beirut, Santiago and Havana (#134).
 - The board example uses theme colours, so its column titles are readable in dark mode (#137).
+- `--consistency` reads the pagers of Ant Design and MUI the way the pagination rule does: a MUI page-size button (`aria-haspopup="listbox"` or `role="combobox"`, text `10`) is a page size and no longer a page number, the Ant total (`Total 128 items`), its `10 / page` size and its Next button in a titled list item are recognised. The same detector is in `tests/agent-eval/consistency/grade.mjs`.
 
 ### Docs
 
@@ -89,9 +90,6 @@ A source scan that finds mistakes in the code without a browser, a GitHub Action
 - The GitHub Action stops when `states`, `checks`, `disposable` or `strict` is neither `true` nor `false` (#122).
 - The installed skill folder has the licence text. Before, only the repository root had it.
 - `audit.js` 0.9.0: recognise currency amounts from all shipped locale profiles in `isNumericText` — including `R$`, `₩`, full-width `￥`, `₺`, `₹`, `US$`, `원`/`円` suffixes, and ISO currency codes (`BRL`, `KRW`, `JPY`, `CNY`, `GBP`, `TRY`, `INR`) before or after the amount. Thanks @moaedsamer (#174).
-
-### Fixed
-- `--consistency` reads the pagers of Ant Design and MUI the way the pagination rule does: a MUI page-size button (`aria-haspopup="listbox"`, text `10`) is a page size and no longer a page number, the Ant total (`Total 128 items`), its `10 / page` size and its Next button in a titled list item are recognised. The same detector is in `tests/agent-eval/consistency/grade.mjs`.
 
 ### Docs
 - `references/data-formatting.md` has an en-IN profile: INR, lakh/crore chart axes, the April-March financial year, GSTIN and PIN codes, and a `hi-IN` note. Thanks @sapeyasapeya-create (#72).

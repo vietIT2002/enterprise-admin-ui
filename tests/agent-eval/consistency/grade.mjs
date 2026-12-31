@@ -285,8 +285,12 @@ function extract([SEARCH, mode, pageType, knownName]) {
   const TOTAL = /^(?:total|tổng(?: số)?)\s*:?\s*\d[\d.,]*\s*(?:items?|records?|rows?|results?|mục|bản ghi|dòng|kết quả)?$/i;
   const SIZE_TEXT = /^\d{1,3}\s*\/\s*(?:page|trang)$/i;
   const COUNT = (s) => RANGE.test(s) || TOTAL.test(s);
-  // a button that opens a listbox with a count (MUI's "10" beside "Rows per page") is a page-size control, not a page
-  const isPageSizeButton = (c) => (c.getAttribute('aria-haspopup') || '').toLowerCase() === 'listbox' && /^\d{1,3}$/.test(text(c));
+  // a button that opens a listbox with a count (MUI's "10" beside "Rows per page") is a page-size control, not a page.
+  // MUI writes role="combobox" on that control, and a combobox opens a listbox.
+  const isPageSizeButton = (c) => {
+    const popup = (c.getAttribute('aria-haspopup') || '').toLowerCase();
+    return (popup === 'listbox' || c.getAttribute('role') === 'combobox') && /^\d{1,3}$/.test(text(c));
+  };
   const stepName = (c) => {
     const name = stripMarks(accName(c));
     const raw = accName(c).trim();
@@ -300,7 +304,7 @@ function extract([SEARCH, mode, pageType, knownName]) {
   const detectPagination = (scope, keep = () => true) => {
     const kinds = new Set();
     const els = [];
-    const ctrls = all(scope, 'button, a, [role="button"], [role="link"], [role="tab"]').filter((c) => !c.closest('thead, tbody') && !inRow(c) && vis(c) && keep(c));
+    const ctrls = all(scope, 'button, a, [role="button"], [role="link"], [role="tab"], [role="combobox"]').filter((c) => !c.closest('thead, tbody') && !inRow(c) && vis(c) && keep(c));
     const digits = ctrls.filter((c) => !isPageSizeButton(c) && (/^\d{1,4}$/.test(text(c)) || /^(?:page|trang)\s*\d+$/i.test(c.getAttribute('aria-label') || '')));
     const stepped = ctrls.filter(stepName);
     // a single page number is a numbered pager when it is the current page or sits beside a prev/next control
@@ -1287,7 +1291,7 @@ export function themeVerdict(pages) {
 }
 
 // ---- which grader and which audit made a report -----------------------------------------------------------------------------
-export const GRADER_VERSION = '2.0.0';
+export const GRADER_VERSION = '2.1.0';
 
 // The audit.js next to an audit-cli.mjs: its rule count and the sha256 of its bytes. It is evaluated in a node:vm sandbox, so
 // this process's own `enterpriseAdminAudit` is never replaced. Anything unreadable gives null for the field.

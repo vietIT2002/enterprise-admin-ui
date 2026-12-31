@@ -318,3 +318,34 @@ test('list pager fixtures read as the pagination rule does', async () => {
     await browser.close();
   }
 });
+
+test('a MUI page-size control with role="combobox" reads as a page size, as role="button" does', async () => {
+  const files = ['list-pager-mui4.html', 'list-pager-mui-combobox.html'];
+  const r = await run(['--consistency', ...files, '--json'], { cwd: FIXTURES });
+  const report = JSON.parse(r.stdout);
+  const pagers = Object.fromEntries(report.pages.map((p) => [p.target, p.signatures.pagination]));
+  for (const file of files) {
+    assert.deepEqual(pagers[file], { kinds: ['page-size-select', 'prev-next', 'range-text'], position: 'below' }, file);
+    assert.equal(describeSignature('pagination', pagers[file]), 'range, size, prev/next', file);
+  }
+
+  // the grader's copy of the detector reads the combobox pager the same way
+  let browser;
+  try {
+    browser = await chromium.launch();
+  } catch {
+    browser = await chromium.launch({ channel: 'chrome' });
+  }
+  try {
+    const page = await browser.newPage();
+    try {
+      await page.goto(pathToFileURL(join(FIXTURES, 'list-pager-mui-combobox.html')).href);
+      const graded = await gradeSignatures(page);
+      assert.deepEqual(graded.pagination, pagers['list-pager-mui-combobox.html']);
+    } finally {
+      await page.close();
+    }
+  } finally {
+    await browser.close();
+  }
+});

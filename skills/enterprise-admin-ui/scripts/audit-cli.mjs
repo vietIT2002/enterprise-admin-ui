@@ -1687,8 +1687,12 @@ function patternsInPage(SEARCH) {
     const name = (s.labels && s.labels.length ? text(s.labels[0]) : '') + ' ' + (s.getAttribute('aria-label') || '') + ' ' + (s.getAttribute('title') || '');
     return (opts.length >= 2 && opts.every((o) => PAGE_SIZE_OPT.test(o))) || PAGE_SIZE_NAME.test(name);
   };
-  // a button that opens a listbox with a count (MUI's "10" beside "Rows per page") is a page-size control, not a page
-  const isPageSizeButton = (c) => (c.getAttribute('aria-haspopup') || '').toLowerCase() === 'listbox' && /^\d{1,3}$/.test(text(c));
+  // a button that opens a listbox with a count (MUI's "10" beside "Rows per page") is a page-size control, not a page.
+  // MUI writes role="combobox" on that control, and a combobox opens a listbox.
+  const isPageSizeButton = (c) => {
+    const popup = (c.getAttribute('aria-haspopup') || '').toLowerCase();
+    return (popup === 'listbox' || c.getAttribute('role') === 'combobox') && /^\d{1,3}$/.test(text(c));
+  };
   const stepName = (c) => {
     const name = stripMarks(accName(c));
     const raw = accName(c).trim();
@@ -1701,7 +1705,7 @@ function patternsInPage(SEARCH) {
   const detectPagination = (scope, keep = () => true) => {
     const kinds = new Set();
     const els = [];
-    const ctrls = all(scope, 'button, a, [role="button"], [role="link"], [role="tab"]').filter((c) => !c.closest('thead, tbody') && !inRow(c) && vis(c) && keep(c));
+    const ctrls = all(scope, 'button, a, [role="button"], [role="link"], [role="tab"], [role="combobox"]').filter((c) => !c.closest('thead, tbody') && !inRow(c) && vis(c) && keep(c));
     const digits = ctrls.filter((c) => !isPageSizeButton(c) && (/^\d{1,4}$/.test(text(c)) || /^(?:page|trang)\s*\d+$/i.test(c.getAttribute('aria-label') || '')));
     const stepped = ctrls.filter(stepName);
     // A single page number is a numbered pager when it is the current page or sits beside Previous or Next (in a
