@@ -262,7 +262,7 @@ When the user asks to review or audit existing screens, report findings instead 
 | `references/accessibility.md` | WCAG 2.2 AA checklist: keyboard, focus, names, live regions, targets |
 | `references/anti-patterns.md` | template tells with the fix for each; reviewing AI-built screens |
 | `references/react-shadcn.md` | React with shadcn/ui: TanStack Table, react-hook-form + zod, URL state, Sidebar |
-| `references/component-libraries.md` | Ant Design, MUI (Data Grid), Vue with Element Plus and Angular Material settings for tables, pagination, forms, states and confirmations |
+| `references/component-libraries.md` | Ant Design, MUI (Data Grid), Vue with Element Plus, Vuetify and Angular Material settings for tables, pagination, forms, states and confirmations |
 | `references/reports-print.md` | reports (periods, comparisons, totals, export) and printable documents (invoices, payslips) |
 | `references/calendars.md` | calendars and schedules: leave, shifts, bookings; week start, multi-day bars, coverage |
 | `references/boards.md` | Kanban boards: columns, cards, moving without drag, transitions, side-panel details |

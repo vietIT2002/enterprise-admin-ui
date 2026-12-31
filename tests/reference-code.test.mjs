@@ -473,7 +473,7 @@ function vueList(url) {
     route.query = JSON.parse(JSON.stringify(query));
     watchers.forEach((load) => load());
   };
-  const code = block('component-libraries.md', "import { fetchOrders, type Order } from './api'").match(/<script setup lang="ts">\n([\s\S]*?)<\/script>/)[1];
+  const code = block('component-libraries.md', '@element-plus/icons-vue').match(/<script setup lang="ts">\n([\s\S]*?)<\/script>/)[1];
   const list = run(code, {
     vue: {
       ref: (value) => ({ value }),
@@ -536,6 +536,94 @@ test('Vue list: the page and size in the URL are corrected, and the range descri
   list.requests[3].resolve({ rows: orders(51, 50), total: 100 });
   await tick();
   assert.equal(list.range.value, '51–100 of 100');
+});
+
+// ------------------------------------------------------------------ component-libraries.md: the Vuetify list
+
+function vuetifyList(url = '') {
+  const requests = [];
+  const watchers = [], unmount = [];
+  const route = { query: Object.fromEntries(new URLSearchParams(url)) };
+  const navigate = async ({ query }) => {
+    route.query = JSON.parse(JSON.stringify(query));
+    watchers.forEach((load) => load());
+  };
+  const example = block('component-libraries.md', '<v-data-table-server');
+  const code = example.match(/<script setup lang="ts">\n([\s\S]*?)<\/script>/)[1];
+  const list = run(code, {
+    vue: {
+      ref: (value) => ({ value }),
+      computed: (get) => ({ get value() { return get(); } }),
+      watch: (_, load, { immediate }) => { watchers.push(load); if (immediate) load(); },
+      onBeforeUnmount: (fn) => unmount.push(fn),
+    },
+    'vue-router': { useRoute: () => route, useRouter: () => ({ push: navigate, replace: navigate }) },
+    '@/lib/format': format,
+    './api': {
+      fetchOrders: (params, signal) => new Promise((resolve, reject) => { requests.push({ params, signal, resolve, reject }); }),
+    },
+  }, {
+    inner: ['rows', 'total', 'loading', 'refetching', 'failed', 'page', 'size', 'sortBy', 'selected', 'go', 'load', 'onOptions'],
+    globals: { defineProps: () => ({ locale: 'en-US' }), defineEmits: () => () => {} },
+  });
+  return { ...list, requests, route, example, unmount: () => unmount.forEach((fn) => fn()) };
+}
+
+test('Vuetify list: an invalid page in the URL is page 1', () => {
+  assert.equal(vuetifyList().requests[0].params.page, 1);
+  for (const bad of ['abc', '0', '-3', '2.5', '']) {
+    assert.equal(vuetifyList('page=' + bad).requests[0].params.page, 1, bad);
+  }
+  assert.equal(vuetifyList('page=3').requests[0].params.page, 3);
+});
+
+test('Vuetify list: a late answer never replaces the newer page', async () => {
+  const list = vuetifyList('page=3');
+  list.requests[0].resolve({ rows: orders(51, 25), total: 100 });
+  await tick();
+
+  list.go({ page: 4 });
+  list.go({ page: 3 });
+  const [, older, newer] = list.requests;
+  assert.equal(older.signal.aborted, true);
+  assert.equal(list.rows.value[0].id, 51, 'the previous rows stay while refetching');
+  assert.match(list.example, /<template v-if="loading" #loading>/);
+  newer.resolve({ rows: orders(52, 25), total: 100 });
+  await tick();
+  older.resolve({ rows: orders(76, 25), total: 100 });
+  await tick();
+  assert.deepEqual([list.rows.value[0].id, list.loading.value, list.refetching.value], [52, false, false]);
+
+  list.go({ page: 2 });
+  const first = list.requests.at(-1);
+  list.load();
+  first.reject(new Error('timed out'));
+  await tick();
+  assert.deepEqual([list.failed.value, list.refetching.value], [false, true], 'an older failure changes nothing');
+  list.unmount();
+  assert.equal(list.requests.at(-1).signal.aborted, true);
+});
+
+test('Vuetify list: sorting is sent to the API and starts again at page 1', () => {
+  const list = vuetifyList('page=3');
+  list.onOptions({ page: 3, itemsPerPage: 25, sortBy: [] });
+  assert.equal(list.requests.length, 1, 'the initial options send no second request');
+
+  list.selected.value = ['51'];
+  list.onOptions({ page: 1, itemsPerPage: 25, sortBy: [{ key: 'total', order: 'asc' }] });
+  assert.deepEqual(list.route.query, { sort: 'total', order: 'asc' });
+  assert.deepEqual(list.requests.at(-1).params.sortBy, [{ key: 'total', order: 'asc' }]);
+  assert.equal(list.requests.at(-1).params.page, 1);
+  assert.deepEqual(list.selected.value, []);
+
+  list.onOptions({ page: 2, itemsPerPage: 25, sortBy: list.sortBy.value });
+  assert.deepEqual([list.requests.at(-1).params.page, list.requests.at(-1).params.sortBy], [2, [{ key: 'total', order: 'asc' }]]);
+
+  list.onOptions({ page: 1, itemsPerPage: 25, sortBy: [{ key: 'total', order: 'desc' }] });
+  assert.deepEqual(list.requests.at(-1).params.sortBy, [{ key: 'total', order: 'desc' }]);
+  list.onOptions({ page: 1, itemsPerPage: 25, sortBy: [] });
+  assert.deepEqual([list.route.query, list.requests.at(-1).params.sortBy], [{}, []]);
+  assert.deepEqual(vuetifyList('sort=unknown&order=desc').requests[0].params.sortBy, []);
 });
 
 // ------------------------------------------------------------------ navigation-layout.md, react-shadcn.md, reports-print.md

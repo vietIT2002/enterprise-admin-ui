@@ -21,6 +21,10 @@ All notable changes to this project are documented here. The format follows [Kee
 - `workingDays` counts the last day in time zones where summer time starts at midnight, such as Cairo, Beirut, Santiago and Havana (#134).
 - The board example uses theme colours, so its column titles are readable in dark mode (#137).
 
+### Docs
+
+- `references/component-libraries.md` has a Vuetify 4 section for server-paged tables, forms and confirmations, and themes (#66).
+
 ## [0.9.0] — 2026-12-29
 
 A source scan that finds mistakes in the code without a browser, a GitHub Action that runs it and shows each finding on the changed line, an audit with 27 rules and a `--viewport` option for tablet and phone widths, page templates that work from the keyboard and on a phone, and two new locale profiles (tr-TR, en-IN). The full benchmark was not run again; [a small check on a newer model](docs/results.md#a-small-check-on-a-newer-model) is in the results.
