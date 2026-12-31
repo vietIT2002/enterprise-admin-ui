@@ -410,11 +410,15 @@ const project = (files) => {
 
 test('files: dependencies, build output, tests and minified files are left out of a folder; a named file is read', () => {
   const bad = '<img src="x">';
-  const dir = project({ 'src/a.html': bad, 'src/node_modules/p/b.html': bad, 'src/dist/c.html': bad, 'src/d.test.tsx': bad, 'src/.next/e.html': bad, 'src/f.min.css': '', 'src/marketing/g.html': bad, 'src/notes.md': bad });
+  const dir = project({ 'src/a.html': bad, 'src/node_modules/p/b.html': bad, 'src/dist/c.html': bad, 'src/d.test.tsx': bad, 'src/.next/e.html': bad, 'src/f.min.css': '', 'src/marketing/g.html': bad, 'src/notes.md': bad,
+    'src/tests/Feature/OrderCardTest.php': bad, 'src/test/view.html': bad, 'src/spec/card.html': bad });
   try {
     const names = (targets, options) => collectFiles(targets, { cwd: dir, ...options }).files.map((f) => f.slice(dir.length + 1).replace(/\\/g, '/'));
     assert.deepEqual(names(['src']), ['src/a.html', 'src/marketing/g.html']);
     assert.deepEqual(names(['src'], { exclude: ['marketing'] }), ['src/a.html']);
+    assert.deepEqual(names(['src/tests']), ['src/tests/Feature/OrderCardTest.php']);
+    assert.deepEqual(names(['src/test']), ['src/test/view.html']);
+    assert.deepEqual(names(['src/spec']), ['src/spec/card.html']);
     assert.deepEqual(names(['src/d.test.tsx']), ['src/d.test.tsx']);
     assert.throws(() => names(['src/notes.md']), /Not a source file the scan reads: src\/notes\.md/);
     assert.throws(() => names(['nowhere']), /Not found: nowhere/);
