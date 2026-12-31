@@ -749,7 +749,7 @@ export function projectFacts(sources, packageJson = null, page = null) {
 function ignoresOf(file) {
   const list = [];
   for (const m of file.raw.matchAll(/eaui-ignore(-file)?\b[ \t]*([^\r\n]*)/g)) {
-    const said = m[2].replace(/\s*(?:\*\/\s*\}?|--%?>|\?>)\s*.*$/, '').trim();
+    const said = m[2].replace(/\s*(?:\*\/\s*\}?|--%?>|\?>|--\}\}|%>|#\}|\*@)\s*.*$/, '').trim();
     const [, names, reason] = said.match(/^([\w-]+(?:\s*,\s*[\w-]+)*)\s*:\s*(\S.*)$/) || [];
     const rules = names ? names.split(',').map((n) => n.trim()) : [];
     const valid = rules.length > 0 && rules.every((r) => RULE.has(r));

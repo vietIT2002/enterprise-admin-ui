@@ -360,6 +360,14 @@ test('eaui-ignore: with a reason it covers its line, the next line or the file; 
   assert.deepEqual(same.map((f) => f.ignored), ['decorative']);
   const file = run('a.html', '<!-- eaui-ignore-file img-alt, dialog-name: print view -->\n\n\n<img src="a.png"><dialog></dialog>');
   assert.ok(file.length === 2 && file.every((f) => f.ignored === 'print view'));
+  for (const [name, open, close] of [
+    ['a.blade.php', '{{--', '--}}'], ['a.erb', '<%#', '%>'], ['a.twig', '{#', '#}'],
+    ['a.cshtml', '@*', '*@'], ['a.hbs', '{{!--', '--}}'],
+  ]) {
+    const check = (why) => run(name, `${open} eaui-ignore img-alt: ${why}${close}\n<img src="a.png">`);
+    assert.deepEqual(check('').map((f) => [f.rule, f.ignored]).sort(), [['ignore-without-reason', null], ['img-alt', null]].sort(), name);
+    assert.deepEqual(check('the logo is decorative here ').map((f) => f.ignored), ['the logo is decorative here'], name);
+  }
   const bare = run('a.html', '<!-- eaui-ignore img-alt -->\n<img src="a.png">');
   assert.deepEqual(bare.map((f) => [f.rule, f.ignored]).sort(), [['ignore-without-reason', null], ['img-alt', null]].sort());
 });
