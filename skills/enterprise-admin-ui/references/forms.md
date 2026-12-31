@@ -143,7 +143,7 @@ For flows with a real order (onboarding, a claim, an import): 3–5 named steps 
 
 ## Code: form with error summary and leave guard
 
-`ErrorSummary` is generic and exported, so every form passes its own `errors` and `[name, label]` pairs (`react-shadcn.md` calls it the same way). Save it as `components/error-summary.tsx`. It takes its list when it mounts, so `key={submitCount}` gives a new list on each submit and a steady one in between. The `role="status"` element around it is always rendered.
+`ErrorSummary` is generic and exported, so every form passes its own `errors` and `[name, label]` pairs (`react-shadcn-forms.md` calls it the same way). Save it as `components/error-summary.tsx`. It takes its list when it mounts, so `key={submitCount}` gives a new list on each submit and a steady one in between. The `role="status"` element around it is always rendered.
 
 ```tsx
 import { useState } from 'react'

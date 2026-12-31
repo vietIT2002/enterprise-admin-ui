@@ -1,7 +1,7 @@
 // Unit tests for the DOM-free helpers that audit.js exposes as enterpriseAdminAudit._internals.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -42,19 +42,18 @@ test('isNumericText: locale currency symbols, suffixes and ISO codes before and 
   }
 });
 
-test('isNumericText: Intl.NumberFormat currency output for every shipped locale profile in data-formatting.md', () => {
-  const doc = readFileSync(join(ROOT, 'skills/enterprise-admin-ui/references/data-formatting.md'), 'utf8');
-  const sections = doc.split(/^## /m).slice(1);
-  const profiles = [];
-  for (const section of sections) {
-    const heading = section.match(/^([a-z]{2}-[A-Z]{2}) profile\b/);
-    if (!heading) continue;
-    const moneyRow = section.match(/^\|\s*Money\s*\|\s*(.+?)\s*\|$/m);
-    assert.ok(moneyRow, `missing Money row for ${heading[1]}`);
+test('isNumericText: Intl.NumberFormat currency output for every locale profile in references/locales', () => {
+  const dir = join(ROOT, 'skills/enterprise-admin-ui/references/locales');
+  const profiles = readdirSync(dir).map((file) => {
+    const profile = readFileSync(join(dir, file), 'utf8');
+    const locale = file.replace('.md', '');
+    assert.match(profile, new RegExp(`^# ${locale} profile\\r?\\n`), `${file}: the heading names the locale of the file`);
+    const moneyRow = profile.match(/^\|\s*Money\s*\|\s*(.+?)\s*\|\r?$/m);
+    assert.ok(moneyRow, `missing Money row for ${locale}`);
     const code = moneyRow[1].match(/\b([A-Z]{3})\b/);
-    assert.ok(code, `missing ISO currency code for ${heading[1]}: ${moneyRow[1]}`);
-    profiles.push([heading[1], code[1]]);
-  }
+    assert.ok(code, `missing ISO currency code for ${locale}: ${moneyRow[1]}`);
+    return [locale, code[1]];
+  });
   assert.ok(profiles.length >= 9, `expected shipped locale profiles, found ${profiles.length}`);
   for (const [locale, currency] of profiles) {
     const positive = new Intl.NumberFormat(locale, { style: 'currency', currency }).format(1250000.4);
@@ -198,7 +197,7 @@ test('isPageSizeText: explicit page-size wording only', () => {
   for (const text of ['Hiển thị 1–10 trên 48', 'Hiển thị', '1–25 of 128', 'Status', '']) assert.equal(t.isPageSizeText(text), false, text);
 });
 
-// One pager per locale profile in references/data-formatting.md, as people write it there.
+// One pager per locale profile in references/locales/, as people write it there.
 const PAGERS = {
   'de-DE': { total: ['1–25 von 128', '1 bis 25 von 128 Einträgen', '25 von 128 Bestellungen', 'Insgesamt 128'], position: ['Seite 1 von 12', 'Seite 1 von 12 Weiter', '1 von 12 Seiten'], next: ['Weiter', 'Nächste Seite', 'Nächste ›'], more: ['Mehr laden', 'Mehr anzeigen'], size: ['Zeilen pro Seite', '25 / Seite'] },
   'fr-FR': { total: ['1–25 sur 128', '1 à 25 sur 1 284', '25 sur 128 commandes', '128 résultats'], position: ['Page 1 sur 12', 'Page 1 sur 12 Suivant', '1 sur 12 pages'], next: ['Suivant', 'Page suivante', 'Suivante »', 'Aller à la page suivante'], more: ['Charger plus', 'Afficher plus (10)'], size: ['Lignes par page', '25 par page'] },

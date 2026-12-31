@@ -10,7 +10,7 @@ Everyone taking part follows the [code of conduct](CODE_OF_CONDUCT.md).
 
 Issues labelled [good first issue](https://github.com/vietIT2002/enterprise-admin-ui/issues?q=is%3Aissue%20is%3Aopen%20label%3A%22good%20first%20issue%22%20no%3Aassignee) say what is wrong, what is expected and how to tell that it is done. Leave a comment before you start, so two people do not do the same work. Without an issue in mind, these always help:
 
-- **A locale profile.** Add one to `skills/enterprise-admin-ui/references/data-formatting.md`: number, date and currency formats for a market you know.
+- **A locale profile.** Add one to `skills/enterprise-admin-ui/references/locales/`, in a file named after the locale: number, date and currency formats for a market you know.
 - **An audit fixture for a false positive.** If the audit flagged a page wrongly, add that page as a clean fixture. See "Changing audit.js" below.
 - **A tool-compatibility report.** Try the skill in Cursor or GitHub Copilot and open an issue with what worked and what did not.
 
@@ -42,9 +42,9 @@ To try the audit on a page: `npm run audit -- tests/fixtures/list-clean.html --t
 | `tests/audit-cli-signed-in.test.mjs` | `--cookie` and `--expect-text` against the sign-in app in `tests/app/` |
 | `tests/audit-cli-consistency.test.mjs` | `--consistency`: how it reads each pattern, how it compares pages and what it prints, and the four pages in `tests/fixtures/consistency/` run as a command |
 | `tests/scan.test.mjs` | Every rule of `scan.mjs` on a source that makes the mistake and one that does not, the report formats, the exit codes, and `docs/scan.md` listing the same rules |
-| `tests/reference-code.test.mjs` | The code in `references/*.md`, cut out of the Markdown and run: forms, lists, print marks, CSV, calendars, trees, tokens |
+| `tests/reference-code.test.mjs` | The code in `references/`, cut out of the Markdown and run: forms, lists, print marks, CSV, calendars, trees, tokens |
 | `tests/adapters.test.mjs` | `adapters/` is what `tools/build-adapters.mjs` builds from `SKILL.md` |
-| `tests/repo-facts.test.mjs` | The numbers and names in the three READMEs, the plugin manifests and `CHANGELOG.md` match the files, and `audit.js` reports the right version |
+| `tests/repo-facts.test.mjs` | The numbers and names in the three READMEs, the plugin manifests and `CHANGELOG.md` match the files, every Markdown file of the skill is short enough to read, and `audit.js` reports the right version |
 | `tests/action.test.mjs` | `action.yml` and `tools/audit-action.mjs` agree on the inputs, and the action exits as the CLI does |
 | `tests/templates.test.mjs` | `templates.css` is built from the page templates, and each template keeps its styles and has no ✗ error with the network blocked |
 | `tests/template-behaviour.test.mjs` | The page templates with keyboard, mouse, small windows and print: focus, selection, menus, messages, saving, and values from the URL or from data that never run as HTML |
@@ -81,7 +81,11 @@ The templates in `skills/enterprise-admin-ui/assets/templates/` link `templates.
 
 ## Adding a reference
 
-List it in the References table of `SKILL.md` and in the references table of each README, and update the count. The tests check all three.
+List it in the References table of `SKILL.md` and in the references table of each README, and update the count.
+
+A locale profile or a component library is a file in `references/locales/` or `references/libraries/`; start from a copy of another one. Add its name to the row of that folder in `SKILL.md`. A new locale also goes into the question about languages in each README, a new library into the `libraries/` row and the question about React there. The count stays the same.
+
+Keep every file under 29,500 characters. Agents read a file with one shell command, and Claude Code cuts the output of a command at 30,000 characters. The tests check all of this.
 
 ## Pull requests
 

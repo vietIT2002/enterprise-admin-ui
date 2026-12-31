@@ -132,7 +132,7 @@ test('navigation and filters point to icons.md', () => {
 
 // Review fixes: names that compile on the lucide-react a project has installed, icons in the copied menu examples,
 // older icon-font names, the scope qualifier beside every default, a working icon-soup check.
-const REFERENCES = readdirSync(join(ROOT, SKILL_DIR, 'references')).filter((f) => f.endsWith('.md'));
+const REFERENCES = readdirSync(join(ROOT, SKILL_DIR, 'references')).filter((f) => f.endsWith('.md')); // libraries/ has its own icon packages
 
 test('reference code imports lucide names that exist from lucide 0.400 to 1.91', () => {
   // Too new (lucide 1.68 and later only) or old aliases the map replaces.
@@ -150,7 +150,7 @@ test('icons.md says when lucide renamed its icons and to import what the install
 });
 
 test('the copied menu examples put an icon on every item', () => {
-  const shadcn = read('references/react-shadcn.md');
+  const shadcn = read('references/react-shadcn-list.md');
   assert.ok(shadcn.includes('<Pencil aria-hidden="true" />Edit'), 'row menu Edit');
   assert.ok(shadcn.includes('<Ban aria-hidden="true" />Cancel order'), 'row menu Cancel order');
   const nav = read('references/navigation-layout.md');
@@ -191,13 +191,13 @@ test('icon-soup Detect handles both quote styles and prints one line per package
 });
 
 test('the shadcn list error does not announce twice', () => {
-  const line = read('references/react-shadcn.md').split('\n').find((l) => l.includes("Couldn't load orders. Check your connection"));
+  const line = read('references/react-shadcn-list.md').split('\n').find((l) => l.includes("Couldn't load orders. Check your connection"));
   assert.ok(line.includes('bg-danger-subtle'), 'danger tint');
   assert.ok(!line.includes('role="alert"'), 'the result-count status region already announces it');
 });
 
 test('Ant icons in the examples are hidden from screen readers', () => {
-  const tags = read('references/component-libraries.md').match(/<[A-Z]\w*Outlined\b[^>]*>/g) ?? [];
+  const tags = read('references/libraries/ant-design.md').match(/<[A-Z]\w*Outlined\b[^>]*>/g) ?? [];
   assert.ok(tags.length >= 4, 'Ant icons in the examples');
   for (const t of tags) assert.ok(t.includes('aria-hidden'), t);
 });

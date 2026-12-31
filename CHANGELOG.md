@@ -8,6 +8,10 @@ All notable changes to this project are documented here. The format follows [Kee
 
 - A target of the audit can be a folder: `audit-cli.mjs pages --type list` audits every HTML file in it and its subfolders, also with `--states`, `--checks` and `--consistency`. PowerShell and cmd do not expand `pages/*.html`, so on Windows every page had to be typed out (#206).
 
+### Changed
+
+- The three longest reference files are split, so that an agent can read every file whole. Claude Code cuts the output of a shell command at 30,000 characters, and `data-formatting.md`, `react-shadcn.md` and `component-libraries.md` were longer than that. The ten locale profiles are now in `references/locales/` and the component libraries in `references/libraries/`, one file each; `react-shadcn-list.md` holds the list and `react-shadcn-forms.md` the form. `SKILL.md` names all of them and tells agents to open one file per call. A test keeps every Markdown file of the skill under 29,500 characters.
+
 ### Fixed
 
 - The source scan reads Angular bindings such as `[src]`, `(click)`, `[(ngModel)]`, `*ngFor` and `#ref` in an inline template (`` template: `…` ``). It skipped every element that had one, so an icon button with `(click)` and no name was not reported (#204).
@@ -23,7 +27,7 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Docs
 
-- `references/component-libraries.md` has a Vuetify 4 section for server-paged tables, forms and confirmations, and themes (#66).
+- `references/libraries/vuetify.md` covers Vuetify 4: server-paged tables, forms and confirmations, and themes (#66).
 
 ## [0.9.0] — 2026-12-29
 

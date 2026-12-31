@@ -67,7 +67,7 @@ Read this when you build any data table: a list page, a related list on a detail
 - Cancel clears the selection and moves focus to the header checkbox (keep a ref to it), because the bar and its Cancel button unmount `[inferred]`.
 - The count is announced by a visually hidden `role="status"` element outside the bar, rendered with the list before anything is selected; the bar's own count is plain text [WCAG 4.1.3].
 - When results span several pages and the whole page is selected, the bar adds a link button "Select all 1.284 matching". After the click it reads "All 1.284 matching selected" with "Clear selection". Without this skill, agents failed here: 0 of 2 reviewed lists offered this [NN/g].
-- **Reset rule**, the same in `bulk-import-export.md` and `react-shadcn.md`:
+- **Reset rule**, the same in `bulk-import-export.md` and `react-shadcn-list.md`:
   - any change of page, page size, sort, filter or search clears the whole selection;
   - unticking a row ends "all matching" and keeps the other selected rows;
   - after a bulk run in one request, the selection becomes the failed IDs on the current page (`selectIds`); none failed leaves it empty;
@@ -233,6 +233,6 @@ export function OrdersTable({ data, locale }: { data: Order[]; locale: string })
 ```
 
 Pages pass `LOCALE` from `@/lib/locale`; when the locale is a per-user setting, they pass the user's setting instead. For selection and the bulk bar, build on these instead of a second copy:
-- `react-shadcn.md`: the full DataTable with the select column, sorting, the Columns menu and the bulk bar.
+- `react-shadcn-list.md`: the full DataTable with the select column, sorting, the Columns menu and the bulk bar.
 - `bulk-import-export.md`: the selection state (`selectIds`, the reset rule) and `SelectionStatus`.
 - `accessibility.md`: `BulkBar({ count, locale, onClear, headerCheckbox, actions })`, where `headerCheckbox` is the ref Cancel focuses and `actions` is the slot for the bulk buttons.

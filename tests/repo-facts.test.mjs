@@ -16,8 +16,15 @@ const skill = read(`${SKILL_DIR}/SKILL.md`);
 require(join(ROOT, SKILL_DIR, 'scripts/audit.js'));
 const { RULES: scanRules } = await import('../skills/enterprise-admin-ui/scripts/scan.mjs');
 
+// The .md files of a folder of the skill, without the folders in it.
+const markdown = (dir) => readdirSync(join(ROOT, SKILL_DIR, dir)).filter((f) => f.endsWith('.md')).sort();
+// One file per market and one per component library. The READMEs do not count them, so two pull requests that each add
+// a locale do not change the same number.
+const LOCALES = markdown('references/locales').map((f) => f.slice(0, -3));
+const LIBRARIES = markdown('references/libraries').map((f) => f.slice(0, -3));
+
 const facts = {
-  references: readdirSync(join(ROOT, SKILL_DIR, 'references')).filter((f) => f.endsWith('.md')).sort(),
+  references: markdown('references'),
   skillLines: skill.split('\n').length - (skill.endsWith('\n') ? 1 : 0),
   rules: globalThis.enterpriseAdminAudit.rules.length,
   scanRules: scanRules.length,
@@ -61,6 +68,7 @@ const COMMUNITY = ['CONTRIBUTING.md', 'SUPPORT.md', 'SECURITY.md', 'CODE_OF_COND
 
 test('the measured facts look sane', () => {
   assert.ok(facts.references.length > 0 && facts.skillLines > 0 && facts.rules > 0 && facts.antiPatterns > 0, JSON.stringify(facts));
+  assert.ok(LOCALES.length >= 10 && LIBRARIES.length >= 4, `${LOCALES} · ${LIBRARIES}`);
   assert.ok(facts.version, 'CHANGELOG has a released version');
 });
 
@@ -75,9 +83,8 @@ for (const [file, patterns] of Object.entries(READMES)) {
     }
   });
 
-  test(`${file} lists every reference file`, () => {
-    const section = read(file).split('\n').filter((line) => /^\| `[a-z-]+\.md` \|/.test(line));
-    assert.deepEqual(all(section.join('\n'), /^\| `([a-z-]+\.md)` \|/gm).sort(), facts.references);
+  test(`${file} lists every reference file, and the folders with one file per locale and library`, () => {
+    assert.deepEqual(all(read(file), /^\| `([a-z-]+(?:\.md|\/))` \|/gm).sort(), [...facts.references, 'libraries/', 'locales/'].sort());
   });
 }
 
@@ -98,8 +105,28 @@ test('SKILL.md: a task on one screen leaves DESIGN.md alone unless the user asks
   assert.ok(step.includes('put anything worth recording in the reply'), 'step 1 says where the information goes');
 });
 
-test('SKILL.md: the References table lists every reference file', () => {
-  assert.deepEqual(all(skill, /^\| `references\/([a-z-]+\.md)` \|/gm).sort(), facts.references);
+test('SKILL.md: the References table lists every reference file, locale and library', () => {
+  assert.deepEqual(all(skill, /^\| `references\/([a-z-]+\.md)`/gm).sort(), facts.references);
+  const named = (folder) => all(skill.split('\n').find((line) => line.includes(`\`references/${folder}/<`)) ?? '', /`([A-Za-z-]+)`/g).sort();
+  assert.deepEqual(named('locales'), LOCALES);
+  assert.deepEqual(named('libraries'), LIBRARIES);
+});
+
+// Without this line, agents opened the file of the market or library and skipped the rules both go with.
+test('every locale and library file says which file it goes with', () => {
+  for (const [folder, names, shared] of [['locales', LOCALES, 'data-formatting.md'], ['libraries', LIBRARIES, 'component-libraries.md']]) {
+    for (const name of names) assert.match(read(`${SKILL_DIR}/references/${folder}/${name}.md`).split('\n')[2], new RegExp(`\`${shared}\`: read both\\.`), `${folder}/${name}.md, line 3`);
+  }
+});
+
+// An agent often prints a file with one shell command, and Claude Code cuts the output of a command at 30,000
+// characters: it then shows the first 2,000 and saves the rest to a file that many agents never open. So every file has
+// to fit into one output, counted with the CRLF line ends Git writes on Windows.
+test('every Markdown file of the skill fits into the output of one shell command', () => {
+  const files = ['', 'assets/', 'references/', 'references/locales/', 'references/libraries/'].flatMap((dir) => markdown(dir).map((f) => dir + f));
+  const size = (file) => read(`${SKILL_DIR}/${file}`).replaceAll('\n', '\r\n').length;
+  const tooLong = files.filter((file) => size(file) > 29_500).map((file) => `${file}: ${size(file)} characters`);
+  assert.deepEqual(tooLong, [], 'split these files, or say it in fewer words');
 });
 
 test('SKILL.md: every file it names under references/, assets/ or scripts/ exists', () => {
@@ -119,7 +146,7 @@ test('SKILL.md and every README name each file in scripts/ and assets/', () => {
 });
 
 test('docs show the audit CLI with its skill folder, since it runs from the project, not from the skill', () => {
-  const docs = ['README.md', 'README.vi.md', 'README.zh-CN.md', ...DOCS_PAGES, 'CHANGELOG.md', `${SKILL_DIR}/SKILL.md`, ...facts.references.map((f) => `${SKILL_DIR}/references/${f}`)];
+  const docs = ['README.md', 'README.vi.md', 'README.zh-CN.md', ...DOCS_PAGES, 'CHANGELOG.md', `${SKILL_DIR}/SKILL.md`, ...['', 'locales/', 'libraries/'].flatMap((dir) => markdown(`references/${dir}`).map((f) => `${SKILL_DIR}/references/${dir}${f}`))];
   for (const file of docs) assert.doesNotMatch(read(file), /node scripts\/(?:audit-cli|scan)\.mjs/, `${file}: write node <skill folder>/scripts/…`);
 });
 
@@ -209,9 +236,7 @@ test('the scan output in the READMEs is what the scan prints', () => {
 });
 
 test('the READMEs name every locale profile', () => {
-  const profiles = all(read(`${SKILL_DIR}/references/data-formatting.md`), /^## ([a-z]{2}-[A-Z]{2}) profile/gm);
-  assert.ok(profiles.length >= 9);
-  for (const file of Object.keys(READMES)) for (const locale of profiles) assert.ok(read(file).includes(locale), `${file} does not name ${locale}`);
+  for (const file of Object.keys(READMES)) for (const locale of LOCALES) assert.ok(read(file).includes(locale), `${file} does not name ${locale}`);
 });
 
 test('the installed skill carries the licence text', () => {
