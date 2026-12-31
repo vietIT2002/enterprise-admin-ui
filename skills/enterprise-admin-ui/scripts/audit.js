@@ -1281,11 +1281,27 @@
     if (explicit && ctx.visible(explicit)) return explicit;
     const h1 = Array.from(ctx.doc.querySelectorAll('h1')).find((h) => ctx.visible(h));
     if (!h1) return null;
+    let title = null;
     for (let n = h1.parentElement, depth = 0; n && n !== ctx.doc.body && depth < 4; n = n.parentElement, depth++) {
-      if (n.getBoundingClientRect().height > 240) return null;
-      if (headerActions(ctx, n, h1).length) return n;
+      if (n.getBoundingClientRect().height > 240) break;
+      const actions = headerActions(ctx, n, h1);
+      if (!actions.length) continue;
+      if (!title) {
+        // A lone link before the title can be a way back. Keep this block as a fallback.
+        if (actions.length !== 1 || !actions[0].matches('a[href]:not([role="button"])')) return n;
+        if (!(actions[0].compareDocumentPosition(h1) & 4)) return n; // DOCUMENT_POSITION_FOLLOWING
+        title = n;
+        continue;
+      }
+      // Look beside the title, without pulling in a toolbar below it.
+      const row = title.getBoundingClientRect();
+      if (actions.some((action) => {
+        if (title.contains(action)) return false;
+        const rect = action.getBoundingClientRect();
+        return rect.top < row.bottom && rect.bottom > row.top;
+      })) return n;
     }
-    return null;
+    return title;
   }
 
   function checkPrimaryActions(ctx) {
