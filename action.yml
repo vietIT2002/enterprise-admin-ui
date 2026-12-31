@@ -16,7 +16,7 @@ inputs:
     required: false
     default: ''
   targets:
-    description: URLs or HTML files to audit in Chrome, separated by spaces or new lines. Start the app in an earlier step.
+    description: URLs, HTML files or folders of HTML files to audit in Chrome, separated by spaces or new lines. Start the app in an earlier step.
     required: false
     default: ''
   type:

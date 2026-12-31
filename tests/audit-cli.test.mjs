@@ -1,7 +1,7 @@
 // scripts/audit-cli.mjs end to end: the fixtures, the exit codes and the page states (--states).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { copyFileSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -34,6 +34,28 @@ test('warnings fail only with --strict', async () => {
   assert.equal(relaxed.code, 0, relaxed.output);
   assert.match(relaxed.stdout, /! uppercase-text/);
   assert.equal((await run([`${base}/caps`, '--strict'])).code, 1);
+});
+
+test('a folder: every HTML file in it is audited and named, and one with an error decides the exit code', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'eaui-pages-'));
+  try {
+    mkdirSync(join(dir, 'pages', 'old'), { recursive: true });
+    mkdirSync(join(dir, 'empty'));
+    copyFileSync(CLEAN, join(dir, 'pages', 'orders.html'));
+    copyFileSync(join(FIXTURES, 'list-template-tells.html'), join(dir, 'pages', 'old', 'orders.html'));
+    const names = [join('pages', 'old', 'orders.html'), join('pages', 'orders.html')];
+    const text = await run(['pages', '--type', 'list'], { cwd: dir });
+    assert.equal(text.code, 1, text.output);
+    for (const name of names) assert.ok(text.stdout.includes(`${name}  (pageType: list)`), text.output);
+    const pages = JSON.parse((await run(['pages', '--type', 'list', '--states', '--checks', '--json'], { cwd: dir })).stdout);
+    assert.deepEqual(pages.map((p) => [p.target, p.error, p.states.length, p.checks.length > 0]), names.map((name) => [name, null, 3, true]));
+
+    const none = await run(['empty'], { cwd: dir });
+    assert.equal(none.code, 2, none.output);
+    assert.match(none.stderr, /^No HTML files in this folder: empty$/m);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test('a missing file exits 2', async () => {

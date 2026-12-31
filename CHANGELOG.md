@@ -4,6 +4,10 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Added
+
+- A target of the audit can be a folder: `audit-cli.mjs pages --type list` audits every HTML file in it and its subfolders, also with `--states`, `--checks` and `--consistency`. PowerShell and cmd do not expand `pages/*.html`, so on Windows every page had to be typed out (#206).
+
 ### Fixed
 
 - `audit.js` 0.10.0: `numeric-align` reads Turkish percentages, with the sign before the number (`%12,5`, `+%3,6`), as numbers (#218).

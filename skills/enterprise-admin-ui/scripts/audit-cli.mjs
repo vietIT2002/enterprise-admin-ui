@@ -3,11 +3,11 @@
  * enterprise-admin-ui audit CLI — MIT License
  * Runs scripts/audit.js on pages in an installed headless Chrome, Edge or Chromium. No dependencies; Node 22 or later.
  *
- *   node audit-cli.mjs <url | file.html>... [--type <type>] [--states] [--checks [--disposable]
+ *   node audit-cli.mjs <url | file.html | folder>... [--type <type>] [--states] [--checks [--disposable]
                      [--require <checks>] [--not-applicable <checks>]]
                      [--cookie <name=value> | --cookie-file <path> | --cookie-env <name>] [--expect-text <text>]
                      [--format text|json|markdown|github] [--strict] [--viewport <WxH>] [--browser <path>] [--no-sandbox]
- *   node audit-cli.mjs --consistency <url | file.html> <url | file.html>...
+ *   node audit-cli.mjs --consistency <url | file.html | folder>...
                      [--cookie <name=value> | --cookie-file <path> | --cookie-env <name>] [--expect-text <text>]
                      [--format text|json|markdown|github] [--browser <path>] [--no-sandbox]
  *
@@ -105,8 +105,8 @@ function cookiesIn(text, where) {
   return cookies;
 }
 
-// env and readFile are parameters so the tests can give their own.
-export function parseCli(argv, { env = process.env, readFile = (path) => readFileSync(path, 'utf8') } = {}) {
+// env, readFile and cwd are parameters so the tests can give their own. A folder among the targets is replaced by its pages.
+export function parseCli(argv, { env = process.env, readFile = (path) => readFileSync(path, 'utf8'), cwd = process.cwd() } = {}) {
   let parsed;
   try {
     parsed = parseArgs({
@@ -181,6 +181,7 @@ export function parseCli(argv, { env = process.env, readFile = (path) => readFil
     opts.cookies.push(...cookiesIn(env[name], `--cookie-env ${name}`));
   }
   if (!(opts.timeout > 0) || (values.timeout !== undefined && !values.timeout.trim())) throw new UsageError(TIMEOUT_USAGE);
+  opts.targets = expandFolders(positionals, cwd);
   if (opts.consistency) {
     const audits = [
       ['--type', values.type !== undefined],
@@ -194,12 +195,12 @@ export function parseCli(argv, { env = process.env, readFile = (path) => readFil
     ];
     const flag = audits.find(([, given]) => given);
     if (flag) throw new UsageError(`--consistency compares the pages' patterns and audits nothing, so it takes no ${flag[0]}. Audit each page in a run of its own.`);
-    if (opts.targets.length < 2) throw new UsageError('--consistency compares pages: give two or more URLs or HTML files.');
+    if (opts.targets.length < 2) throw new UsageError('--consistency compares pages: give two or more URLs or HTML files, or a folder that holds them.');
   }
   if (opts.pageType !== null && !PAGE_TYPES.includes(opts.pageType)) {
     throw new UsageError(`Unknown --type "${opts.pageType}". Use one of: ${PAGE_TYPES.join(', ')}.`);
   }
-  if (!opts.targets.length) throw new UsageError('Give a URL or an HTML file to audit.');
+  if (!opts.targets.length) throw new UsageError('Give a URL, an HTML file or a folder to audit.');
   for (const [flag, list] of [['--require', opts.require], ['--not-applicable', opts.notApplicable]]) {
     if (list.length && !opts.checks) throw new UsageError(`${flag} needs --checks.`);
   }
@@ -295,6 +296,27 @@ export function findBrowser({ flag = null, env = process.env, platform = process
 
 // localhost, an IP address or any host with a port: a URL written without http://.
 const SCHEMELESS_URL = /^(?:(?:localhost|\d{1,3}(?:\.\d{1,3}){3}|\[[\da-f:]+\])(?::\d+)?|[\w.-]+:\d+)(?:[/?#]|$)/i;
+
+// The targets with each folder replaced by the HTML files in it and its subfolders, in alphabetical order. Dependencies
+// and folders whose name starts with a dot are left out, and links to folders are not followed. A URL, a file or a path
+// that does not exist stays as it is, for toUrl to judge.
+export function expandFolders(targets, cwd = process.cwd()) {
+  const isKind = (path, kind) => Boolean(statSync(path, { throwIfNoEntry: false })?.[kind]());
+  const pagesIn = (folder) =>
+    readdirSync(resolve(cwd, folder), { withFileTypes: true })
+      .sort((a, b) => a.name.localeCompare(b.name, 'en'))
+      .flatMap((entry) => {
+        const path = join(folder, entry.name);
+        if (entry.isDirectory()) return entry.name.startsWith('.') || entry.name === 'node_modules' ? [] : pagesIn(path);
+        return /\.html?$/i.test(entry.name) && isKind(resolve(cwd, path), 'isFile') ? [path] : [];
+      });
+  return targets.flatMap((target) => {
+    if (/^(?:https?|file):/i.test(target) || !isKind(resolve(cwd, target), 'isDirectory')) return [target];
+    const pages = pagesIn(target);
+    if (!pages.length) throw new UsageError(`No HTML files in this folder: ${target}`);
+    return pages;
+  });
+}
 
 // A URL as given, or the path of an HTML file resolved against cwd, as a file: URL.
 export function toUrl(target, cwd = process.cwd()) {
@@ -2376,12 +2398,14 @@ export async function consistencyTargets(targets, { browser: executable, cookies
 
 // ------------------------------------------------------------------ command line
 
-const HELP = `Usage: node audit-cli.mjs <url | file.html>... [--type <type>] [--states] [--checks [--disposable] [--require <checks>] [--not-applicable <checks>]] [--cookie <name=value> | --cookie-file <path> | --cookie-env <name>] [--expect-text <text>] [--format ${FORMATS.join('|')}] [--strict] [--viewport <WxH>] [--browser <path>] [--no-sandbox]
-       node audit-cli.mjs --consistency <url | file.html> <url | file.html>... [--cookie <name=value> | --cookie-file <path> | --cookie-env <name>] [--expect-text <text>] [--format ${FORMATS.join('|')}] [--browser <path>] [--no-sandbox]
+const HELP = `Usage: node audit-cli.mjs <url | file.html | folder>... [--type <type>] [--states] [--checks [--disposable] [--require <checks>] [--not-applicable <checks>]] [--cookie <name=value> | --cookie-file <path> | --cookie-env <name>] [--expect-text <text>] [--format ${FORMATS.join('|')}] [--strict] [--viewport <WxH>] [--browser <path>] [--no-sandbox]
+       node audit-cli.mjs --consistency <url | file.html | folder>... [--cookie <name=value> | --cookie-file <path> | --cookie-env <name>] [--expect-text <text>] [--format ${FORMATS.join('|')}] [--browser <path>] [--no-sandbox]
 
 Audits each page with enterprise-admin-ui's audit.js in a headless Chrome, Edge or Chromium. Default viewport: 1440×900.
 
-  <url | file.html>  an http(s) URL, such as a running dev server, or a local HTML file
+  <url | file.html | folder>
+                     an http(s) URL, such as a running dev server, a local HTML file, or a folder: every .html and
+                     .htm file in it and its subfolders, without node_modules and folders that start with a dot
   --type <type>      the page type: ${PAGE_TYPES.join(', ')}
   --format <name>    text (default); json, the full results (also --json); markdown, tables for a pull request comment;
                      github, which adds annotations and writes the job summary when GITHUB_STEP_SUMMARY is set

@@ -14,6 +14,7 @@ import {
   checkState,
   createMessageReader,
   exitCode,
+  expandFolders,
   failedCheck,
   findBrowser,
   formatGithub,
@@ -157,7 +158,7 @@ test('checkState loading: skeleton placeholders, not only a spinner', () => {
 
 test('parseCli: usage errors', () => {
   assert.throws(() => parseCli(['a', '--type', 'lists']), (err) => err instanceof UsageError && /Unknown --type "lists"/.test(err.message) && /list, detail, form/.test(err.message));
-  assert.throws(() => parseCli([]), (err) => err instanceof UsageError && /Give a URL or an HTML file/.test(err.message));
+  assert.throws(() => parseCli([]), (err) => err instanceof UsageError && /Give a URL, an HTML file or a folder/.test(err.message));
   assert.throws(() => parseCli(['a', '--bogus']), UsageError);
   assert.equal(parseCli(['--help']).help, true);
 });
@@ -237,6 +238,36 @@ test('toUrl: URLs unchanged, paths resolved against cwd and encoded, missing fil
 
 test('toUrl: a folder is not a page', () => {
   assert.throws(() => toUrl(FIXTURES), /Not a file: .*fixtures/);
+});
+
+test('a folder stands for the HTML files in it and its subfolders', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'eaui-folder-'));
+  try {
+    for (const folder of ['pages/orders', 'pages/node_modules/lib', 'pages/.cache', 'pages/build', 'empty/node_modules', 'one']) mkdirSync(join(dir, folder), { recursive: true });
+    for (const file of ['pages/Zones.html', 'pages/customers.HTM', 'pages/orders/new.html', 'pages/orders/detail.htm', 'pages/build/index.html', 'pages/node_modules/lib/demo.html', 'pages/.cache/old.html', 'pages/app.js', 'pages/orders.html.bak', 'empty/node_modules/demo.html', 'empty/notes.txt', 'one/page.html']) writeFileSync(join(dir, file), '');
+    const inside = ['build/index.html', 'customers.HTM', 'orders/detail.htm', 'orders/new.html', 'Zones.html'];
+    const expected = inside.map((file) => join('pages', file));
+    assert.deepEqual(expandFolders(['pages'], dir), expected);
+    assert.deepEqual(expandFolders([join('pages', '/')], dir), expected, 'a trailing slash changes nothing');
+    assert.deepEqual(expandFolders([join(dir, 'pages')], ROOT), inside.map((file) => join(dir, 'pages', file)), 'an absolute path');
+    assert.deepEqual(expandFolders(['.'], join(dir, 'one')), ['page.html']);
+    for (const page of expandFolders(['pages'], dir)) assert.match(toUrl(page, dir), /^file:/, page);
+
+    const others = ['http://localhost:3000/pages', 'localhost:3000/orders', 'missing.html', join('one', 'page.html')];
+    assert.deepEqual(expandFolders(others, dir), others, 'anything but a folder stays as it is');
+    assert.deepEqual(expandFolders(['one', 'http://localhost:3000/', 'one'], dir), [join('one', 'page.html'), 'http://localhost:3000/', join('one', 'page.html')]);
+
+    const noPages = (err) => err instanceof UsageError && err.message === 'No HTML files in this folder: empty';
+    assert.throws(() => expandFolders(['pages', 'empty'], dir), noPages);
+    assert.throws(() => parseCli(['empty'], { cwd: dir }), noPages);
+    for (const flags of [['--type', 'list'], ['--states'], ['--checks'], ['--consistency']]) {
+      assert.deepEqual(parseCli(['pages', ...flags], { cwd: dir }).targets, expected, flags.join(' '));
+    }
+    assert.throws(() => parseCli(['--consistency', 'one'], { cwd: dir }), /--consistency compares pages: give two or more/);
+    assert.throws(() => parseCli(['pages', '--cookie', 'sid=1'], { cwd: dir }), /A cookie .* needs http\(s\) URLs/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test('toUrl: a URL without http:// gets a hint, not just "File not found"', () => {

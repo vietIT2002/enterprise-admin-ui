@@ -11,7 +11,7 @@ node <skill folder>/scripts/audit-cli.mjs http://localhost:3000/orders --type li
 ```
 
 - `<skill folder>` is where the skill is installed, such as `.claude/skills/enterprise-admin-ui`.
-- The target can be a URL or an HTML file. A relative file path is read from the folder you run the command in.
+- The target can be a URL, an HTML file or a folder. A folder means every `.html` and `.htm` file in it and its subfolders, in alphabetical order, without `node_modules` and folders whose name starts with a dot. A relative path is read from the folder you run the command in.
 - `--type` names the page type: `list`, `detail`, `form`, `dashboard`, `settings`, `wizard`, `report`, `document`, `calendar`, `board` or `tree`.
 - The CLI opens the page at 1440×900 by default in an installed Chrome, Edge or Chromium and prints a score from 0 to 100. Use `--viewport 390x844` (or `--viewport 320x180` to check narrow and short reflow). Width and height are whole CSS pixels, from 1 to 10000 each, and the chosen viewport is used for every page, state and behaviour check in the run.
 - Below 1024 px wide, only `table-above-fold` is skipped: a reflowed header may need more vertical space than on a desktop. The report (including the direct audit summary) names the skipped rule. Contrast, text size, numeric alignment, multi-line cells, target sizes, field names and other rules remain checked; row height is still measured for rows whose cells stay side by side, not for rows reflowed into cards with stacked cells. This changes the scope of the score: compare two results at the same viewport. It does not emulate a touch device or certify the manual reflow checklist.
@@ -118,7 +118,7 @@ shipments   load more              ✗   search right              ✗   h1 24px
 1 of 4 pages differs. ✗ differs from the pattern most pages share
 ```
 
-These four pages are in `tests/fixtures/consistency/`. A target can be a URL or an HTML file, as for the audit.
+These four pages are in `tests/fixtures/consistency/`. A target can be a URL, an HTML file or a folder, as for the audit.
 
 It audits nothing. For each page it reads three patterns:
 - **pagination:** range or total, page size, page numbers, Previous/Next, Load more, and whether the pager sits above or below the table;

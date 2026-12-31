@@ -45,7 +45,7 @@ test('parseCli: --consistency takes two or more targets', () => {
   assert.equal(o.consistency, true);
   assert.deepEqual(o.targets, ['a.html', 'b.html']);
   for (const argv of [['--consistency'], ['--consistency', 'a.html']]) {
-    assert.throws(() => parseCli(argv), (err) => err instanceof UsageError && err.message === '--consistency compares pages: give two or more URLs or HTML files.', argv.join(' '));
+    assert.throws(() => parseCli(argv), (err) => err instanceof UsageError && err.message === '--consistency compares pages: give two or more URLs or HTML files, or a folder that holds them.', argv.join(' '));
   }
 });
 
@@ -191,6 +191,14 @@ test('CLI --consistency: the page that departs from the shared pattern is named,
   for (const row of ['orders', 'customers', 'invoices']) assert.doesNotMatch(r.stdout, new RegExp(`^${row} .*[✗≠]`, 'm'), row);
 });
 
+test('CLI --consistency: a folder stands for the pages in it', async () => {
+  const r = await run(['--consistency', 'consistency', '--json'], { cwd: join(ROOT, 'tests/fixtures') });
+  assert.equal(r.code, 1, r.output);
+  const report = JSON.parse(r.stdout);
+  assert.deepEqual(report.pages.map((p) => p.target), ['customers', 'invoices', 'orders', 'shipments'].map((name) => join('consistency', `${name}.html`)));
+  assert.deepEqual(report.differs, [join('consistency', 'shipments.html')]);
+});
+
 test('CLI --consistency: status tabs in a nav are a status filter, not part of the app frame', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'eaui-nav-'));
   try {
@@ -256,7 +264,7 @@ test('CLI --consistency: the five-page test app reads as the consistency grader 
 test('CLI --consistency: one target, or an audit flag, is a usage error; a missing page exits 2', async () => {
   const one = await run(['--consistency', 'orders.html']);
   assert.equal(one.code, 2);
-  assert.match(one.stderr, /--consistency compares pages: give two or more URLs or HTML files\./);
+  assert.match(one.stderr, /--consistency compares pages: give two or more URLs or HTML files, or a folder that holds them\./);
   const states = await run(['--consistency', 'orders.html', 'customers.html', '--states']);
   assert.equal(states.code, 2);
   assert.match(states.stderr, /takes no --states/);
