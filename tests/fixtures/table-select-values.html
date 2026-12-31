@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<!-- Invoice lines with the VAT rate in a select. Component libraries write the chosen value as text: under a transparent
+     input that covers it (Ant Design, Element Plus, Vuetify) or inside the combobox itself (MUI, Radix). That text is the
+     value of a field, not a number of the table. The audit must find nothing. -->
+<!-- Audit 0.9.0 took "19 %" for a number that is not right-aligned. -->
+<meta name="audit-page-type" content="">
+<meta name="audit-expect" content="">
+<title>Lines of invoice RE-2026-0184</title>
+<style>
+  html { font: 14px/20px system-ui, sans-serif; color: #0f172a; background: #fff; }
+  body { margin: 0; }
+  main { padding: 16px 24px; }
+  h1 { font-size: 20px; line-height: 28px; font-weight: 600; margin: 0 0 16px; }
+  table { border-collapse: collapse; width: 100%; max-width: 880px; }
+  th, td { padding: 4px 12px; text-align: left; border-bottom: 1px solid #e2e8f0; white-space: nowrap; }
+  thead th { height: 32px; font-weight: 500; }
+  .num { text-align: right; font-variant-numeric: tabular-nums; }
+  .select { box-sizing: border-box; display: flex; align-items: center; width: 96px; height: 32px; padding: 0 11px; border: 1px solid #64748b; border-radius: 4px; }
+  .select:focus-within, .select:focus { outline: 2px solid #1d4ed8; outline-offset: 2px; }
+  .value { position: relative; flex: 1; }
+  .value input { position: absolute; inset: 0; width: 100%; padding: 0; border: 0; outline: 0; background: transparent; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Lines of invoice RE-2026-0184</h1>
+  <table>
+    <thead>
+      <tr><th>Description</th><th class="num">Hours</th><th>VAT rate</th><th class="num">Net (EUR)</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>Consulting</td><td class="num">2.5</td>
+        <td><div class="select"><div class="value">19 %<input role="combobox" aria-expanded="false" aria-haspopup="listbox" aria-label="VAT rate of line 1" readonly></div></div></td>
+        <td class="num">3,126.00</td>
+      </tr>
+      <tr>
+        <td>Printed manuals</td><td class="num">1.0</td>
+        <td><div class="select" role="combobox" tabindex="0" aria-expanded="false" aria-haspopup="listbox" aria-label="VAT rate of line 2">7 %</div></td>
+        <td class="num">48.60</td>
+      </tr>
+    </tbody>
+  </table>
+</main>
+</body>
+</html>

@@ -694,6 +694,17 @@
     return lineNodes(line).map((n) => n.nodeValue).join(' ').replace(/\s+/g, ' ').trim();
   }
 
+  // A select writes its value as text: inside the combobox, or under a transparent input that covers it (Ant Design,
+  // Element Plus, Vuetify). That text is the value of a field, not a number of the table.
+  function isSelectValue(cell, box) {
+    const x = (box.left + box.right) / 2;
+    const y = (box.top + box.bottom) / 2;
+    return Array.from(cell.querySelectorAll('[role="combobox"], [aria-haspopup="listbox"]')).some((el) => {
+      const r = el.getBoundingClientRect();
+      return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
+    });
+  }
+
   function cellInnerRight(ctx, cell) {
     const r = cell.getBoundingClientRect();
     const s = ctx.style(cell);
@@ -893,8 +904,10 @@
         const first = line ? lineText(line) : '';
         const langEl = cell.closest('[lang]');
         if (!isNumericText(first, langEl ? langEl.getAttribute('lang') : null)) return;
+        const digits = line.boxes.find((b) => /\d/.test(b.node.nodeValue)) || line.boxes[0];
+        if (isSelectValue(cell, digits)) return;
         const last = line.boxes.reduce((a, b) => (b.right > a.right ? b : a));
-        const number = { cell, first, line, totals, column: st, left: Math.min(...line.boxes.map((b) => b.left)), right: last.right };
+        const number = { cell, first, digits, totals, column: st, left: Math.min(...line.boxes.map((b) => b.left)), right: last.right };
         number.atCellEdge = last.right >= cellInnerRight(ctx, cell) - 2;
         number.atBoxEdge = endWithIcon(ctx, cell, last.right) >= innerRightAt(ctx, cell, last.node.parentElement) - 2;
         (totals ? st.totals : st.numbers).push(number);
@@ -912,9 +925,8 @@
       }
     }
     numbers = numbers.filter((n) => !(n.totals && n.column.counts));
-    for (const { cell, line } of numbers) {
+    for (const { cell, digits } of numbers) {
       total++;
-      const digits = line.boxes.find((b) => /\d/.test(b.node.nodeValue)) || line.boxes[0];
       const s = ctx.style(digits.node.parentElement);
       if (/tabular-nums/.test(s.fontVariantNumeric) || /tnum/.test(s.fontFeatureSettings)) continue;
       nonTabular++;

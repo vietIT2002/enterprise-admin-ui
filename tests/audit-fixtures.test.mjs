@@ -328,6 +328,18 @@ test('numeric-align: a total below badges ends with their numbers or at the edge
   assert.deepEqual(found(result, 'numeric-align'), ['td#plain', 'td#last']);
 });
 
+test('numeric-align: the value of a select in a cell is no number of the table, a number beside a select is', async () => {
+  const result = await auditHtml(`<table>
+    <thead><tr><th>Item</th><th>VAT rate</th><th id="price">Price</th></tr></thead>
+    <tbody>
+      <tr><td>Paper</td><td><button role="combobox" aria-label="VAT rate of paper">19 %</button></td><td id="before">12.50 <button role="combobox" aria-label="Currency of paper">EUR</button></td></tr>
+      <tr><td>Ink</td><td><span style="position:relative">7 %<input role="combobox" aria-label="VAT rate of ink" readonly style="position:absolute;inset:0;width:100%;opacity:0"></span></td><td id="after"><button aria-haspopup="listbox" aria-label="Currency of ink">EUR</button> 40.00</td></tr>
+    </tbody>
+  </table>`, null, TABLE_CSS);
+  assert.deepEqual(found(result, 'numeric-align'), ['td#before', 'td#after', 'th#price']);
+  assert.deepEqual(result.metrics.numericCells, { total: 2, misaligned: 2, nonTabular: 2 });
+});
+
 test('numeric-align: numbers in padded block links are compared with the edge they share', async () => {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
   try {
