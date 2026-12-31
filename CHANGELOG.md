@@ -10,6 +10,7 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Fixed
 
+- In `audit.js`, a Back link beside the page title no longer hides the filled actions on the same row from `single-primary-action` (#208).
 - `audit.js` 0.10.0: `numeric-align` reads Turkish percentages, with the sign before the number (`%12,5`, `+%3,6`), as numbers (#218).
 - The source scan skips Alpine click handlers that listen outside the element or on the window or document (#212).
 - The source scan skips markup inside server template comments and keeps the original line numbers for active markup (#190).

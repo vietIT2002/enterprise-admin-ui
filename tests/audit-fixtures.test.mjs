@@ -286,6 +286,30 @@ test('text-contrast on a page without a background uses the colour the browser p
   assert.deepEqual(found(await text('light'), 'text-contrast'), ['p#light']);
 });
 
+test('single-primary-action looks past a Back link to the actions beside the title', async () => {
+  const title = '<div class="title"><a href="/">Volver</a><h1>Order</h1></div>';
+  const buttons = '<div><button>Approve</button><button>Save</button></div>';
+  const css = '<style>.row, .title { display: flex; align-items: center } h1 { margin: 0 } button { color: white; background: #1d4ed8 }</style>';
+  const audit = (html) => auditHtml(html, 'detail', css);
+  const beside = await audit(`<div class="row">${title}${buttons}</div>`);
+  assert.match(beside.metrics.pageHeader, /div\.row$/);
+  assert.equal(beside.metrics.headerPrimaryActions, 2);
+  const below = await audit(`<div>${title}${buttons}</div>`);
+  assert.match(below.metrics.pageHeader, /div\.title/);
+  assert.equal(below.metrics.headerPrimaryActions, 0);
+  const explicit = await audit(`<div class="row"><div data-page-header>${title}</div>${buttons}</div>`);
+  assert.equal(explicit.metrics.headerPrimaryActions, 0);
+});
+
+test('the Back link fallback keeps the height and depth limits on the header', async () => {
+  const audit = (height, wrappers) => auditHtml(
+    `<div class="row" style="display:flex;align-items:center;height:${height}px">${'<div>'.repeat(wrappers)}<div class="title"><a href="/">Back</a><h1 style="display:inline">Order</h1></div>${'</div>'.repeat(wrappers)}<button>Save</button></div>`,
+    'detail');
+  assert.match((await audit(240, 2)).metrics.pageHeader, /div\.row$/);
+  assert.match((await audit(241, 2)).metrics.pageHeader, /div\.title/);
+  assert.match((await audit(240, 3)).metrics.pageHeader, /div\.title/);
+});
+
 test('single-primary-action counts filled actions, not selected segments', async () => {
   const header = (buttons) => auditHtml(`<div><h1>Overview</h1>${buttons}</div>`, 'dashboard', '<style>.on { background: #1d4ed8; color: #fff }</style>');
   const range = '<button aria-pressed="false">Today</button><button class="on" aria-pressed="true">7 days</button>';
