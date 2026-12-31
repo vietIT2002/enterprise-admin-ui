@@ -241,8 +241,8 @@ Ví dụ:
 
 ```
 skills/enterprise-admin-ui/
-├─ SKILL.md            270 dòng: quy trình, công thức trang, trạng thái, lưu, bảng, nền tảng, Review mode
-├─ references/         19 file, chỉ nạp khi tác vụ cần
+├─ SKILL.md            276 dòng: quy trình, công thức trang, trạng thái, lưu, bảng, nền tảng, Review mode
+├─ references/         21 file, chỉ nạp khi tác vụ cần, cộng thêm mỗi locale và mỗi thư viện component một file
 ├─ scripts/scan.mjs    quét mã nguồn: chỉ ra lỗi theo file và dòng, không cần trình duyệt hay thư viện ngoài, 34 quy tắc
 ├─ scripts/audit.js    audit chạy trên trình duyệt, không cần thư viện ngoài, 27 quy tắc, điểm 0–100
 ├─ scripts/audit-cli.mjs  chạy audit từ terminal bằng Chrome hoặc Edge chạy ngầm, không cần thư viện ngoài; --states và --checks kiểm tra trạng thái và hành vi, --consistency so sánh các trang
@@ -263,12 +263,16 @@ skills/enterprise-admin-ui/
 | `icons.md` | Bộ icon của dự án, nút nào có icon, bảng hành động–icon, icon font |
 | `dashboards-charts.md` | dashboard vận hành, ô KPI, chọn loại biểu đồ |
 | `tokens.md` | áp dụng token trong shadcn, Tailwind v3/v4 hoặc CSS thuần |
-| `data-formatting.md` | số, tiền, ngày, múi giờ, giá trị trống, bộ quy ước cho mười locale |
+| `data-formatting.md` | số, tiền, ngày, múi giờ, giá trị trống |
+| `locales/` | cách viết số, tiền, ngày, số điện thoại và mã số thuế, mỗi thị trường một file |
 | `bulk-import-export.md` | chọn tất cả bản ghi khớp bộ lọc, lỗi một phần, nhập CSV, xuất dữ liệu |
 | `accessibility.md` | checklist WCAG 2.2 AA cho màn hình quản trị |
 | `anti-patterns.md` | 24 dấu hiệu "template AI", mỗi dấu hiệu kèm cách sửa và cách phát hiện |
-| `react-shadcn.md` | TanStack Table, react-hook-form + zod, trạng thái trên URL, shadcn Sidebar |
-| `component-libraries.md` | Ant Design, MUI Data Grid, Vue với Element Plus và Angular Material: các prop cho bảng, phân trang, form, trạng thái và hộp xác nhận |
+| `react-shadcn.md` | cài đặt, shadcn Sidebar, checklist |
+| `react-shadcn-list.md` | TanStack Table và Query, trạng thái trên URL |
+| `react-shadcn-forms.md` | react-hook-form + zod, cảnh báo khi rời trang, hộp xác nhận |
+| `component-libraries.md` | giữ gì và đặt gì khi dùng một thư viện component |
+| `libraries/` | các prop cho bảng, phân trang, form, trạng thái và hộp xác nhận trong Ant Design, MUI, Vue với Element Plus, Vuetify và Angular Material, mỗi thư viện một file |
 | `reports-print.md` | báo cáo (kỳ, so sánh, tổng, xuất file) và chứng từ in (hóa đơn, phiếu lương) |
 | `calendars.md` | lịch nghỉ phép, lịch ca, đặt lịch: ngày đầu tuần, thanh nhiều ngày, số người nghỉ, bàn phím |
 | `boards.md` | bảng Kanban: cột và giới hạn, chuyển thẻ không cần kéo thả, chi tiết ở bảng bên |
@@ -304,11 +308,11 @@ Các skill này dùng kết hợp được với nhau. Dùng một skill thẩm 
 
 **Skill có xung đột với design system của bạn không?** Không. Design system từ thư viện hoặc bộ kit nội bộ luôn được ưu tiên. Theme do chính dự án định nghĩa cũng được giữ, trừ các giá trị mang dấu hiệu template, như phần [Phạm vi](#phạm-vi-và-design-system-của-bạn) đã mô tả. File `DESIGN.md` trong dự án ghi lại màu nhấn, mật độ và bộ từ vựng trạng thái của bạn, và skill đọc file này trước tiên.
 
-**Skill tốn bao nhiêu token?** `SKILL.md` dài 270 dòng (khoảng 28 KB, tầm 7k token). Các file tham khảo chỉ được nạp khi tác vụ cần, ví dụ `tables.md` khi làm bảng.
+**Skill tốn bao nhiêu token?** `SKILL.md` dài 276 dòng (khoảng 28 KB, tầm 7k token). Các file tham khảo chỉ được nạp khi tác vụ cần, ví dụ `tables.md` khi làm bảng.
 
 **Skill chạy gì trên máy tôi, và dữ liệu có bị gửi ra ngoài không?** Bản thân skill là các file Markdown mà agent đọc. Audit mà skill yêu cầu agent chạy sẽ mở Chrome hoặc Edge đã cài ở chế độ chạy ngầm với một profile tạm, không tự gửi gì tới bất kỳ địa chỉ nào, và in báo cáo ra terminal. Audit chỉ bấm Xóa khi có `--disposable`, dành cho dữ liệu giả. Các template trang tải Tailwind từ CDN khi có mạng; `templates.css` đặt cạnh chúng giữ style khi không có mạng. [Audit chạy những gì trên máy bạn](docs/audit.md#what-runs-on-your-machine)
 
-**Skill có hỗ trợ tiếng Việt và các locale khác không?** Có. Việc định dạng đi qua `Intl` với locale của dự án. `data-formatting.md` có sẵn quy ước cho vi-VN, en-GB, en-IN, de-DE, fr-FR, tr-TR, pt-BR, zh-CN, ja-JP và ko-KR, gồm tiền, ngày, mã số thuế, sắp xếp và tìm kiếm. Ví dụ với vi-VN: `1.250.000 ₫`, `dd/MM/yyyy HH:mm`, và gõ "nguyen" vẫn tìm ra "Nguyễn". Chưa có locale của bạn? [Thêm một bộ quy ước](CONTRIBUTING.md#good-first-contributions) là cách bắt đầu đóng góp rất hợp.
+**Skill có hỗ trợ tiếng Việt và các locale khác không?** Có. Việc định dạng đi qua `Intl` với locale của dự án. `references/locales/` có sẵn quy ước cho vi-VN, en-GB, en-IN, de-DE, fr-FR, tr-TR, pt-BR, zh-CN, ja-JP và ko-KR, gồm tiền, ngày, mã số thuế, sắp xếp và tìm kiếm. Ví dụ với vi-VN: `1.250.000 ₫`, `dd/MM/yyyy HH:mm`, và gõ "nguyen" vẫn tìm ra "Nguyễn". Chưa có locale của bạn? [Thêm một bộ quy ước](CONTRIBUTING.md#good-first-contributions) là cách bắt đầu đóng góp rất hợp.
 
 **Trình cài đặt báo rủi ro "Medium". Vì sao?** `npx skills add` hiện đánh giá của ba công cụ quét. Với bản 0.8.0, hai công cụ đánh giá là an toàn. Snyk lưu ý rằng audit mở một trang do bạn chọn và có thể bấm Xóa trên dữ liệu giả. [Từng công cụ nói gì, và hai việc đó được giới hạn ra sao](docs/troubleshooting.md#the-installer-shows-a-medium-risk)
 
@@ -320,7 +324,7 @@ Các skill này dùng kết hợp được với nhau. Dùng một skill thẩm 
 
 Xem [CHANGELOG.md](CHANGELOG.md) để biết mỗi phiên bản thay đổi những gì.
 
-**Không dùng React thì có được không?** Được. Các quy tắc không phụ thuộc stack, còn ví dụ dùng React, Tailwind và shadcn/ui. `component-libraries.md` hướng dẫn cho Ant Design, MUI, Vue với Element Plus và Angular Material, và HTML một file dùng Tailwind CDN cũng được hỗ trợ.
+**Không dùng React thì có được không?** Được. Các quy tắc không phụ thuộc stack, còn ví dụ dùng React, Tailwind và shadcn/ui. `references/libraries/` hướng dẫn cho Ant Design, MUI, Vue với Element Plus, Vuetify và Angular Material, và HTML một file dùng Tailwind CDN cũng được hỗ trợ.
 
 ## Tài liệu
 

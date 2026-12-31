@@ -29,7 +29,7 @@ A selection has one of two scopes, and the bulk bar always says which one is act
 
 1. The first column holds the checkboxes. The header checkbox is checked, indeterminate or empty and selects the rows on this page only (`aria-label="Select all rows on this page"`). Each row checkbox is named after its record (`aria-label="Select order DH-1043"`), and its cell or label gives it a hit area of at least 24×24px [WCAG 2.5.8].
 2. Once every row on the page is selected and the results span more than one page, the bar adds a link button "Select all 1.284 matching" [NN/g]. After the click the bar reads "All 1.284 matching selected" with a "Clear selection" link.
-3. One reset rule, the same in `tables.md` and `react-shadcn.md`:
+3. One reset rule, the same in `tables.md` and `react-shadcn-list.md`:
    - A change of page, page size, sort, filter or search clears the whole selection, because each one replaces the rows on screen.
    - Unticking a row ends "all matching" and keeps the other selected rows.
    - After a bulk run in one request, the selection becomes the failed IDs that are on the current page (`selectIds`); none failed leaves it empty.

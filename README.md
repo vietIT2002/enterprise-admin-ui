@@ -241,8 +241,8 @@ Examples:
 
 ```
 skills/enterprise-admin-ui/
-├─ SKILL.md            270 lines: workflow, page recipes, states, saving, tables, foundations, Review mode
-├─ references/         19 files, loaded only when the task needs them
+├─ SKILL.md            276 lines: workflow, page recipes, states, saving, tables, foundations, Review mode
+├─ references/         21 files, loaded only when the task needs them, plus one per locale and component library
 ├─ scripts/scan.mjs    source scan: finds mistakes by file and line, no browser and no dependencies, 34 rules
 ├─ scripts/audit.js    dependency-free browser audit, 27 rules, score 0–100
 ├─ scripts/audit-cli.mjs  runs the audit from a terminal in headless Chrome or Edge, no dependencies; --states and --checks test the states and behaviour, --consistency compares pages
@@ -263,12 +263,16 @@ skills/enterprise-admin-ui/
 | `icons.md` | Icon set, which controls carry an icon, action–icon map, icon fonts |
 | `dashboards-charts.md` | operational dashboards, KPI tiles, chart choice |
 | `tokens.md` | applying tokens in shadcn, Tailwind v3/v4 or plain CSS |
-| `data-formatting.md` | numbers, money, dates, time zones, empty values, profiles for ten locales |
+| `data-formatting.md` | numbers, money, dates, time zones, empty values |
+| `locales/` | number, money, date, phone and tax number formats, one file per market |
 | `bulk-import-export.md` | select all matching, partial failures, CSV import, export |
 | `accessibility.md` | WCAG 2.2 AA checklist for admin screens |
 | `anti-patterns.md` | 24 "AI template" tells, each with its fix and a way to detect it |
-| `react-shadcn.md` | TanStack Table, react-hook-form + zod, URL state, shadcn Sidebar |
-| `component-libraries.md` | Ant Design, MUI Data Grid, Vue with Element Plus, Vuetify and Angular Material settings for tables, pagination, forms, states and confirmations |
+| `react-shadcn.md` | setup, shadcn Sidebar, checklist |
+| `react-shadcn-list.md` | TanStack Table and Query, URL state |
+| `react-shadcn-forms.md` | react-hook-form + zod, leave guard, confirmations |
+| `component-libraries.md` | what to keep and what to set in a component library |
+| `libraries/` | the props for tables, pagination, forms, states and confirmations in Ant Design, MUI, Vue with Element Plus, Vuetify and Angular Material, one file each |
 | `reports-print.md` | reports (periods, comparisons, totals, export) and printable documents (invoices, payslips) |
 | `calendars.md` | leave, shift and booking calendars: week start, multi-day bars, coverage, keyboard grid |
 | `boards.md` | Kanban boards: columns and limits, moving cards without dragging, side-panel details |
@@ -304,11 +308,11 @@ The skills work together. Use an aesthetics skill for the marketing site and thi
 
 **Will it fight my design system?** No. A design system from a library or an internal kit always wins. A theme your project defines itself is kept too, apart from its template-tell values, as [Scope](#scope-and-your-design-system) describes. A `DESIGN.md` in the project records your accent, density and status vocabulary, and the skill reads it first.
 
-**How many tokens does it cost?** `SKILL.md` is 270 lines (about 28 KB, roughly 7k tokens). References load only when the task needs them, for example `tables.md` for a table.
+**How many tokens does it cost?** `SKILL.md` is 276 lines (about 28 KB, roughly 7k tokens). References load only when the task needs them, for example `tables.md` for a table.
 
 **What does it run on my machine, and does any data leave it?** The skill is Markdown that your agent reads. The audit it asks the agent to run starts your installed Chrome or Edge in headless mode with a throwaway profile, sends nothing to any address of its own, and prints its report in the terminal. It clicks Delete only with `--disposable`, for mock data. The page templates load Tailwind from its CDN when online; `templates.css` beside them styles them without it. [What runs on your machine](docs/audit.md#what-runs-on-your-machine)
 
-**Does it handle my language and formats?** Formatting goes through `Intl` with the project locale. `data-formatting.md` has profiles for vi-VN, en-GB, en-IN, de-DE, fr-FR, tr-TR, pt-BR, zh-CN, ja-JP and ko-KR, with money, dates, tax numbers, sorting and search. For example vi-VN: `1.250.000 ₫`, `dd/MM/yyyy HH:mm`, and a search that finds "Nguyễn" when somebody types "nguyen". Yours is missing? [Adding one](CONTRIBUTING.md#good-first-contributions) is a good first contribution.
+**Does it handle my language and formats?** Formatting goes through `Intl` with the project locale. `references/locales/` has profiles for vi-VN, en-GB, en-IN, de-DE, fr-FR, tr-TR, pt-BR, zh-CN, ja-JP and ko-KR, with money, dates, tax numbers, sorting and search. For example vi-VN: `1.250.000 ₫`, `dd/MM/yyyy HH:mm`, and a search that finds "Nguyễn" when somebody types "nguyen". Yours is missing? [Adding one](CONTRIBUTING.md#good-first-contributions) is a good first contribution.
 
 **The installer shows a "Medium" risk. Why?** `npx skills add` shows what three scanners think. For version 0.8.0, two say safe. Snyk notes that the audit opens a page you choose and can click Delete on mock data. [What each scanner says, and what limits those two things](docs/troubleshooting.md#the-installer-shows-a-medium-risk)
 
@@ -320,7 +324,7 @@ The skills work together. Use an aesthetics skill for the marketing site and thi
 
 See [CHANGELOG.md](CHANGELOG.md) for what changed in each version.
 
-**Does it work without React?** Yes. The rules are stack-neutral, and the examples use React, Tailwind and shadcn/ui. `component-libraries.md` covers Ant Design, MUI, Vue with Element Plus, Vuetify and Angular Material, and single-file HTML with the Tailwind CDN is covered too.
+**Does it work without React?** Yes. The rules are stack-neutral, and the examples use React, Tailwind and shadcn/ui. `references/libraries/` covers Ant Design, MUI, Vue with Element Plus, Vuetify and Angular Material, and single-file HTML with the Tailwind CDN is covered too.
 
 ## Documentation
 

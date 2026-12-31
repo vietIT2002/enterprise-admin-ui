@@ -241,8 +241,8 @@ agy plugin install https://github.com/vietIT2002/enterprise-admin-ui
 
 ```
 skills/enterprise-admin-ui/
-├─ SKILL.md            270 行：工作流程、页面规范做法、状态、保存、表格、基础规范、审查模式
-├─ references/         19 个文件，仅在任务需要时加载
+├─ SKILL.md            276 行：工作流程、页面规范做法、状态、保存、表格、基础规范、审查模式
+├─ references/         21 个文件，仅在任务需要时加载；另外每个 locale 和每个组件库各一个文件
 ├─ scripts/scan.mjs    源码扫描：按文件和行号指出问题，无需浏览器和依赖，34 条规则
 ├─ scripts/audit.js    无依赖的浏览器审计脚本，27 条规则，评分 0–100
 ├─ scripts/audit-cli.mjs  在终端中用无头 Chrome 或 Edge 运行审计，无需依赖；--states 和 --checks 检查状态与行为，--consistency 比较多个页面
@@ -263,12 +263,16 @@ skills/enterprise-admin-ui/
 | `icons.md` | 项目图标集、哪些控件带图标、操作与图标对照表、图标字体 |
 | `dashboards-charts.md` | 运营仪表盘、KPI 卡片、图表选型 |
 | `tokens.md` | 在 shadcn、Tailwind v3/v4 或纯 CSS 中应用 token |
-| `data-formatting.md` | 数字、金额、日期、时区、空值，以及十个 locale 的配置 |
+| `data-formatting.md` | 数字、金额、日期、时区、空值 |
+| `locales/` | 数字、金额、日期、电话和税号的格式，每个市场一个文件 |
 | `bulk-import-export.md` | 全选所有匹配项、部分失败、CSV 导入、导出 |
 | `accessibility.md` | 面向管理后台界面的 WCAG 2.2 AA 检查清单 |
 | `anti-patterns.md` | 24 个“AI 模板”痕迹，每个都附带修复方法和检测方式 |
-| `react-shadcn.md` | TanStack Table、react-hook-form + zod、URL 状态、shadcn Sidebar |
-| `component-libraries.md` | Ant Design、MUI Data Grid、使用 Element Plus 的 Vue 以及 Angular Material：表格、分页、表单、状态和确认对话框对应的属性 |
+| `react-shadcn.md` | 安装配置、shadcn Sidebar、检查清单 |
+| `react-shadcn-list.md` | TanStack Table 与 Query、URL 状态 |
+| `react-shadcn-forms.md` | react-hook-form + zod、离开页面提醒、确认对话框 |
+| `component-libraries.md` | 使用组件库时保留什么、设置什么 |
+| `libraries/` | Ant Design、MUI、使用 Element Plus 的 Vue、Vuetify 以及 Angular Material 中表格、分页、表单、状态和确认对话框对应的属性，每个库一个文件 |
 | `reports-print.md` | 报表（期间、对比、合计、导出）与可打印单据（发票、工资单） |
 | `calendars.md` | 请假、排班与预约日历：周起始日、跨天条、在岗人数、键盘网格 |
 | `boards.md` | 看板：列与上限、无需拖拽即可移动卡片、侧边详情面板 |
@@ -304,11 +308,11 @@ skills/enterprise-admin-ui/
 
 **它会和我的设计系统冲突吗？** 不会。来自组件库或内部套件的设计系统始终优先。项目自行定义的主题同样会保留，只有其中的模板痕迹取值例外，详见[适用范围](#适用范围与你的设计系统)。项目中的 `DESIGN.md` 记录了你的强调色、密度和状态用语，技能会首先读取它。
 
-**会消耗多少 token？** `SKILL.md` 共 270 行（约 28 KB，大约 7k token）。参考文档只在任务需要时加载，例如做表格时才加载 `tables.md`。
+**会消耗多少 token？** `SKILL.md` 共 276 行（约 28 KB，大约 7k token）。参考文档只在任务需要时加载，例如做表格时才加载 `tables.md`。
 
 **它会在我的机器上运行什么？数据会离开我的机器吗？** 技能本身是供 Agent 阅读的 Markdown。它让 Agent 运行的审计会以无头模式启动你已安装的 Chrome 或 Edge，使用一次性的临时配置文件，自身不向任何地址发送数据，并把报告打印在终端里。只有加上 `--disposable`（用于模拟数据）时，它才会点击“删除”。页面模板在联网时从 CDN 加载 Tailwind；旁边的 `templates.css` 让它们离线也有样式。[它在你的机器上运行什么](docs/audit.md#what-runs-on-your-machine)
 
-**支持中文和其他语言与地区吗？** 支持。格式化统一通过 `Intl` 并使用项目的 locale。`data-formatting.md` 中有 zh-CN、vi-VN、en-GB、en-IN、de-DE、fr-FR、tr-TR、pt-BR、ja-JP 和 ko-KR 的配置，涵盖金额、日期、税号、排序和搜索。以 zh-CN 为例：图表坐标轴使用万和亿，搜索支持拼音。没有你需要的 locale？[添加一套配置](CONTRIBUTING.md#good-first-contributions)是很好的首次贡献。
+**支持中文和其他语言与地区吗？** 支持。格式化统一通过 `Intl` 并使用项目的 locale。`references/locales/` 中有 zh-CN、vi-VN、en-GB、en-IN、de-DE、fr-FR、tr-TR、pt-BR、ja-JP 和 ko-KR 的配置，涵盖金额、日期、税号、排序和搜索。以 zh-CN 为例：图表坐标轴使用万和亿，搜索支持拼音。没有你需要的 locale？[添加一套配置](CONTRIBUTING.md#good-first-contributions)是很好的首次贡献。
 
 **安装程序显示 “Medium” 风险，为什么？** `npx skills add` 会显示三个扫描工具的评估。对 0.8.0 版本，其中两个认为安全。Snyk 提醒：审计会打开你指定的页面，并且可以在模拟数据上点击“删除”。[各扫描工具的结论，以及这两点受到的限制](docs/troubleshooting.md#the-installer-shows-a-medium-risk)
 
@@ -320,7 +324,7 @@ skills/enterprise-admin-ui/
 
 每个版本的变化详见 [CHANGELOG.md](CHANGELOG.md)。
 
-**不用 React 也能用吗？** 可以。规则本身与技术栈无关，示例使用的是 React、Tailwind 和 shadcn/ui。`component-libraries.md` 介绍了 Ant Design、MUI、使用 Element Plus 的 Vue 以及 Angular Material，使用 Tailwind CDN 的单文件 HTML 同样适用。
+**不用 React 也能用吗？** 可以。规则本身与技术栈无关，示例使用的是 React、Tailwind 和 shadcn/ui。`references/libraries/` 介绍了 Ant Design、MUI、使用 Element Plus 的 Vue、Vuetify 以及 Angular Material，使用 Tailwind CDN 的单文件 HTML 同样适用。
 
 ## 文档
 

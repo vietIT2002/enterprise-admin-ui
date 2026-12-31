@@ -2,7 +2,7 @@
 // block contains, compiles it and gives its imports small stand-ins, so a renamed or removed block fails its test.
 import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { inflateSync } from 'node:zlib';
@@ -19,6 +19,7 @@ require('../skills/enterprise-admin-ui/scripts/audit.js');
 const { contrastRatio, parseCssColor } = globalThis.enterpriseAdminAudit._internals;
 
 const read = (path) => readFileSync(join(ROOT, 'skills/enterprise-admin-ui', path), 'utf8').replace(/\r\n/g, '\n');
+const LOCALES = readdirSync(join(ROOT, 'skills/enterprise-admin-ui/references/locales')).map((f) => f.replace('.md', ''));
 
 // The one code block of references/<file> that contains `marker`.
 function block(file, marker) {
@@ -157,7 +158,7 @@ test('Print: DRAFT and CANCELLED are on every page, and the page breaks match th
   await page.close();
 });
 
-// ------------------------------------------------------------------ permissions-audit.md and react-shadcn.md: statuses
+// ------------------------------------------------------------------ permissions-audit.md and react-shadcn-list.md: statuses
 
 const statusBadge = () => run(block('permissions-audit.md', 'export function StatusBadge'), { 'lucide-react': ui, '@/lib/utils': { cn } });
 
@@ -170,7 +171,7 @@ test('StatusBadge: a status that is not in the map shows its text in the neutral
 });
 
 test('Order columns: an unknown status renders, and Cancelled is danger as in DESIGN.template.md', () => {
-  const { orderColumns } = run(block('react-shadcn.md', 'export const orderColumns'), {
+  const { orderColumns } = run(block('react-shadcn-list.md', 'export const orderColumns'), {
     'react-router': ui, 'lucide-react': ui, '@/components/ui/button': ui, '@/components/ui/checkbox': ui, '@/components/ui/dropdown-menu': ui,
     '@/components/empty-value': ui, '@/components/status-badge': statusBadge(), '@/lib/format': format,
   });
@@ -389,15 +390,15 @@ test('KpiTile: a dash when there is nothing to compare with, and its own error w
   assert.equal(retried, 1);
 });
 
-// ------------------------------------------------------------------ react-shadcn.md and filters-search.md: page and size
+// ------------------------------------------------------------------ react-shadcn-list.md and filters-search.md: page and size
 
 const urls = [['', 1, 50], ['page=3&size=25', 3, 25], ['page=0', 1, 50], ['page=-3', 1, 50], ['page=2.5', 1, 50], ['page=abc&size=x', 1, 50], ['page=2&size=30', 2, 50]];
 
-// The list of react-shadcn.md over a query string, with stand-ins that behave like nuqs 2 and TanStack Query.
+// The list of react-shadcn-list.md over a query string, with stand-ins that behave like nuqs 2 and TanStack Query.
 function reactList(search) {
   const query = Object.fromEntries(new URLSearchParams(search)), { show, react } = useReact();
   const parser = (p) => ({ ...p, withDefault: (value) => ({ ...p, value }) });
-  const params = run(block('react-shadcn.md', 'export const orderParams'), {
+  const params = run(block('react-shadcn-list.md', 'export const orderParams'), {
     react,
     nuqs: {
       createParser: parser,
@@ -410,12 +411,12 @@ function reactList(search) {
       ],
     },
   });
-  const { OrdersPagination } = run(block('react-shadcn.md', 'export function OrdersPagination'), {
+  const { OrdersPagination } = run(block('react-shadcn-list.md', 'export function OrdersPagination'), {
     react, '@tanstack/react-table': ui, 'lucide-react': ui, '@/components/ui/button': ui, '@/components/ui/dropdown-menu': ui, '@/components/ui/select': ui,
     '@/components/ui/table': ui, '@/lib/utils': { cn }, '@/lib/format': format, './columns': {}, './order-params': params,
   });
   let answer;
-  const { OrdersList } = run(block('react-shadcn.md', 'export function OrdersList'), {
+  const { OrdersList } = run(block('react-shadcn-list.md', 'export function OrdersList'), {
     '@tanstack/react-query': { keepPreviousData: null, useQuery: () => answer }, 'lucide-react': ui, '@/components/ui/button': ui, '@/components/ui/table': ui,
     '@/components/data-states': ui, '@/lib/format': format, './order-params': params, './api': {},
     './orders-table': { OrdersPagination, OrdersTable: ({ stateBody, children }) => [stateBody ? stateBody(6) : h('Rows'), children] },
@@ -462,7 +463,7 @@ test('useListParams: page 0, -3, 2.5 and abc are page 1', () => {
   }
 });
 
-// ------------------------------------------------------------------ component-libraries.md: the Vue list
+// ------------------------------------------------------------------ libraries/element-plus.md: the Vue list
 
 // Enough of Vue and vue-router for the script: a navigation changes route.query and runs the watchers.
 function vueList(url) {
@@ -473,7 +474,7 @@ function vueList(url) {
     route.query = JSON.parse(JSON.stringify(query));
     watchers.forEach((load) => load());
   };
-  const code = block('component-libraries.md', '@element-plus/icons-vue').match(/<script setup lang="ts">\n([\s\S]*?)<\/script>/)[1];
+  const code = block('libraries/element-plus.md', "import { fetchOrders, type Order } from './api'").match(/<script setup lang="ts">\n([\s\S]*?)<\/script>/)[1];
   const list = run(code, {
     vue: {
       ref: (value) => ({ value }),
@@ -538,7 +539,7 @@ test('Vue list: the page and size in the URL are corrected, and the range descri
   assert.equal(list.range.value, '51–100 of 100');
 });
 
-// ------------------------------------------------------------------ component-libraries.md: the Vuetify list
+// ------------------------------------------------------------------ libraries/vuetify.md
 
 function vuetifyList(url = '') {
   const requests = [];
@@ -548,7 +549,7 @@ function vuetifyList(url = '') {
     route.query = JSON.parse(JSON.stringify(query));
     watchers.forEach((load) => load());
   };
-  const example = block('component-libraries.md', '<v-data-table-server');
+  const example = block('libraries/vuetify.md', '<v-data-table-server');
   const code = example.match(/<script setup lang="ts">\n([\s\S]*?)<\/script>/)[1];
   const list = run(code, {
     vue: {
@@ -626,7 +627,7 @@ test('Vuetify list: sorting is sent to the API and starts again at page 1', () =
   assert.deepEqual(vuetifyList('sort=unknown&order=desc').requests[0].params.sortBy, []);
 });
 
-// ------------------------------------------------------------------ navigation-layout.md, react-shadcn.md, reports-print.md
+// ------------------------------------------------------------------ navigation-layout.md, react-shadcn-forms.md, reports-print.md
 
 // AppShell on a screen of this width. `show()` gives its elements; the sheet stands in for shadcn's and holds its content only while it is open.
 function appShell(width) {
@@ -718,10 +719,10 @@ function showForm(file, name, form) {
   });
   return render(h(example[name], { invoice: 'INV-1043' }));
 }
-const FORMS = [['forms.md', 'CustomerForm'], ['react-shadcn.md', 'InvoiceForm']];
+const FORMS = [['forms.md', 'CustomerForm'], ['react-shadcn-forms.md', 'InvoiceForm']];
 
 test('InvoiceForm: the e-mail field opens the e-mail keyboard', () => {
-  const inputs = all(showForm('react-shadcn.md', 'InvoiceForm', { formState: { errors: {} } }), (n) => n.type === 'Input');
+  const inputs = all(showForm('react-shadcn-forms.md', 'InvoiceForm', { formState: { errors: {} } }), (n) => n.type === 'Input');
   assert.deepEqual(inputs.map((n) => [n.props.name, n.props.type]), [['customer', 'text'], ['email', 'email'], ['taxCode', 'text']]);
 });
 
@@ -755,7 +756,7 @@ test('Reports: no pie or donut, and the minus sign is the one that the formatter
   const printed = format.formatNumber(-0.031, 'en-US', { style: 'percent', maximumFractionDigits: 1 });
   assert.equal(printed, '-3.1%');
   assert.ok(guide.includes(`"${printed} vs Oct 2025"`));
-  for (const file of ['reports-print.md', 'tables.md', 'data-formatting.md']) assert.doesNotMatch(read(`references/${file}`), /\u2212\d/, `${file}: U+2212 before a digit`);
+  for (const file of ['reports-print.md', 'tables.md', 'data-formatting.md', ...LOCALES.map((locale) => `locales/${locale}.md`)]) assert.doesNotMatch(read(`references/${file}`), /\u2212\d/, `${file}: U+2212 before a digit`);
 });
 
 test('parseNumber: reads what people type in their locale, and never turns "1,000" into 1', () => {
@@ -768,7 +769,7 @@ test('parseNumber: reads what people type in their locale, and never turns "1,00
   ];
   for (const [text, locale, decimals, expected] of cases) assert.equal(format.parseNumber(text, locale, decimals), expected, `"${text}" in ${locale} with ${decimals} decimals`);
   // What the formatters print is read back as the same number, in every locale of the profiles.
-  for (const [, locale] of read('references/data-formatting.md').matchAll(/^## ([a-z]{2}-[A-Z]{2}) profile/gm)) {
+  for (const locale of LOCALES) {
     for (const value of [0, 7, 1000, -1250, 1234567.25]) assert.equal(format.parseNumber(format.formatNumber(value, locale), locale, 2), value, `${value} in ${locale}`);
   }
 });
