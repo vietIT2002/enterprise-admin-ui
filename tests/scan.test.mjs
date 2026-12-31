@@ -122,6 +122,8 @@ const CASES = {
       ['a.tsx', '<div onClick={() => open(order)}>Order DH-1043</div>'],
       ['a.tsx', '<TableRow onClick={() => router.push(url)}><TableCell>DH-1043</TableCell></TableRow>'],
       ['a.vue', '<template><span @click="toggle">More</span></template>'],
+      ['a.html', '<div @click.stop="toggle()">Menu</div>'],
+      ['a.html', '<div @click.prevent="toggle()">Menu</div>'],
       ['a.component.html', '<li (click)="select(item)">Item</li>'],
     ],
     good: [
@@ -130,6 +132,11 @@ const CASES = {
       ['a.tsx', '<div onClick={(e) => e.stopPropagation()}>Menu</div>'],
       ['a.tsx', '<div className="fixed inset-0 bg-black/50" onClick={close} />'],
       ['a.tsx', '<button onClick={open}>Open</button>'],
+      ['a.html', '<div @click.outside="toggle()">Menu</div>'],
+      ['a.html', '<div @click.away="toggle()">Menu</div>'],
+      ['a.html', '<div @click.window="toggle()">Menu</div>'],
+      ['a.html', '<div @click.document="toggle()">Menu</div>'],
+      ['a.html', '<div @click.stop.outside.once="toggle()">Menu</div>'],
       ['a.vue', '<template><div @click.stop>Menu</div></template>'],
     ],
   },
@@ -353,6 +360,34 @@ test('hidden is safe where the project says so: Tailwind 4, or a reset in its CS
   assert.deepEqual(rules([cdn], { packageJson: { devDependencies: { tailwindcss: '^4.3.5' } } }), ['hidden-overridden'], 'the CDN script is Tailwind 3');
 });
 
+test('template comments hide markup and keep line numbers and ignore reasons', () => {
+  const comments = [
+    ['blade.php', '{{--', '--}}'], ['hbs', '{{!--', '--}}'], ['handlebars', '{{!', '}}'],
+    ['twig', '{#', '#}'], ['njk', '{#', '#}'], ['cshtml', '@*', '*@'], ['razor', '@*', '*@'],
+    ['erb', '<%#', '%>'], ['ejs', '<%#', '%>'], ['liquid', '{% comment %}', '{% endcomment %}'],
+  ];
+  for (const [ext, open, close] of comments) {
+    const text = [
+      `${open} <img src="old.png">`, `<div onclick="go()">Open</div> ${close}`,
+      '<img src="live.png">', `${open} eaui-ignore img-alt: decorative ${close}`, '<img src="border.png">',
+    ].join('\r\n');
+    const findings = run(`orders.${ext}`, text);
+    assert.deepEqual(findings.map((f) => [f.rule, f.line, f.ignored]), [
+      ['img-alt', 3, null], ['img-alt', 5, 'decorative'],
+    ], ext);
+  }
+});
+
+test('template delimiters in an HTML ignore reason are kept', () => {
+  const result = run('orders.html', '<!-- eaui-ignore img-alt: label comes from {{ name }} above -->\n<img src="icon.png">');
+  assert.equal(result[0].ignored, 'label comes from {{ name }} above');
+});
+
+test('Svelte control flow is not a Twig comment', () => {
+  const text = '{#if show}{#each rows as row}<img src="icon.png">{/each}{/if}{#if more}#}{/if}';
+  assert.deepEqual(rulesIn('orders.svelte', text), ['img-alt']);
+});
+
 test('eaui-ignore: with a reason it covers its line, the next line or the file; the reason is kept', () => {
   const next = run('a.tsx', '{/* eaui-ignore img-alt: decorative, the name is beside it */}\n<img src="a.png" />\n<img src="b.png" />');
   assert.deepEqual(next.map((f) => [f.line, f.ignored]), [[2, 'decorative, the name is beside it'], [3, null]]);
@@ -375,11 +410,15 @@ const project = (files) => {
 
 test('files: dependencies, build output, tests and minified files are left out of a folder; a named file is read', () => {
   const bad = '<img src="x">';
-  const dir = project({ 'src/a.html': bad, 'src/node_modules/p/b.html': bad, 'src/dist/c.html': bad, 'src/d.test.tsx': bad, 'src/.next/e.html': bad, 'src/f.min.css': '', 'src/marketing/g.html': bad, 'src/notes.md': bad });
+  const dir = project({ 'src/a.html': bad, 'src/node_modules/p/b.html': bad, 'src/dist/c.html': bad, 'src/d.test.tsx': bad, 'src/.next/e.html': bad, 'src/f.min.css': '', 'src/marketing/g.html': bad, 'src/notes.md': bad,
+    'src/tests/Feature/OrderCardTest.php': bad, 'src/test/view.html': bad, 'src/spec/card.html': bad });
   try {
     const names = (targets, options) => collectFiles(targets, { cwd: dir, ...options }).files.map((f) => f.slice(dir.length + 1).replace(/\\/g, '/'));
     assert.deepEqual(names(['src']), ['src/a.html', 'src/marketing/g.html']);
     assert.deepEqual(names(['src'], { exclude: ['marketing'] }), ['src/a.html']);
+    assert.deepEqual(names(['src/tests']), ['src/tests/Feature/OrderCardTest.php']);
+    assert.deepEqual(names(['src/test']), ['src/test/view.html']);
+    assert.deepEqual(names(['src/spec']), ['src/spec/card.html']);
     assert.deepEqual(names(['src/d.test.tsx']), ['src/d.test.tsx']);
     assert.throws(() => names(['src/notes.md']), /Not a source file the scan reads: src\/notes\.md/);
     assert.throws(() => names(['nowhere']), /Not found: nowhere/);

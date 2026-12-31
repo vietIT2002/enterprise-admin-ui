@@ -46,7 +46,7 @@ They answer different questions, so use both.
 node <skill folder>/scripts/scan.mjs src
 ```
 
-`<skill folder>` is where the skill is installed, such as `.claude/skills/enterprise-admin-ui`. Give it folders or files. Folders such as `node_modules`, `dist` and `.next`, minified files, tests and stories are left out.
+`<skill folder>` is where the skill is installed, such as `.claude/skills/enterprise-admin-ui`. Give it folders or files. A folder scan skips `node_modules`, `dist`, `.next`, `test`, `tests` and `spec`, along with minified files, test files and stories. You can still name a folder directly, for example `node <skill folder>/scripts/scan.mjs tests`.
 
 | Option | What it does |
 |---|---|
@@ -84,6 +84,8 @@ To see the findings in GitHub code scanning, upload the SARIF file:
 ```
 
 ## Keep a finding on purpose
+
+The scanner skips markup inside Blade, Handlebars, Twig, Nunjucks, Razor, ERB, EJS and Liquid comments. You can put an `eaui-ignore` directive in a template comment above live markup.
 
 Say why, on the same line or the line above. A comment without a reason is itself reported.
 
