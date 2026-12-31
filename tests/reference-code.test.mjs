@@ -578,6 +578,13 @@ test('Vuetify list: an invalid page in the URL is page 1', () => {
   assert.equal(vuetifyList('page=3').requests[0].params.page, 3);
 });
 
+test('Vuetify list: a page size that the pager does not offer is 25', () => {
+  assert.equal(vuetifyList('size=50').requests[0].params.size, 50);
+  for (const bad of ['abc', '-1', '0', '7', '']) {
+    assert.equal(vuetifyList('size=' + bad).requests[0].params.size, 25, bad);
+  }
+});
+
 test('Vuetify list: a late answer never replaces the newer page', async () => {
   const list = vuetifyList('page=3');
   list.requests[0].resolve({ rows: orders(51, 25), total: 100 });

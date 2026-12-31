@@ -20,7 +20,7 @@ const props = defineProps<{ locale: string }>()
 const emit = defineEmits<{ create: [] }>()
 const route = useRoute(), router = useRouter(), q = (k: string) => route.query[k]
 const page = computed(() => (/^[1-9]\d*$/.test(String(q('page'))) ? Number(q('page')) : 1)) // 0, -3, 2.5 and abc are page 1
-const size = computed(() => Number(q('size') ?? 25))
+const sizes = [25, 50, 100], size = computed(() => sizes.find((s) => String(s) === q('size')) ?? 25)
 const filtered = computed(() => !!q('q') || !!q('status'))
 const go = (patch: Record<string, unknown>, push = false) =>
   router[push ? 'push' : 'replace']({ query: { ...route.query, ...patch } })
@@ -74,7 +74,7 @@ function onOptions(opts: { page: number; itemsPerPage: number; sortBy: SortItem[
     :items-length="total"
     :page="page"
     :items-per-page="size"
-    :items-per-page-options="[25, 50, 100]"
+    :items-per-page-options="sizes"
     :sort-by="sortBy"
     :loading="loading || refetching"
     :hide-default-footer="total === 0"
