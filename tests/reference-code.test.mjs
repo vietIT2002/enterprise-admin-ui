@@ -16,7 +16,7 @@ const postcss = fromTailwind('postcss');
 const tailwindcss = require('tailwindcss');
 const resolveConfig = require('tailwindcss/resolveConfig');
 require('../skills/enterprise-admin-ui/scripts/audit.js');
-const { contrastRatio, parseCssColor } = globalThis.enterpriseAdminAudit._internals;
+const { blend, contrastRatio, parseCssColor } = globalThis.enterpriseAdminAudit._internals;
 
 const read = (path) => readFileSync(join(ROOT, 'skills/enterprise-admin-ui', path), 'utf8').replace(/\r\n/g, '\n');
 const LOCALES = readdirSync(join(ROOT, 'skills/enterprise-admin-ui/references/locales')).map((f) => f.replace('.md', ''));
@@ -461,6 +461,25 @@ test('useListParams: page 0, -3, 2.5 and abc are page 1', () => {
     });
     assert.equal(useListParams().page, page, search);
   }
+});
+
+// ------------------------------------------------------------------ libraries/ant-design.md: the theme
+
+test('Ant Design theme: muted text and placeholders are readable in the light and the dark theme', async () => {
+  const { Providers } = run(block('libraries/ant-design.md', 'export const Providers'), { antd: ui, 'antd/locale/vi_VN': {}, dayjs: { locale() {} }, 'dayjs/locale/vi': {} });
+  const [{ props: { theme: { token } } }] = render(h(Providers, {}, 'Orders'));
+  const page = await browser.newPage();
+  // What antd 6.7 puts on the page in each theme: its second text colour and its card colour.
+  for (const [name, second, card] of [['light', 'rgba(0, 0, 0, 0.65)', '#ffffff'], ['dark', 'rgba(255, 255, 255, 0.65)', '#141414']]) {
+    for (const role of ['colorTextTertiary', 'colorTextPlaceholder']) {
+      assert.ok(token[role], `the theme leaves ${role} at Ant's pale default`);
+      await page.setContent(`<body style="--ant-color-text-secondary: ${second}"><p style="color: ${token[role]}">Orders</p>`);
+      const color = await page.evaluate(() => getComputedStyle(document.querySelector('p')).color);
+      const ratio = contrastRatio(blend(parseCssColor(color), parseCssColor(card)), parseCssColor(card));
+      assert.ok(ratio >= 4.5, `${role} in the ${name} theme: ${ratio.toFixed(1)}:1`);
+    }
+  }
+  await page.close();
 });
 
 // ------------------------------------------------------------------ libraries/element-plus.md: the Vue list

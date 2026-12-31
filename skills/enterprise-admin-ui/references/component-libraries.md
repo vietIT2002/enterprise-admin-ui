@@ -16,7 +16,7 @@ Read this when the screens are built with Ant Design (antd 6), MUI (Material UI 
 
 | Default | Rule | Set |
 |---|---|---|
-| Ant `Table` `size="large"`: 55px rows | Rows 32–48px, 40px by default | `size="small"`: 39px |
+| Ant `Table` `size="large"`: 55px rows | Rows 32–48px, 40px by default | `size="small"`: 39px; with inputs in the rows also 4px cells: 41px |
 | MUI `Table`: 53px rows; Data Grid: 52px | The same | `<Table size="small">`: 33px; Data Grid `rowHeight={40} columnHeaderHeight={40}` |
 | Vuetify `v-data-table-server` at default density: 52px rows | The same | `density="compact"` (36px) or `density="comfortable"` (44px) |
 | Angular Material 3 `mat-table` at default density: 52px rows | The same | `mat.table-overrides((row-item-container-height: 40px))` in the shared table theme |
@@ -30,8 +30,9 @@ Read this when the screens are built with Ant Design (antd 6), MUI (Material UI 
 | Angular Material `mat-label` floats inside the form field | Labels above fields | Use an external `<label for="…">` in new forms. Keep the floating label where it is the established style |
 | Confirm dialogs focus OK (Ant, Element Plus) | Focus never starts on the destructive button | Ant `focusable: { autoFocusButton: 'cancel' }`; Element Plus `autofocus: false` |
 
-- The audit flags two theme defaults. Name them in the reply and change them only in the theme, once:
+- The audit flags three theme defaults. Name them in the reply and change them only in the theme, once:
   - White text on the default primary: Ant `#1677ff` gives 4.1:1 and Element Plus `#409eff` 2.8:1, under the 4.5:1 that 14px button text needs (audit `text-contrast`); MUI `#1976d2` passes at 4.6:1. Offer `#1d4ed8` (6.7:1) unless DESIGN.md or the user names a brand colour.
+  - Ant's muted text (breadcrumb links, secondary text, help text) is 3.3:1 and its placeholders are 1.8:1. Offer the two tokens under Theme in `ant-design.md`: they bring both to 7:1 in light and 8:1 in dark.
   - MUI buttons are ALL CAPS (`typography.button.textTransform: 'uppercase'`; audit `uppercase-text`). A new theme sets `'none'`; an existing app keeps it until the user agrees.
 
 ## Checklist
@@ -43,4 +44,4 @@ Read this when the screens are built with Ant Design (antd 6), MUI (Material UI 
 - [ ] First-use, no-results, loading and error states render inside the table under its header; a refetch keeps the old rows on screen [SKILL.md States]
 - [ ] Labels sit above fields; fields validate on blur; submit focuses the first invalid field; input is kept when saving fails [SKILL.md Saving]
 - [ ] Destructive confirmations name the record and the impact, never start with focus on the destructive button, and stay open until the request settles [feedback-states.md]
-- [ ] The reply names a default primary that fails 4.5:1 under white text and offers `#1d4ed8` [SKILL.md Foundations]
+- [ ] The reply names a default primary that fails 4.5:1 under white text and offers `#1d4ed8`; in an Ant app that keeps its theme, it also names the pale muted text and offers the two tokens [SKILL.md Foundations]
