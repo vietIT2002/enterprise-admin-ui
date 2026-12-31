@@ -343,6 +343,38 @@ test('markup: nested attributes, expressions, comments and generics are read as 
   assert.deepEqual(names('<a href="https://example.com/x">Site</a>', true), ['a']);
 });
 
+test('Angular: an inline template gets the findings of the same markup in an HTML file', () => {
+  const markup = [
+    '<img src="logo.png">',
+    '<img [src]="company.logo">',
+    '<div class="card" (click)="open(order)">Order {{ order.code }}</div>',
+    '<button (click)="remove(order)"><i class="pi pi-trash"></i></button>',
+    '<button><i class="pi pi-trash"></i></button>',
+    '<input type="text" [(ngModel)]="query" placeholder="Search orders">',
+    '<input type="text" placeholder="Search orders">',
+  ].join('\n');
+  const component = (template) => `@Component({\n  template: \`\n${template}\n  \`,\n})\nexport class OrdersComponent {}`;
+  const found = (path, text, offset = 0) => run(path, text).map((f) => [f.line - offset, f.rule]).sort((a, b) => a[0] - b[0]);
+  const html = found('orders.component.html', markup);
+  assert.deepEqual(html.map(([line]) => line), [1, 2, 3, 4, 5, 6, 7]);
+  assert.deepEqual(found('orders.component.ts', component(markup), 2), html);
+
+  assert.deepEqual(found('orders.component.ts', component('<img [src]="logo" [alt]="name">')), []);
+  const names = (text) => parseMarkup(text, { js: true }).elements.map((e) => e.attrs.map((a) => a.name));
+  const bindings = ['[attr.aria-label]', '[class.w-1/2]', '[style.width.%]', '(keydown.enter)', '(@slide.done)', '*ngFor', '#row'];
+  assert.deepEqual(names(component(`<li ${bindings.map((name) => `${name}="x"`).join(' ')}></li><li #last *cdkPortal></li>`)), [bindings, ['#last', '*cdkPortal']]);
+});
+
+test('Angular: brackets in TypeScript open no tag', () => {
+  for (const code of [
+    'const [rows, setRows] = useState<Order[]>([]);',
+    'orders = signal<Order[]>([]); byId = new Map<string, [number, Order]>();',
+    'const first = <T>(rows: T[]) => rows[0]; const pick = <T extends object>(row: T, key: keyof T) => row[key];',
+    'const late = days <limit [0] > 3; const due = days <limit (order) > 3;',
+    'class Store<T> { #rows: T[] = []; get = (i: number) => i <this.#rows.length ? this.#rows[i] : null; }',
+  ]) assert.deepEqual(parseMarkup(code, { js: true }).elements.map((e) => e.name), [], code);
+});
+
 test('CSS: declarations keep their selector through nesting, strings and data URLs', () => {
   const css = '@media (min-width: 40em) { .a { color: red; background: url("data:image/svg+xml;x}") } } .b { &:hover { outline: 0 } }';
   assert.deepEqual(cssDeclarations(css).map((d) => [d.selector, d.prop]), [['@media (min-width: 40em) .a', 'color'], ['@media (min-width: 40em) .a', 'background'], ['.b &:hover', 'outline']]);

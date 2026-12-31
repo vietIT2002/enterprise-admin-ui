@@ -10,6 +10,7 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Fixed
 
+- The source scan reads Angular bindings such as `[src]`, `(click)`, `[(ngModel)]`, `*ngFor` and `#ref` in an inline template (`` template: `…` ``). It skipped every element that had one, so an icon button with `(click)` and no name was not reported (#204).
 - `audit.js` 0.10.0: `numeric-align` reads Turkish percentages, with the sign before the number (`%12,5`, `+%3,6`), as numbers (#218).
 - The source scan skips Alpine click handlers that listen outside the element or on the window or document (#212).
 - The source scan skips markup inside server template comments and keeps the original line numbers for active markup (#190).

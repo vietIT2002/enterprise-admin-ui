@@ -216,7 +216,8 @@ export function parseMarkup(text, { js = false } = {}) {
       if (TS_TYPE.test(name)) return null;
       if (/[\w$)\]]/.test(text[lt - 1] || '') && !HTML.has(name)) return null; // Array<Order>, useState<Filters>()
     }
-    const ATTR = strict ? /[A-Za-z_$@:][\w:.@$-]*/y : /[@:#*[(.\w$-][^\s=>"'`{}/]*/y;
+    // In code, a bracket opens an attribute only as an Angular binding with a value: [src]="…", (click)="…", [(ngModel)]="…".
+    const ATTR = strict ? /[A-Za-z_$@:][\w:.@$-]*|[*#][A-Za-z][\w-]*|(?:\[\([^\s"'`<>=()[\]]+\)\]|\[[^\s"'`<>=()[\]]+\]|\([^\s"'`<>=()[\]]+\))(?=\s*=\s*["'])/y : /[@:#*[(.\w$-][^\s=>"'`{}/]*/y;
     const attrs = [];
     let i = lt + m[0].length;
     for (;;) {
