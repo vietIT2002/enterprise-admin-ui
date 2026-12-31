@@ -4,6 +4,7 @@ The props for Ant Design (antd 6). What to keep, which defaults to change and th
 
 ## Table, pagination and states
 - `rowKey="id"`, so selection follows the record, not the row index. `size="small"` for 39px rows.
+- Rows that hold 32px inputs, such as invoice lines: wrap that table in `<ConfigProvider theme={{ components: { Table: { cellPaddingBlockSM: 4 }, Form: { itemMarginBottom: 0 } } }}>`. Its rows are then 41px; the defaults give 73px. Keep this out of the app's theme, where rows of plain text would shrink to 31px.
 - Number columns: `align: 'right'` (header and cells) and `className: 'tabular-nums'` (Tailwind's class, or a CSS rule with `font-variant-numeric: tabular-nums`).
 - `pagination`: `current`, `pageSize` and `total` come from the URL and the server; `showSizeChanger: true` (without it Ant shows the select only above 50 records, `totalBoundaryShowSizeChanger`), `pageSizeOptions: [25, 50, 100]` and `showTotal: (total, [from, to]) => …`. One `onChange(page, pageSize)` handles both; a size change returns to page 1. The pager then reads "1–25 of 128 … 25 / page", which the audit's `pagination` rule accepts.
 - States: Ant shows `locale.emptyText` under the header whenever `dataSource` is empty. Pass `[]` while the first page loads or failed, and let `emptyText` show the skeleton, the error with Retry, no results or first use. `loading` is for a refetch with rows on screen: Ant keeps them under its mask.
@@ -67,11 +68,14 @@ import viVN from 'antd/locale/vi_VN'
 import dayjs from 'dayjs'
 import 'dayjs/locale/vi'
 dayjs.locale('vi') // month and day names in DatePicker
-const theme = { token: { colorPrimary: '#1d4ed8', borderRadius: 4, fontSize: 14, controlHeight: 32 } } // colorPrimary: DESIGN.md's accent
+const muted = 'var(--ant-color-text-secondary)' // 7:1 on white, and it follows darkAlgorithm
+const theme = { token: { colorPrimary: '#1d4ed8', borderRadius: 4, fontSize: 14, controlHeight: 32, // colorPrimary: DESIGN.md's accent
+  colorTextTertiary: muted, colorTextPlaceholder: muted } }
 export const Providers = ({ children }: { children: ReactNode }) => (
   <ConfigProvider locale={viVN} theme={theme}><App>{children}</App></ConfigProvider>)
 ```
 
 - `fontSize` 14 and `controlHeight` 32 are Ant's defaults already; `borderRadius` 4 sets controls (Foundations).
+- Ant's own muted text is too pale to read: 45% black (3.3:1) for breadcrumb links, `Typography type="secondary"`, `Descriptions` labels and help text, 25% (1.8:1) for placeholders. `colorTextTertiary` and `colorTextPlaceholder` point both at Ant's next darker grey. Keep the CSS variable: a fixed black would vanish under `darkAlgorithm`. An app that already has a theme keeps it: tell the user about the pale text and offer these two lines.
 - Cards keep `variant="outlined"`, the default: a border and no shadow. `hoverable` adds a shadow, so leave it off.
 - Status tags map the five tones of `permissions-audit.md` to `Tag color`: neutral `default`, info `processing`, success `success`, warning `warning`, danger `error`. Map each entity status once, in DESIGN.md.

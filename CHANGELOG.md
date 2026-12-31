@@ -31,6 +31,7 @@ All notable changes to this project are documented here. The format follows [Kee
 ### Docs
 
 - `references/libraries/vuetify.md` covers Vuetify 4: server-paged tables, forms and confirmations, and themes (#66).
+- `references/libraries/ant-design.md` says how table rows with inputs get 41px instead of 73px, and points Ant's pale muted text and placeholders at its darker grey, which stays readable in light and dark.
 
 ## [0.9.0] — 2026-12-29
 
