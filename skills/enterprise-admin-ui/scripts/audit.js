@@ -827,6 +827,35 @@
     return hr ? Array.from(hr.querySelectorAll('[role="columnheader"]')) : [];
   }
 
+  // Adds the first column of each cell in the rows of a <thead>, <tbody> or <tfoot> to `starts`. A cell with a rowspan
+  // keeps its columns in the rows below; a row or cell that is not displayed takes no place.
+  function placeCells(ctx, rows, starts) {
+    const rowsLeft = []; // per column: how many more rows the cell above it covers
+    for (const row of rows) {
+      if (ctx.style(row).display === 'none') continue;
+      let column = 0;
+      for (const cell of row.cells) {
+        if (ctx.style(cell).display === 'none') continue;
+        while (rowsLeft[column] > 0) column++;
+        starts.set(cell, column);
+        for (const end = column + cell.colSpan; column < end; column++) rowsLeft[column] = cell.rowSpan || Infinity; // 0: to the last row
+      }
+      for (let i = 0; i < rowsLeft.length; i++) if (rowsLeft[i] > 0) rowsLeft[i]--;
+    }
+  }
+
+  // The header of each column: the lowest header cell above it, or null where that one stands above several columns.
+  function columnHeaders(table, starts) {
+    if (table.tagName !== 'TABLE') return headerCellsOf(table);
+    const headers = [];
+    for (const row of table.tHead ? table.tHead.rows : []) {
+      for (const cell of row.cells) {
+        if (starts.has(cell)) for (let i = 0; i < cell.colSpan; i++) headers[starts.get(cell) + i] = cell.colSpan > 1 ? null : cell;
+      }
+    }
+    return headers;
+  }
+
   function checkNumericColumns(ctx, rows) {
     const msg = 'Right-align numeric cells and their column headers';
     const tabMsg = 'Numeric cells use tabular figures (font-variant-numeric: tabular-nums)';
@@ -834,44 +863,72 @@
     let misaligned = 0;
     let nonTabular = 0;
     const columns = new Map();
-    const numbers = [];
-    for (const { cells, table } of rows) {
-      if (cells.some((c) => c.colSpan > 1)) continue;
-      if (!columns.has(table)) columns.set(table, new Map());
+    let numbers = [];
+    const starts = new Map();
+    const measuredRows = rows.slice();
+    for (const table of new Set(rows.map((r) => r.table))) {
+      columns.set(table, new Map());
+      if (table.tagName !== 'TABLE') continue;
+      for (const group of table.querySelectorAll(':scope > thead, :scope > tbody, :scope > tfoot')) placeCells(ctx, group.rows, starts);
+      for (const row of table.querySelectorAll(':scope > tfoot > tr')) if (ctx.visible(row)) measuredRows.push({ cells: Array.from(row.cells), table, foot: true });
+    }
+    for (const { cells, table, foot } of measuredRows) {
       const stats = columns.get(table);
+      // A totals row (in <tfoot>, or with a cell across columns) is measured, but only the other rows say which columns
+      // hold numbers.
+      const totals = foot || cells.some((c) => c.colSpan > 1);
       // A cell is numeric when its first visual line is a number; sub-lines (payment method, unit) do not count.
       cells.forEach((cell, i) => {
+        // A cell across columns is a label when it starts the row. Later ones can hold a pager, a form or the details
+        // of the row above.
+        if (totals && ((i === 0 && cell.colSpan > 1) || cell.querySelector('table, nav, button, input, select'))) return;
+        const start = table.tagName === 'TABLE' ? starts.get(cell) : i;
+        if (start === undefined) return;
+        const column = start + (cell.colSpan || 1) - 1; // a number across columns ends in the last of them
         const text = (cell.innerText || '').trim();
-        if (!stats.has(i)) stats.set(i, { numbers: [], nonEmpty: 0 });
-        const st = stats.get(i);
-        if (text && text !== '—' && text !== '-') st.nonEmpty++;
+        if (!stats.has(column)) stats.set(column, { numbers: [], totals: [], nonEmpty: 0 });
+        const st = stats.get(column);
+        if (!totals && text && text !== '—' && text !== '-') st.nonEmpty++;
         const line = cellLines(ctx, cell)[0];
         const first = line ? lineText(line) : '';
         const langEl = cell.closest('[lang]');
         if (!isNumericText(first, langEl ? langEl.getAttribute('lang') : null)) return;
-        total++;
         const last = line.boxes.reduce((a, b) => (b.right > a.right ? b : a));
-        const number = { cell, first, column: st, left: Math.min(...line.boxes.map((b) => b.left)), right: last.right };
+        const number = { cell, first, line, totals, column: st, left: Math.min(...line.boxes.map((b) => b.left)), right: last.right };
         number.atCellEdge = last.right >= cellInnerRight(ctx, cell) - 2;
         number.atBoxEdge = endWithIcon(ctx, cell, last.right) >= innerRightAt(ctx, cell, last.node.parentElement) - 2;
-        st.numbers.push(number);
+        (totals ? st.totals : st.numbers).push(number);
         numbers.push(number);
-        const digits = line.boxes.find((b) => /\d/.test(b.node.nodeValue)) || line.boxes[0];
-        const s = ctx.style(digits.node.parentElement);
-        if (!/tabular-nums/.test(s.fontVariantNumeric) && !/tnum/.test(s.fontFeatureSettings)) {
-          nonTabular++;
-          report(ctx, 'tabular-nums', 'error', tabMsg, cell, s.fontVariantNumeric, 'tabular-nums');
-        }
       });
     }
-    for (const stats of columns.values()) for (const st of stats.values()) st.edge = sharedRightEdge(st.numbers);
-    for (const { cell, first, column, right, atCellEdge } of numbers) {
-      if (column.edge === null ? atCellEdge : Math.abs(right - column.edge) <= 2) continue;
+    for (const [table, stats] of columns) {
+      const headers = columnHeaders(table, starts);
+      for (const [i, st] of stats) {
+        const th = headers[i];
+        // A number below a column of text counts its cells, as the people on a day in a shift roster. A right-aligned
+        // header says that the column holds numbers, also when they stand in inputs.
+        st.counts = !st.numbers.length && !(th && (th.innerText || '').trim() && isRightAligned(ctx, th, true));
+        st.edge = sharedRightEdge(st.numbers.length ? st.numbers : st.totals);
+      }
+    }
+    numbers = numbers.filter((n) => !(n.totals && n.column.counts));
+    for (const { cell, line } of numbers) {
+      total++;
+      const digits = line.boxes.find((b) => /\d/.test(b.node.nodeValue)) || line.boxes[0];
+      const s = ctx.style(digits.node.parentElement);
+      if (/tabular-nums/.test(s.fontVariantNumeric) || /tnum/.test(s.fontFeatureSettings)) continue;
+      nonTabular++;
+      report(ctx, 'tabular-nums', 'error', tabMsg, cell, s.fontVariantNumeric, 'tabular-nums');
+    }
+    for (const { cell, first, totals, column, right, atCellEdge } of numbers) {
+      // A plain total below numbers in badges may end at the edge of its own cell.
+      if ((column.edge === null || totals) && atCellEdge) continue;
+      if (column.edge !== null && Math.abs(right - column.edge) <= 2) continue;
       misaligned++;
       report(ctx, 'numeric-align', 'error', msg, cell, 'not right-aligned: ' + first, 'right-aligned');
     }
     for (const [table, stats] of columns) {
-      const headers = headerCellsOf(table);
+      const headers = columnHeaders(table, starts);
       for (const [i, st] of stats) {
         if (st.nonEmpty < 2 || st.numbers.length / st.nonEmpty < 0.6) continue;
         const th = headers[i];

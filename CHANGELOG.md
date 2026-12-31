@@ -17,6 +17,8 @@ All notable changes to this project are documented here. The format follows [Kee
 - The source scan reads Angular bindings such as `[src]`, `(click)`, `[(ngModel)]`, `*ngFor` and `#ref` in an inline template (`` template: `…` ``). It skipped every element that had one, so an icon button with `(click)` and no name was not reported (#204).
 - In `audit.js`, a Back link beside the page title no longer hides the filled actions on the same row from `single-primary-action` (#208).
 - `audit.js` 0.10.0: `numeric-align` reads Turkish percentages, with the sign before the number (`%12,5`, `+%3,6`), as numbers (#218).
+- `audit.js` 0.10.0: `numeric-align` finds the column of a cell from `rowspan` and `colspan`. Numbers next to a merged group cell are no longer compared with the header of another column, and in a header with two rows, Net and Tax under Amount are checked (#151).
+- `audit.js` 0.10.0: `numeric-align` and `tabular-nums` measure the amounts of totals rows too, in `<tfoot>` and in rows with a `colspan`, so a page with a misaligned total can lose points. A count below a column of text is left out (#152).
 - The source scan skips Alpine click handlers that listen outside the element or on the window or document (#212).
 - The source scan skips markup inside server template comments and keeps the original line numbers for active markup (#190).
 - A folder scan skips `test`, `tests` and `spec` directories so test fixtures no longer trigger findings. You can still scan those directories by name (#231).

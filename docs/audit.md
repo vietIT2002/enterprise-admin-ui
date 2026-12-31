@@ -201,7 +201,7 @@ A rule can be wrong about your page. If so, please [report it](https://github.co
 ! At least half of the rows stack two or more lines in a cell, so the screen shows about half as many records. Move the second line into its own column or to the detail page. A few rows with two lines are fine.
 
 #### numeric-align
-✗ Numbers in a table end at the right edge of their column, and so does the column's header. Then the digits line up, and a large amount looks large. Put `text-right` on the cell and on its header. Years, dates, phone numbers and codes such as `1043` are not treated as numbers. A column whose numbers share another right edge, because of a badge, a link's padding or an icon, passes too.
+✗ Numbers in a table end at the right edge of their column, and so does the column's header. Then the digits line up, and a large amount looks large. Put `text-right` on the cell and on its header. Years, dates, phone numbers and codes such as `1043` are not treated as numbers. A column whose numbers share another right edge, because of a badge, a link's padding or an icon, passes too. Totals count as well, in `<tfoot>` and in rows with a `colspan`; one below badges may end at the edge of its own cell. A count below a column of text, such as the people on a shift, is no total, unless the header is right-aligned. The header of a column is the lowest one above it, so with Amount over Net and Tax, those two are compared with their numbers.
 
 #### tabular-nums
 ✗ Numbers in a table use digits of equal width, so that they line up. Put `tabular-nums` on the table.

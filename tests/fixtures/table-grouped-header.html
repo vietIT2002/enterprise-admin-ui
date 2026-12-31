@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en-US">
+<head>
+<meta charset="utf-8">
+<!-- A header with two rows: Amount stands above Net and Tax, which are left-aligned over right-aligned numbers. The audit
+     must report numeric-align for the two of them. Audit 0.9.0 gave this page 100/100. -->
+<meta name="audit-page-type" content="">
+<meta name="audit-expect" content="numeric-align">
+<title>Invoices · November 2026</title>
+<style>
+  html { font: 14px/20px system-ui, sans-serif; color: #0f172a; background: #fff; }
+  body { margin: 0; }
+  main { padding: 16px 24px; }
+  h1 { font-size: 20px; line-height: 28px; font-weight: 600; margin: 0 0 16px; }
+  table { border-collapse: collapse; width: 100%; max-width: 880px; }
+  th, td { height: 40px; padding: 0 12px; text-align: left; border-bottom: 1px solid #e2e8f0; white-space: nowrap; }
+  thead th { font-weight: 500; }
+  .num { text-align: right; font-variant-numeric: tabular-nums; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Invoices, November 2026</h1>
+  <table>
+    <thead>
+      <tr><th rowspan="2">Invoice</th><th rowspan="2">Customer</th><th colspan="2">Amount</th></tr>
+      <tr><th>Net</th><th>Tax</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>INV-1043</td><td>Harbor Supplies</td><td class="num">$1,250.00</td><td class="num">$103.13</td></tr>
+      <tr><td>INV-1042</td><td>Northwind Traders</td><td class="num">$980.00</td><td class="num">$80.85</td></tr>
+      <tr><td>INV-1041</td><td>Alder Clinic</td><td class="num">$12,400.00</td><td class="num">$1,023.00</td></tr>
+    </tbody>
+  </table>
+</main>
+</body>
+</html>

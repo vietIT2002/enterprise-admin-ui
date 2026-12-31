@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en-US">
+<head>
+<meta charset="utf-8">
+<!-- Sales grouped by region: the region cell spans its rows, so the later rows start at the product column. Product is a
+     text column and Quantity and Revenue are number columns in every row. The audit must find nothing. -->
+<!-- Audit 0.9.0 counted the cells of each row and compared Quantity with the header "Product". -->
+<meta name="audit-page-type" content="">
+<meta name="audit-expect" content="">
+<title>Sales by region · November 2026</title>
+<style>
+  html { font: 14px/20px system-ui, sans-serif; color: #0f172a; background: #fff; }
+  body { margin: 0; }
+  main { padding: 16px 24px; }
+  h1 { font-size: 20px; line-height: 28px; font-weight: 600; margin: 0 0 16px; }
+  table { border-collapse: collapse; width: 100%; max-width: 880px; }
+  th, td { height: 40px; padding: 0 12px; text-align: left; border-bottom: 1px solid #e2e8f0; white-space: nowrap; }
+  thead th { font-weight: 500; }
+  .num { text-align: right; font-variant-numeric: tabular-nums; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Sales by region, November 2026</h1>
+  <table>
+    <thead>
+      <tr><th>Region</th><th>Product</th><th class="num">Quantity</th><th class="num">Revenue</th></tr>
+    </thead>
+    <tbody>
+      <tr><th scope="rowgroup" rowspan="4">North</th><td>Copy paper A4</td><td class="num">1,240</td><td class="num">$6,820.00</td></tr>
+      <tr><td>Ink cartridge</td><td class="num">310</td><td class="num">$9,145.00</td></tr>
+      <tr><td>Stapler</td><td class="num">96</td><td class="num">$1,152.00</td></tr>
+      <tr><td>Ring binder</td><td class="num">420</td><td class="num">$1,890.00</td></tr>
+      <tr><th scope="rowgroup" rowspan="3">South</th><td>Copy paper A4</td><td class="num">980</td><td class="num">$5,390.00</td></tr>
+      <tr><td>Ink cartridge</td><td class="num">205</td><td class="num">$6,047.50</td></tr>
+      <tr><td>Desk lamp</td><td class="num">64</td><td class="num">$2,240.00</td></tr>
+    </tbody>
+  </table>
+</main>
+</body>
+</html>

@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en-US">
+<head>
+<meta charset="utf-8">
+<!-- Footers that are no misaligned totals: counts below columns of text in a shift roster, and a plain total below numbers
+     in badges, which ends at the edge of its cell. The audit must find nothing. -->
+<meta name="audit-page-type" content="document">
+<meta name="audit-expect" content="">
+<title>Shifts and overdue invoices</title>
+<style>
+  html { font: 14px/20px system-ui, sans-serif; color: #0f172a; background: #fff; }
+  body { margin: 0; }
+  main { padding: 16px 24px; }
+  h1 { font-size: 20px; line-height: 28px; font-weight: 600; margin: 0 0 16px; }
+  table { border-collapse: collapse; width: 700px; margin: 0 0 24px; }
+  th, td { height: 40px; padding: 0 12px; text-align: left; border-bottom: 1px solid #e2e8f0; white-space: nowrap; }
+  thead th { font-weight: 500; }
+  .day { text-align: center; }
+  .num { text-align: right; font-variant-numeric: tabular-nums; }
+  .badge { padding: 2px 8px; border-radius: 999px; background: #fee2e2; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Shifts and overdue invoices</h1>
+  <table>
+    <thead>
+      <tr><th>Staff</th><th>Mon 14</th><th class="day">Tue 15</th><th class="num">Hours</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Priya Nair</td><td>Open 07:00–15:00</td><td class="day">Off</td><td class="num">7.5</td></tr>
+      <tr><td>Tom Hughes</td><td>Off</td><td class="day">Close 14:00–22:00</td><td class="num">7.5</td></tr>
+    </tbody>
+    <tfoot>
+      <tr><td>On shift</td><td>1</td><td class="day">1</td><td class="num">15.0</td></tr>
+    </tfoot>
+  </table>
+  <table>
+    <thead>
+      <tr><th>Customer</th><th class="num">Overdue</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Westbrook</td><td class="num"><span class="badge">93%</span></td></tr>
+      <tr><td>Tidewater</td><td class="num"><span class="badge">100%</span></td></tr>
+    </tbody>
+    <tfoot>
+      <tr><td>Total</td><td class="num">96%</td></tr>
+    </tfoot>
+  </table>
+</main>
+</body>
+</html>

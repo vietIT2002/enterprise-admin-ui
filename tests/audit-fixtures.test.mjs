@@ -253,6 +253,81 @@ test('field-name reports each unnamed field once, and no field that another rule
   assert.deepEqual(found(result, 'icon-button-name'), []);
 });
 
+const TABLE_CSS = '<style>table{border-collapse:collapse;width:800px}td,th{height:40px;padding:0 12px;text-align:left}.num{text-align:right;font-variant-numeric:tabular-nums}</style>';
+
+test('numeric-align: a cell belongs to the column it stands in, after rowspan, colspan and hidden cells', async () => {
+  const result = await auditHtml(`<table>
+    <thead>
+      <tr><th id="region" rowspan="2">Region</th><th id="code" rowspan="2" hidden>Code</th><th id="product" rowspan="2">Product</th><th id="amount" colspan="2">Amount</th><th id="orders" rowspan="2">Orders</th></tr>
+      <tr><th id="net" class="num">Net</th><th id="tax">Tax</th></tr>
+    </thead>
+    <tbody>
+      <tr><td rowspan="3">North</td><td hidden>N1</td><td>Paper</td><td class="num">1,240.00</td><td class="num">99.20</td><td class="num">12</td></tr>
+      <tr hidden><td>N2</td><td>Pens</td><td class="num">75.00</td><td class="num">6.00</td><td class="num">1</td></tr>
+      <tr><td hidden>N3</td><td>Ink</td><td class="num">310.00</td><td class="num">24.80</td><td class="num">7</td></tr>
+      <tr><td hidden>N4</td><td>Lamp</td><td class="num">96.00</td><td class="num">7.68</td><td class="num">3</td></tr>
+    </tbody>
+    <tbody>
+      <tr><td rowspan="0">South</td><td hidden>S1</td><td>Paper</td><td class="num">980.00</td><td class="num">78.40</td><td class="num">9</td></tr>
+      <tr><td hidden>S2</td><td>Ink</td><td class="num">205.00</td><td class="num">16.40</td><td class="num">4</td></tr>
+    </tbody>
+  </table>`, null, TABLE_CSS);
+  assert.deepEqual(found(result, 'numeric-align'), ['th#tax', 'th#orders']);
+  assert.deepEqual(result.metrics.numericCells, { total: 15, misaligned: 0, nonTabular: 0 });
+});
+
+test('numeric-align: totals are measured, labels, pagers and details across columns are not', async () => {
+  const result = await auditHtml(`<table>
+    <thead><tr><th>Item</th><th>Note</th><th class="num">Price</th><th class="num">Amount</th></tr></thead>
+    <tbody>
+      <tr><td colspan="4">1,000 series</td></tr>
+      <tr><td colspan="4">12.5</td></tr>
+      <tr><td>Paper</td><td>A4</td><td class="num">5.50</td><td class="num">220.00</td></tr>
+      <tr><td></td><td colspan="3"><table><tbody><tr><td class="num">40.00</td></tr></tbody></table></td></tr>
+      <tr><td>Ink</td><td>Black</td><td class="num">29.50</td><td class="num">177.00</td></tr>
+      <tr><td colspan="3">Subtotal</td><td id="subtotal">397.00</td></tr>
+    </tbody>
+    <tfoot>
+      <tr><td>Tax</td><td id="tax" colspan="3" class="num">32.75</td></tr>
+      <tr><td>Total</td><td id="total" colspan="3">429.75</td></tr>
+      <tr id="foot" style="height:90px"><td>Page</td><td colspan="3"><button type="button" style="border:0">2.5</button></td></tr>
+    </tfoot>
+  </table>`, null, TABLE_CSS);
+  assert.deepEqual(found(result, 'numeric-align'), ['td#subtotal', 'td#total']);
+  assert.deepEqual(found(result, 'tabular-nums'), ['td#subtotal', 'td#total']);
+  assert.deepEqual(result.metrics.numericCells, { total: 8, misaligned: 2, nonTabular: 2 });
+  assert.deepEqual(found(result, 'table-row-height'), [], 'the rows of <tfoot> are no records');
+});
+
+test('numeric-align: a count below a column of text is no total, unless the header is right-aligned', async () => {
+  const result = await auditHtml(`<table>
+    <thead><tr><th>Item</th><th>Shift</th><th class="num">Quantity</th></tr></thead>
+    <tbody>
+      <tr><td>Paper</td><td>Open</td><td class="num"><input aria-label="Quantity of paper" value="40"></td></tr>
+      <tr><td>Ink</td><td>Off</td><td class="num"><input aria-label="Quantity of ink" value="6"></td></tr>
+      <tr><td colspan="2">Subtotal</td><td id="subtotal">46</td></tr>
+    </tbody>
+    <tfoot><tr><td>Count</td><td>1</td><td id="total">46</td></tr></tfoot>
+  </table>`, null, TABLE_CSS);
+  assert.deepEqual(found(result, 'numeric-align'), ['td#subtotal', 'td#total']);
+  assert.deepEqual(found(result, 'tabular-nums'), ['td#subtotal', 'td#total']);
+  assert.deepEqual(result.metrics.numericCells, { total: 2, misaligned: 2, nonTabular: 2 });
+});
+
+test('numeric-align: a total below badges ends with their numbers or at the edge of its cell', async () => {
+  const badge = (text) => `<td class="num"><span style="padding:2px 8px;background:#fee2e2">${text}</span></td>`;
+  const result = await auditHtml(`<table>
+    <thead><tr><th>Customer</th><th class="num">Overdue</th></tr></thead>
+    <tbody><tr><td>Westbrook</td>${badge('93%')}</tr><tr><td>Tidewater</td>${badge('100%')}</tr><tr><td>Hill</td><td id="plain" class="num">95%</td></tr></tbody>
+    <tfoot>
+      <tr><td>Mean</td><td class="num">96%</td></tr>
+      <tr><td>Median</td>${badge('95%')}</tr>
+      <tr><td>Last year</td><td id="last" style="font-variant-numeric:tabular-nums">97%</td></tr>
+    </tfoot>
+  </table>`, null, TABLE_CSS);
+  assert.deepEqual(found(result, 'numeric-align'), ['td#plain', 'td#last']);
+});
+
 test('numeric-align: numbers in padded block links are compared with the edge they share', async () => {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
   try {

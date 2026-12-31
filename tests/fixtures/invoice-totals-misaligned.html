@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en-US">
+<head>
+<meta charset="utf-8">
+<!-- An invoice whose totals do not line up with the amounts above them: a subtotal in a row with a colspan, and tax and
+     total in <tfoot>. Audit 0.9.0 gave this page 100/100. -->
+<meta name="audit-page-type" content="document">
+<meta name="audit-expect" content="numeric-align tabular-nums">
+<title>Invoice INV-1043</title>
+<style>
+  html { font: 14px/20px system-ui, sans-serif; color: #0f172a; background: #fff; }
+  body { margin: 0; }
+  main { padding: 16px 24px; }
+  h1 { font-size: 20px; line-height: 28px; font-weight: 600; margin: 0 0 16px; }
+  table { border-collapse: collapse; width: 100%; max-width: 880px; }
+  th, td { height: 40px; padding: 0 12px; text-align: left; border-bottom: 1px solid #e2e8f0; white-space: nowrap; }
+  thead th { font-weight: 500; }
+  .num { text-align: right; font-variant-numeric: tabular-nums; }
+  tfoot th { font-weight: 400; }
+  .total th, .total td { font-weight: 600; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Invoice INV-1043</h1>
+  <table>
+    <thead>
+      <tr><th>Item</th><th class="num">Quantity</th><th class="num">Unit price</th><th class="num">Amount</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Copy paper A4</td><td class="num">40</td><td class="num">$5.50</td><td class="num">$220.00</td></tr>
+      <tr><td>Ink cartridge</td><td class="num">6</td><td class="num">$29.50</td><td class="num">$177.00</td></tr>
+      <tr><td>Desk lamp</td><td class="num">2</td><td class="num">$35.00</td><td class="num">$70.00</td></tr>
+      <tr><td colspan="3">Subtotal</td><td>$467.00</td></tr>
+    </tbody>
+    <tfoot>
+      <tr><th scope="row" colspan="3">Tax (8.25%)</th><td>$38.53</td></tr>
+      <tr class="total"><th scope="row" colspan="3">Total</th><td>$505.53</td></tr>
+    </tfoot>
+  </table>
+</main>
+</body>
+</html>
