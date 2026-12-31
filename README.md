@@ -6,7 +6,7 @@
 
 [![CI](https://github.com/vietIT2002/enterprise-admin-ui/actions/workflows/ci.yml/badge.svg)](https://github.com/vietIT2002/enterprise-admin-ui/actions/workflows/ci.yml) ![License: MIT](https://img.shields.io/badge/license-MIT-blue) ![Version 0.9.0](https://img.shields.io/badge/version-0.9.0-blue)
 
-[![The same orders page from the same prompt and the same data. Without the skill: KPI cards above the table and ALL-CAPS column headers. With the skill: status tabs with counts, the result count with its total, sentence-case headers, row selection and Export](docs/img/same-data-orders-1-first-screen.png)](https://vietit2002.github.io/enterprise-admin-ui-benchmark/?suite=v070)
+[![The same orders page from the same prompt and the same data. Without the skill: KPI cards above the table and ALL-CAPS column headers. With the skill: status tabs with counts, the result count with its total, sentence-case headers, row selection and Export](docs/img/same-data-orders-1-first-screen.png)](https://vietit2002.github.io/enterprise-admin-ui-benchmark/)
 
 Install it from your project folder:
 
@@ -24,7 +24,7 @@ Then try a prompt:
 /enterprise-admin-ui Apply this skill to the whole app and keep our brand colour
 ```
 
-[See every screen without and with the skill](https://vietit2002.github.io/enterprise-admin-ui-benchmark/?suite=v070). More moments from the orders page above: [a search with no results](docs/img/same-data-orders-2-no-results.png) and [deleting an order](docs/img/same-data-orders-3-delete.png).
+[Try both screens yourself and watch the 90-second video](https://vietit2002.github.io/enterprise-admin-ui-benchmark/), or [see every screen without and with the skill](https://vietit2002.github.io/enterprise-admin-ui-benchmark/benchmark/?suite=v070). More moments from the orders page above: [a search with no results](docs/img/same-data-orders-2-no-results.png) and [deleting an order](docs/img/same-data-orders-3-delete.png).
 
 ## Try it on the screens you have
 
