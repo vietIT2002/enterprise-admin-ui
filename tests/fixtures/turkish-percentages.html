@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="tr-TR">
+<head>
+<meta charset="utf-8">
+<!-- tr-TR writes the percent sign before the number ("%12,5"), so left-aligned percentages there must be caught
+     like "12.5%". -->
+<meta name="audit-page-type" content="list">
+<meta name="audit-expect" content="numeric-align">
+<title>Ürünler</title>
+<style>
+  [hidden] { display: none !important; }
+  html { font: 14px/20px system-ui, sans-serif; color: #0f172a; background: #fff; }
+  body { margin: 0; }
+  main { padding: 16px 24px; }
+  h1 { font-size: 20px; line-height: 28px; font-weight: 600; margin: 0 0 16px; }
+  table { border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  th, td { height: 40px; padding: 0 12px; text-align: left; border-bottom: 1px solid #e2e8f0; white-space: nowrap; }
+  th { font-weight: 500; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Ürünler</h1>
+  <table>
+    <thead><tr><th>Ürün</th><th>KDV</th><th>Marj</th><th>Değişim</th></tr></thead>
+    <tbody>
+      <tr><td>Çay bardağı</td><td>%20</td><td>%12,5</td><td>+%3,6</td></tr>
+      <tr><td>Defter</td><td>%10</td><td>%8,4</td><td>-%1,2</td></tr>
+    </tbody>
+  </table>
+</main>
+</body>
+</html>
