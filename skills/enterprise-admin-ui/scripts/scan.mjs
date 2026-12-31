@@ -370,7 +370,8 @@ const staticValue = (a) => {
 const isSpread = (a) => a.kind === 'spread' || a.name === 'v-bind';
 const hasSpread = (el) => el.attrs.some(isSpread);
 const CLICK = /^(?:onClick|onclick|@click|v-on:click|\(click\)|on:click)(?:$|[.|])/;
-const clickOf = (el) => el.attrs.find((a) => CLICK.test(a.name));
+const OFF_ELEMENT = /^@click(?:\.[^.]+)*\.(?:outside|away|window|document)(?:\.|$)/;
+const clickOf = (el) => el.attrs.find((a) => CLICK.test(a.name) && !OFF_ELEMENT.test(a.name));
 
 function* ancestors(el) {
   for (let n = el.parent; n; n = n.parent) yield n;
