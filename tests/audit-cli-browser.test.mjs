@@ -3,11 +3,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { chmodSync, copyFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, unlinkSync, utimesSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
 import { createServer as createTcpServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { ROOT } from '../tools/build-adapters.mjs';
+import { findBrowser } from '../skills/enterprise-admin-ui/scripts/audit-cli.mjs';
 import { FIXTURES } from './fixture-pages.mjs';
 import { CLEAN, CLI, ENV, FAKE_BROWSER, POSIX, base, ownTmp, profilesIn, run } from './helpers/audit-cli.mjs';
 
@@ -69,6 +71,57 @@ test('a browser that needs 16 s to start, as Chrome can on a cold CI machine, is
   chmodSync(FAKE_BROWSER, 0o755);
   const r = await run([CLEAN, '--browser', FAKE_BROWSER], { env: { FAKE_BROWSER_MODE: 'slow', FAKE_BROWSER_DELAY_MS: '16000' } });
   assert.match(r.output, /Could not audit: [^\n]*the fake browser has no tabs/, 'the browser started, and refused to open a tab');
+});
+
+// A browser that is killed while it loads an address `crashes` matches, as the system does when memory runs out. The
+// wrapper becomes the real browser, so the process id it writes is the browser's.
+async function runWithCrash(args, crashes, names = ['one', 'two', 'three']) {
+  const dir = mkdtempSync(join(tmpdir(), 'eaui-crash-'));
+  const pidFile = join(dir, 'pid');
+  const wrapper = join(dir, 'browser.sh');
+  writeFileSync(wrapper, `#!/bin/sh\necho $$ > '${pidFile}'\nexec '${findBrowser()}' "$@"\n`, { mode: 0o755 });
+  const page = readFileSync(CLEAN);
+  const server = createServer((req, res) => {
+    if (crashes(req.url)) process.kill(Number(readFileSync(pidFile, 'utf8')), 'SIGKILL');
+    else res.setHeader('content-type', 'text/html').end(page);
+  });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const own = ownTmp();
+  try {
+    const r = await run([...names.map((name) => `http://127.0.0.1:${server.address().port}/${name}`), '--json', '--browser', wrapper, ...args], { env: own.env });
+    assert.deepEqual(profilesIn(own.dir), [], 'no temp profile left behind');
+    return { code: r.code, report: JSON.parse(r.stdout) };
+  } finally {
+    server.close();
+    for (const folder of [dir, own.dir]) rmSync(folder, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  }
+}
+const CRASHED = /^The browser crashed while this page was open \(SIGKILL\)$/;
+const noWrapper = { skip: !POSIX && 'the browser is started by a shell script, which Windows cannot run as a program' };
+
+test('after a browser crash only the page that was open has an error', noWrapper, async () => {
+  const { code, report } = await runWithCrash(['--type', 'list'], (url) => url === '/one');
+  assert.equal(code, 2);
+  assert.match(report[0].error, CRASHED);
+  assert.deepEqual(report.slice(1).map((page) => [page.error, page.result?.score]), [[null, 100], [null, 100]]);
+});
+
+test('after a browser crash --consistency reads the other pages', noWrapper, async () => {
+  const { report } = await runWithCrash(['--consistency'], (url) => url === '/one');
+  assert.match(report.pages[0].error, CRASHED);
+  assert.deepEqual(report.pages.slice(1).map((page) => [page.error, Boolean(page.signatures)]), [[null, true], [null, true]]);
+});
+
+test('after a browser crash in a state or a check, the others run', noWrapper, async () => {
+  let loads = 0; // of the page itself: for the audit, for what the checks look for, then for the search
+  const { report } = await runWithCrash(['--type', 'list', '--states', '--checks'], (url) => url === '/one?state=empty' || (url === '/one' && ++loads === 3), ['one']);
+  const [one] = report;
+  assert.equal(one.error, null);
+  assert.match(one.states[0].error, CRASHED);
+  assert.deepEqual(one.states.slice(1).map((state) => state.error), [null, null]);
+  const failed = one.checks.filter((check) => check.status === 'error');
+  assert.equal(failed.length, 1, JSON.stringify(one.checks));
+  assert.match(failed[0].error, CRASHED);
 });
 
 test('a redirect is followed and the final page audited', async () => {

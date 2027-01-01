@@ -2284,10 +2284,17 @@ function readPatterns(browser, url, who = {}) {
 }
 
 // One browser for a run, started now. limited(work) runs work(browser) for one tab, at most timeoutS; a tab that takes
-// longer may have hung the browser, so it is stopped and the next tab starts a new one. close() stops the last one.
+// longer may have hung the browser, so it is stopped and the next tab starts a new one. So does the tab after a crash,
+// which is an error of the tab that was open. close() stops the last one.
 async function browserRunner(executable, timeoutS, launch) {
   let browser = await Browser.launch(executable, launch);
+  const drop = async () => {
+    const gone = browser;
+    browser = null;
+    await gone.close();
+  };
   const limited = async (work) => {
+    if (browser?.failure) await drop(); // it went away after the last tab had its result
     if (!browser) browser = await Browser.launch(executable, launch);
     const running = work(browser);
     running.catch(() => {}); // it settles after the race once its browser is stopped
@@ -2308,6 +2315,11 @@ async function browserRunner(executable, timeoutS, launch) {
         stopped.abort();
         await within(stopped.exited, 5000); // then its files are free
         stopped.removeProfile();
+      } else if (browser.failure) {
+        await within(browser.exited, 1000); // its pipe can break before its exit is known
+        const { exitCode } = browser;
+        await drop();
+        if (exitCode !== null) throw new Error(`The browser crashed while this page was open (${exitCode})`);
       }
       throw err;
     } finally {
@@ -2333,7 +2345,7 @@ const pagesFor = (targets, fields) =>
 // One browser for all targets, a new tab for each. A target that fails gets an error; a browser that cannot start rejects.
 // With states, each page that was audited is also opened with ?state=empty, error and loading; with checks, it gets the
 // behaviour checks. Each page, state and check tab gets at most timeoutS; one that takes longer may have hung the
-// browser, so it is stopped and a new one started.
+// browser, so it is stopped and a new one started, as after a crash.
 export async function auditTargets(targets, { pageType = null, browser: executable, states = false, checks = false, require = [], notApplicable = [], disposable = false, cookies = [], expectText = [], timeoutS = DEFAULT_PAGE_TIMEOUT_S, startTimeoutMs, viewport = DEFAULT_VIEWPORT, sandbox = sandboxBlocked() === null }) {
   const pages = pagesFor(targets, { result: null, states: null, checks: null });
   const todo = pages.filter((p) => !p.error);
