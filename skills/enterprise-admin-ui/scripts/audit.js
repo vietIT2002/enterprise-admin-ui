@@ -1233,6 +1233,25 @@
     return !!el.closest('[disabled], [aria-disabled="true"], fieldset[disabled]');
   }
 
+  const SVG_NS = 'http://www.w3.org/2000/svg';
+
+  function isSvgText(el) {
+    return el.namespaceURI === SVG_NS && el.tagName && el.tagName.toLowerCase() === 'text';
+  }
+
+  // Foreground colour of a text element. SVG <text> paints with its `fill` rather than `color`; a fill of
+  // `none`, or a reference to a gradient/pattern, carries no measurable colour, so the element is left unknown.
+  function textForeground(ctx, el) {
+    if (!isSvgText(el)) {
+      const base = ctx.toRgba(ctx.style(el).color);
+      return { r: base.r, g: base.g, b: base.b, a: base.a };
+    }
+    const fill = String(ctx.style(el).fill || el.getAttribute('fill') || '').trim();
+    if (!fill || fill === 'none' || /^url\s*\(/i.test(fill)) return null;
+    const base = ctx.toRgba(fill);
+    return { r: base.r, g: base.g, b: base.b, a: base.a };
+  }
+
   function checkContrast(ctx) {
     let checked = 0;
     let unknown = 0;
@@ -1241,8 +1260,12 @@
       const s = ctx.style(el);
       let opacity = 1;
       for (let n = el; n && n.nodeType === 1; n = n.parentElement) opacity *= parseFloat(ctx.style(n).opacity);
-      const base = ctx.toRgba(s.color);
-      const fg = { r: base.r, g: base.g, b: base.b, a: base.a * opacity };
+      const fg = textForeground(ctx, el);
+      if (!fg) {
+        unknown++;
+        continue;
+      }
+      fg.a *= opacity;
       const bg = effectiveBackground(ctx, el);
       if (!bg) {
         unknown++;
