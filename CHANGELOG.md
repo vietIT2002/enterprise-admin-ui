@@ -14,6 +14,7 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Fixed
 
+- `audit.js` 0.10.0: recognise Thai baht amounts (฿ and THB) in numeric alignment, needed by the new Thai locale profile (Thai part of #222).
 - The `InvoiceForm` example builds its fields from `Label` and `Input`, as `CustomerForm` does. `npx shadcn@latest add form` adds no file any more, so the example did not compile (#202).
 - The `InvoiceForm` example has an `onSaved` prop for leaving the page after a save. A navigation in `save`, or right after `reset`, opened the unsaved-changes dialog although the invoice was saved (#210).
 - The source scan reads Angular bindings such as `[src]`, `(click)`, `[(ngModel)]`, `*ngFor` and `#ref` in an inline template (`` template: `…` ``). It skipped every element that had one, so an icon button with `(click)` and no name was not reported (#204).
@@ -37,6 +38,7 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Docs
 
+- Add a Thai (`th-TH`) locale profile covering Buddhist and Gregorian calendar display, baht, Thai identifiers, weekday conventions and meaning-preserving search (#199).
 - `references/libraries/vuetify.md` covers Vuetify 4: server-paged tables, forms and confirmations, and themes (#66).
 - `references/libraries/ant-design.md` says how table rows with inputs get 41px instead of 73px, and points Ant's pale muted text and placeholders at its darker grey, which stays readable in light and dark.
 
