@@ -149,7 +149,7 @@
 
   // A phone number, as it is stored or as people write it: starts with +, 0 or (0, uses separators, and has 9–13 digits.
   // Amounts (125.000.000), dates (05-11-2026), tax codes and ID numbers without separators do not match.
-  const PHONE_RE = /^(?:\+\d{1,3}[\s.-]?\(?\d{1,4}\)?|\(?0\d{1,4}\)?)(?:[\s.-]\d{2,4}){2,4}$/;
+  const PHONE_RE = /^(?:\+\d{1,3}[\s.-]?\(?\d{1,5}\)?|\(\d{1,4}\)|\(?0\d{1,4}\)?)(?:[\s.-]\d{2,5}){1,4}$/;
   function looksLikePhone(text) {
     const t = String(text == null ? '' : text).trim();
     if (STORED_PHONE_RE.test(t)) return true;
