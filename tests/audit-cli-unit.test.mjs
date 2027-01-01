@@ -694,6 +694,15 @@ test('parseCli: --format names an output; --json is short for --format json', ()
   assert.throws(() => parseCli(['a', '--format', 'xml']), /Unknown --format "xml"\. Use one of: text, json, markdown, github\./);
 });
 
+test('a part of the page that was not audited is a warning in each report and does not fail the run', () => {
+  const message = 'The iframe main > iframe (800×600px) shows https://crm.test/orders, which the score leaves out: audit that address too';
+  const p = { ...page([]), target: 'p.html', result: { score: 100, violations: [], summary: `Score 100\n! Not audited: ${message}`, metrics: { notAudited: [{ message }] } } };
+  assert.match(formatText([p]), /^! Not audited: The iframe main > iframe/m);
+  assert.match(formatMarkdown([p]), /\| ⚠️ \| `p\.html` \| 100 \| 0 \| 1 \|[\s\S]*\| ⚠️ \| not audited \| The iframe main > iframe \(800×600px\) shows https:\/\/crm\.test\/orders/);
+  assert.match(formatGithub([p]), /^::warning file=p\.html,title=not audited on p\.html::The iframe main > iframe/);
+  assert.equal(exitCode([p]), 0);
+});
+
 test('formatMarkdown and formatGithub carry every problem of a page: rules, states, checks and a page that did not load', () => {
   const violation = { rule: 'numeric-align', severity: 'error', count: 3, message: 'Right-align | numbers', examples: [{ selector: 'td', actual: 'left', expected: 'right' }] };
   const pages = [

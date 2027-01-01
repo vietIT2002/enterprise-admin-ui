@@ -635,6 +635,7 @@ function problemsOf(page) {
     const example = ex ? `${ex.selector || 'page'}: ${ex.actual} (expected ${ex.expected})` : '';
     return { severity: v.severity, rule: v.count > 1 ? `${v.rule} ×${v.count}` : v.rule, message: v.message, example };
   });
+  for (const part of page.result.metrics?.notAudited || []) list.push({ severity: 'warn', rule: 'not audited', message: part.message, example: '' });
   if (page.missingStyles?.length) list.push({ severity: 'warn', rule: 'missing stylesheet', message: `${notLoaded(page.missingStyles)}. The page was judged without it`, example: '' });
   for (const s of page.states || []) {
     if (s.error || !s.ok) list.push({ severity: 'error', rule: `state ${s.state}`, message: s.error ? `could not audit: ${s.error}` : s.problems.join('; '), example: '' });
@@ -1337,7 +1338,8 @@ function missingStylesInPage(failed) {
   return { missing: [...missing], needed: missing.size > 0 && (own || (!hidden && bare * 2 > classes.length)) };
 }
 
-// Runs in the page: whether it shows anything the audit can measure (visible text, a form control or a canvas) where its
+// Runs in the page: whether it shows anything the audit can measure (visible text, a form control or a canvas, also in an
+// open shadow root) where its
 // content belongs: the main region, since a sidebar still shows when the page inside it crashed, or else the body. Text
 // kept for screen readers does not count. frame: the address of a frame that fills an otherwise empty page.
 function contentInPage() {
@@ -1348,8 +1350,8 @@ function contentInPage() {
   const shows = (root) => {
     if ([...root.querySelectorAll('input, select, textarea, button, canvas')].some(shown)) return true;
     const texts = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-    while (texts.nextNode()) if (texts.currentNode.nodeValue.trim() && shown(texts.currentNode.parentElement)) return true;
-    return false;
+    while (texts.nextNode()) if (texts.currentNode.nodeValue.trim() && shown(texts.currentNode.parentElement || root.host)) return true;
+    return [root, ...root.querySelectorAll('*')].some((el) => el.shadowRoot && shows(el.shadowRoot));
   };
   const mains = [...document.querySelectorAll('main, [role="main"]')].filter((el) => el.checkVisibility()); // an empty one still has a box
   const frame = [...document.querySelectorAll('iframe[src], frame[src]')].find(shown);

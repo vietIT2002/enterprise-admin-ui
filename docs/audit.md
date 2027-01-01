@@ -48,6 +48,24 @@ Score 44/100 — 8 rule(s) violated:
 - **Fix the ✗ rules first.** They are listed first, and among them the ones about names, contrast, target size and hidden elements decide whether people can use the page at all.
 - **100 is not "done".** It means that no rule a browser can measure is broken. Whether the screen does its job is for `--checks`, the checklist in `SKILL.md` and your review.
 
+### Web components and iframes
+
+The rules look into open shadow roots, so a page built with web components is measured as it is shown. An element in a shadow root is named with its host in front: `sl-button#save >>> button.button`.
+
+Some parts of a page cannot be measured: an iframe, and a custom element that keeps its content in a closed shadow root. The report names each one that takes up space, so a score of 100 does not hide it:
+
+```text
+Score 100/100 — no measurable violations. Still walk the manual checklist in SKILL.md.
+! Not audited: Nothing in body > main > order-map (1408×240px) could be read, as in a closed shadow root, so the score leaves it out: check it by eye
+! Not audited: The iframe iframe#invoice (644×484px) shows https://docs.example.com/invoices/1043, which the score leaves out: audit that address too
+```
+
+Such a line changes no score and fails no run, also not with `--strict`. Run the audit on the address of the iframe as a page of its own, and check a closed component by eye.
+
+Limits:
+- `--states`, `--checks` and `--consistency` read the page without its shadow roots.
+- A closed shadow root is not noticed when the element also shows content of the page itself.
+
 With `--json`, the CLI prints an array with one object per page:
 
 | Field | What it holds |
@@ -60,6 +78,7 @@ With `--json`, the CLI prints an array with one object per page:
 | `result.violations` | one entry per broken rule: `rule`, `severity` (`error` or `warn`), `count`, `message`, and up to five `examples`, each with `selector`, `actual` and `expected` |
 | `result.summary` | the report above as one text |
 | `result.metrics` | the measured values, such as `fontSizes`, `radii` and `rows`. `applicable` says for each rule how many things it looked at: 0 means the page gave it nothing to judge or the rule was intentionally skipped (see `skippedRules`) |
+| `result.metrics.notAudited` | the iframes and closed shadow roots, or an empty array: `selector`, `width`, `height`, `reason` (`iframe` or `closed shadow root`), `url` (the address of an iframe, if it is known) and `message` |
 | `states`, `checks` | the results of `--states` and `--checks`, or `null` |
 
 ## Pages behind a sign-in

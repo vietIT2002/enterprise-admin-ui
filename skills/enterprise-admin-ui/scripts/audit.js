@@ -354,10 +354,17 @@
 
   // ------------------------------------------------------------------ DOM helpers
 
+  // What an element holds as it is rendered: the content of its open shadow root, or for a slot what is assigned to it.
+  function renderedNodes(el) {
+    if (el.shadowRoot) return el.shadowRoot.childNodes;
+    const assigned = el.localName === 'slot' ? el.assignedNodes() : [];
+    return assigned.length ? assigned : el.childNodes;
+  }
+
   // Text of the element's own text nodes; `keep(node)` optionally filters them.
   function ownText(el, keep) {
     let t = '';
-    for (let n = el.firstChild; n; n = n.nextSibling) if (n.nodeType === 3 && (!keep || keep(n))) t += n.nodeValue;
+    for (const n of renderedNodes(el)) if (n.nodeType === 3 && (!keep || keep(n))) t += n.nodeValue;
     return t.replace(/\s+/g, ' ').trim();
   }
 
@@ -365,7 +372,9 @@
     return typeof CSS !== 'undefined' && CSS.escape ? CSS.escape(s) : String(s).replace(/[^a-zA-Z0-9_-]/g, '\\$&');
   }
 
+  // An element in a shadow root follows its host: `sl-button#save >>> button.button`.
   function selectorFor(el) {
+    const { host } = el.getRootNode();
     const parts = [];
     for (let n = el, depth = 0; n && n.nodeType === 1 && depth < 4; n = n.parentElement, depth++) {
       const tag = n.tagName.toLowerCase();
@@ -374,15 +383,86 @@
         break;
       }
       let part = tag + Array.from(n.classList).slice(0, 2).map((c) => '.' + cssEscape(c)).join('');
-      const parent = n.parentElement;
-      if (parent) {
+      const parent = n.parentElement || n.parentNode;
+      if (parent && parent.children) {
         const same = Array.from(parent.children).filter((c) => c.tagName === n.tagName);
         if (same.length > 1) part += ':nth-of-type(' + (same.indexOf(n) + 1) + ')';
       }
       parts.unshift(part);
       if (tag === 'body') break;
     }
-    return parts.join(' > ');
+    return (host ? selectorFor(host) + ' >>> ' : '') + parts.join(' > ');
+  }
+
+  // How the checks walk the page. Without an open shadow root they use the DOM as it is. With one they use the page as it
+  // is rendered: a root stands in its host, and what is assigned to a slot stands in that slot, where it takes its style from.
+  function makeTree(doc) {
+    const light = doc.body ? Array.from(doc.body.querySelectorAll('*')) : [];
+    if (!light.some((el) => el.shadowRoot)) {
+      return {
+        elements: light,
+        query: (sel) => Array.from(doc.querySelectorAll(sel)),
+        find: (el, sel) => Array.from(el.querySelectorAll(sel)),
+        parent: (n) => n.parentElement,
+        closest: (el, sel) => el.closest(sel),
+        contains: (a, b) => a.contains(b),
+        before: (a, b) => !!(a.compareDocumentPosition(b) & 4), // DOCUMENT_POSITION_FOLLOWING
+        box: (el) => el,
+        text: (el) => el.innerText || '',
+        textNodes: (el) => {
+          const nodes = [];
+          const walker = doc.createTreeWalker(el, 4);
+          for (let n = walker.nextNode(); n; n = walker.nextNode()) nodes.push(n);
+          return nodes;
+        },
+      };
+    }
+    const elements = [doc.body];
+    const place = new Map(); // element: its index in `elements`, and the index after its last descendant
+    const visit = (el) => {
+      const at = { from: elements.length, to: 0 };
+      place.set(el, at);
+      for (const n of renderedNodes(el)) {
+        if (n.nodeType !== 1) continue;
+        elements.push(n);
+        visit(n);
+      }
+      at.to = elements.length;
+    };
+    visit(doc.body);
+    const parent = (n) => n.assignedSlot || n.parentElement || (n.parentNode && n.parentNode.host) || null;
+    const contains = (a, b) => {
+      const outer = place.get(a);
+      const inner = place.get(b);
+      if (outer && inner) return inner.from >= outer.from && inner.from <= outer.to;
+      let n = b; // one of them is not rendered
+      while (n && n !== a) n = parent(n);
+      return !!n;
+    };
+    const textNodes = (el) => Array.from(renderedNodes(el)).flatMap((n) => (n.nodeType === 3 ? [n] : n.nodeType === 1 ? textNodes(n) : []));
+    const inside = (el) => (place.has(el) ? elements.slice(place.get(el).from, place.get(el).to) : []);
+    return {
+      shadow: true,
+      elements: elements.slice(1),
+      query: (sel) => elements.filter((el) => el.matches(sel)),
+      find: (el, sel) => inside(el).filter((n) => n.matches(sel)),
+      parent,
+      closest: (el, sel) => {
+        let n = el;
+        while (n && !n.matches(sel)) n = parent(n);
+        return n;
+      },
+      contains,
+      before: (a, b) => (place.has(a) ? place.get(a).from : -1) < (place.has(b) ? place.get(b).from : -1),
+      // A slot has no box of its own: what is in it stands in the box around the slot.
+      box: (el) => {
+        let n = el;
+        while (n.localName === 'slot' && n.ownerDocument.defaultView.getComputedStyle(n).display === 'contents') n = parent(n);
+        return n;
+      },
+      text: null, // set by makeCtx: `innerText` knows neither shadow roots nor slots
+      textNodes,
+    };
   }
 
   // Resolves any CSS color (oklch, lab, color-mix…) through a 1×1 canvas when the fast path fails.
@@ -433,9 +513,11 @@
       return s.visibility !== 'hidden' && s.display !== 'none' && parseFloat(s.opacity) > 0;
     };
     ctx.toRgba = makeColorParser(doc);
-    ctx.all = doc.body ? Array.from(doc.body.querySelectorAll('*')).filter((el) => ctx.visible(el)) : [];
-    ctx.textEls = ctx.all.filter((el) => ownText(el).length > 0);
     ctx.lineCache = new Map();
+    Object.assign(ctx, makeTree(doc));
+    ctx.text = ctx.text || ((el) => cellLines(ctx, el).map(lineText).join('\n'));
+    ctx.all = ctx.elements.filter((el) => ctx.visible(el));
+    ctx.textEls = (ctx.shadow ? ctx.elements.filter((el) => ctx.visible(ctx.box(el))) : ctx.all).filter((el) => ownText(el).length > 0);
     // The colour the browser paints behind a page that sets no background: white, or dark with `color-scheme: dark`.
     let canvas = null;
     ctx.canvas = () => {
@@ -458,10 +540,10 @@
   // The layers `el` is painted in, from the page inwards: positioned elements and stacking contexts, each with its z-index.
   function paintLayers(ctx, el) {
     const layers = [];
-    for (let n = el; n && n !== ctx.doc.documentElement; n = n.parentElement) {
+    for (let n = el; n && n !== ctx.doc.documentElement; n = ctx.parent(n)) {
       const s = ctx.style(n);
       const positioned = s.position !== 'static';
-      const ordered = s.zIndex !== 'auto' && (positioned || (n.parentElement && /flex|grid/.test(ctx.style(n.parentElement).display)));
+      const ordered = s.zIndex !== 'auto' && (positioned || (ctx.parent(n) && /flex|grid/.test(ctx.style(ctx.box(ctx.parent(n))).display)));
       const context =
         ordered || /^(fixed|sticky)$/.test(s.position) || parseFloat(s.opacity) < 1 || s.isolation === 'isolate' || s.mixBlendMode !== 'normal' ||
         /transform|opacity|filter/.test(s.willChange) || /paint|layout|strict|content/.test(s.contain) || LAYER_PROPS.some((p) => (s[p] || 'none') !== 'none');
@@ -471,8 +553,6 @@
     return layers;
   }
 
-  const comesBefore = (a, b) => !!(a.compareDocumentPosition(b) & 4);
-
   // Whether the box of `a` is painted before `b`. Boxes of one layer come in the order of the document.
   function paintedBefore(ctx, a, b) {
     const first = paintLayers(ctx, a);
@@ -480,16 +560,16 @@
     let i = 0;
     while (i < first.length && i < second.length && first[i].el === second[i].el) i++;
     if (i === first.length && first.length && first[i - 1].el === a) return true;
-    if (i < first.length && i < second.length) return first[i].z === second[i].z ? comesBefore(first[i].el, second[i].el) : first[i].z < second[i].z;
+    if (i < first.length && i < second.length) return first[i].z === second[i].z ? ctx.before(first[i].el, second[i].el) : first[i].z < second[i].z;
     if (i < second.length) return second[i].z >= 0;
     if (i < first.length) return first[i].z < 0;
-    return comesBefore(a, b);
+    return ctx.before(a, b);
   }
 
   // The part of `rect` that is left visible by `from` and its ancestors. `position` is that of the box in it.
   function clippedRect(ctx, from, position, rect) {
     let { left, top, right, bottom } = rect;
-    for (let n = from; n && n !== ctx.doc.body && position !== 'fixed'; n = n.parentElement) {
+    for (let n = from; n && n !== ctx.doc.body && position !== 'fixed'; n = ctx.parent(n)) {
       const s = ctx.style(n);
       if (position === 'absolute' && s.position === 'static') continue; // its overflow does not clip what is placed outside it
       position = s.position;
@@ -522,7 +602,7 @@
     for (const el of ctx.all) {
       const fill = fillOf(ctx, el);
       if (!fill) continue;
-      fill.rect = clippedRect(ctx, el.parentElement, ctx.style(el).position, el.getBoundingClientRect());
+      fill.rect = clippedRect(ctx, ctx.parent(el), ctx.style(el).position, el.getBoundingClientRect());
       for (const band of bandsOf(fill.rect)) {
         if (!ctx.fills.has(band)) ctx.fills.set(band, []);
         ctx.fills.get(band).push(fill);
@@ -537,7 +617,7 @@
   function fillsBehindText(ctx, el) {
     const lines = [];
     const range = ctx.doc.createRange();
-    for (const n of el.childNodes) {
+    for (const n of renderedNodes(el)) {
       if (n.nodeType !== 3 || !n.nodeValue.trim()) continue;
       range.selectNodeContents(n);
       for (const { left, right, top, bottom, height } of range.getClientRects()) {
@@ -549,11 +629,11 @@
     const meets = (f, r) => f.left < r.right - 1 && f.right > r.left + 1 && f.top < r.bottom - 1 && f.bottom > r.top + 1;
     const near = new Set(texts.flatMap((r) => bandsOf(r)).flatMap((band) => fillsByBand(ctx).get(band) || []));
     return Array.from(near)
-      .filter((f) => texts.some((r) => meets(f.rect, r)) && !f.el.contains(el) && paintedBefore(ctx, f.el, el))
+      .filter((f) => texts.some((r) => meets(f.rect, r)) && !ctx.contains(f.el, el) && paintedBefore(ctx, f.el, el))
       .map((f) => {
         if (!f.color || !texts.every((r) => covers(f.rect, r))) return { el: f.el, color: null };
         let a = f.color.a;
-        for (let n = f.el; n && !n.contains(el); n = n.parentElement) a *= parseFloat(ctx.style(n).opacity);
+        for (let n = f.el; n && !ctx.contains(n, el); n = ctx.parent(n)) a *= parseFloat(ctx.style(n).opacity);
         return { el: f.el, color: { ...f.color, a } };
       })
       .sort((a, b) => (paintedBefore(ctx, a.el, b.el) ? 1 : -1));
@@ -564,7 +644,7 @@
   // `between` are boxes that are no ancestors of `el` and lie behind it, topmost first.
   function effectiveBackground(ctx, el, between = []) {
     const behind = [];
-    for (let n = el; n && n.nodeType === 1; n = n.parentElement) {
+    for (let n = el; n; n = ctx.parent(n)) {
       const fill = fillOf(ctx, n);
       if (fill) behind.push(fill);
     }
@@ -598,7 +678,7 @@
 
   // Visually hidden: 1×1px or smaller, or clipped to ≤1px by `clip` or `clip-path: inset()` (sr-only patterns).
   function isClippedAway(ctx, el) {
-    for (let n = el; n && n.nodeType === 1 && n !== ctx.doc.body; n = n.parentElement) {
+    for (let n = el; n && n !== ctx.doc.body; n = ctx.parent(n)) {
       const r = n.getBoundingClientRect();
       const s = ctx.style(n);
       if (r.width <= 1 && r.height <= 1 && (n === el || s.overflow !== 'visible')) return true;
@@ -669,7 +749,7 @@
 
   // True when the element or one of its two nearest ancestors (below a table cell) is a pill.
   function inPill(ctx, el) {
-    for (let n = el, d = 0; n && n.nodeType === 1 && d < 3; n = n.parentElement, d++) {
+    for (let n = ctx.box(el), d = 0; n && d < 3; n = ctx.parent(n), d++) {
       if (/^(TD|TH|TR|TABLE|BODY|HTML)$/.test(n.tagName) || /^(cell|gridcell|rowheader|columnheader|row)$/.test(n.getAttribute('role') || '')) return false;
       if (isPillBox(ctx, n)) return true;
     }
@@ -697,7 +777,7 @@
         if (!line) continue;
         for (const node of lineNodes(line)) {
           firstNodes.add(node);
-          const el = node.parentElement;
+          const el = ctx.parent(node);
           if (inPill(ctx, el)) continue;
           const size = round(px(ctx.style(el).fontSize));
           add(tableSizes, size, node.nodeValue.replace(/\s+/g, ' ').trim().length);
@@ -715,7 +795,7 @@
       add(sizes, size, n);
       const fam = familyOf(s);
       if (!isMono(fam)) add(families, fam, n);
-      const cell = el.closest(CELL_SEL);
+      const cell = ctx.closest(el, CELL_SEL);
       const m = cell && cells.has(cell) ? ownText(el, (node) => firstNodes.has(node)).length : n;
       if (!m || inPill(ctx, el)) continue;
       counted += m;
@@ -779,11 +859,11 @@
     const cached = ctx.lineCache.get(el);
     if (cached) return cached;
     const range = ctx.doc.createRange();
-    const walker = ctx.doc.createTreeWalker(el, 4);
     const boxes = [];
-    let order = 0;
-    for (let n = walker.nextNode(); n; n = walker.nextNode(), order++) {
-      if (!n.nodeValue.trim() || (n.parentElement && (!ctx.visible(n.parentElement) || isClippedAway(ctx, n.parentElement)))) continue;
+    for (const [order, n] of ctx.textNodes(el).entries()) {
+      if (!n.nodeValue.trim()) continue;
+      const box = ctx.box(ctx.parent(n));
+      if (!ctx.visible(box) || isClippedAway(ctx, box)) continue;
       range.selectNodeContents(n);
       for (const r of range.getClientRects()) {
         if (r.width > 1 && r.height > 1) boxes.push({ node: n, order, top: r.top, bottom: r.bottom, left: r.left, right: r.right, h: r.height });
@@ -811,10 +891,10 @@
 
   // A select writes its value as text: inside the combobox, or under a transparent input that covers it (Ant Design,
   // Element Plus, Vuetify). That text is the value of a field, not a number of the table.
-  function isSelectValue(cell, box) {
+  function isSelectValue(ctx, cell, box) {
     const x = (box.left + box.right) / 2;
     const y = (box.top + box.bottom) / 2;
-    return Array.from(cell.querySelectorAll('[role="combobox"], [aria-haspopup="listbox"]')).some((el) => {
+    return ctx.find(cell, '[role="combobox"], [aria-haspopup="listbox"]').some((el) => {
       const r = el.getBoundingClientRect();
       return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
     });
@@ -828,21 +908,20 @@
 
   function contentExtent(ctx, el, withGraphics) {
     const range = ctx.doc.createRange();
-    const walker = ctx.doc.createTreeWalker(el, 4);
     let left = Infinity;
     let right = -Infinity;
     let carrier = null;
-    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
-      if (!n.nodeValue.trim() || (n.parentElement && !ctx.visible(n.parentElement))) continue;
+    for (const n of ctx.textNodes(el)) {
+      if (!n.nodeValue.trim() || !ctx.visible(ctx.box(ctx.parent(n)))) continue;
       range.selectNodeContents(n);
       const r = range.getBoundingClientRect();
       if (r.width <= 0) continue;
       left = Math.min(left, r.left);
       right = Math.max(right, r.right);
-      carrier = carrier || n.parentElement;
+      carrier = carrier || ctx.parent(n);
     }
     if (withGraphics) {
-      for (const g of el.querySelectorAll('svg, img')) {
+      for (const g of ctx.find(el, 'svg, img')) {
         if (!ctx.visible(g)) continue;
         const r = g.getBoundingClientRect();
         left = Math.min(left, r.left);
@@ -862,7 +941,7 @@
   // link that fills the cell) that holds it. A box that stops short of that edge does not move it.
   function innerRightAt(ctx, cell, el) {
     if (el === cell) return cellInnerRight(ctx, cell);
-    const edge = innerRightAt(ctx, cell, el.parentElement);
+    const edge = innerRightAt(ctx, cell, ctx.parent(el));
     const s = ctx.style(el);
     const right = el.getBoundingClientRect().right;
     return s.display === 'contents' || right + px(s.marginRight) < edge - 2 ? edge : right - px(s.borderRightWidth) - px(s.paddingRight);
@@ -886,7 +965,7 @@
 
   // Where a number ends with the icon right after it ("+12.4% ▲").
   function endWithIcon(ctx, cell, right) {
-    const icons = Array.from(cell.querySelectorAll('svg, img')).filter((g) => ctx.visible(g)).map((g) => g.getBoundingClientRect());
+    const icons = ctx.find(cell, 'svg, img').filter((g) => ctx.visible(g)).map((g) => g.getBoundingClientRect());
     const next = icons.find((r) => r.left >= right - 2 && r.left <= right + 12);
     return next ? next.right : right;
   }
@@ -894,12 +973,12 @@
   // Whether a badge around the number, or an icon after it, reaches the inner right edge of the cell.
   function paintsToEdge(ctx, cell) {
     const edge = cellInnerRight(ctx, cell) - 2;
-    return Array.from(cell.querySelectorAll('*')).some((n) => ctx.visible(n) && n.getBoundingClientRect().right >= edge && (n.matches('svg, img') || paintsBox(ctx, n)));
+    return ctx.find(cell, '*').some((n) => ctx.visible(n) && n.getBoundingClientRect().right >= edge && (n.matches('svg, img') || paintsBox(ctx, n)));
   }
 
   // A month grid is a calendar, not a data table: each row is a week of 7 cells, and each cell
   // starts with its day of the month, one more than the cell before (or 1 where a month starts).
-  function isCalendarGrid(rows) {
+  function isCalendarGrid(ctx, rows) {
     if (rows.length < 2) return false;
     let pairs = 0;
     let steps = 0;
@@ -907,7 +986,7 @@
       const week = cells.length === 8 ? cells.slice(1) : cells; // a leading week-number column
       if (week.length !== 7) return false;
       const days = week.map((c) => {
-        const m = /^(\d{1,2})(?!\d)/.exec((c.innerText || c.textContent || '').trim());
+        const m = /^(\d{1,2})(?!\d)/.exec((ctx.text(c) || c.textContent || '').trim());
         return m && +m[1] >= 1 && +m[1] <= 31 ? +m[1] : null;
       });
       for (let i = 1; i < 7; i++) {
@@ -921,7 +1000,7 @@
 
   function bodyRows(ctx) {
     const groups = [];
-    for (const table of ctx.doc.querySelectorAll('table')) {
+    for (const table of ctx.query('table')) {
       if (!ctx.visible(table)) continue;
       const rows = [];
       for (const tr of table.querySelectorAll(':scope > tbody > tr')) {
@@ -929,28 +1008,28 @@
       }
       groups.push(rows);
     }
-    for (const grid of ctx.doc.querySelectorAll('[role="grid"], [role="table"], [role="treegrid"]')) {
+    for (const grid of ctx.query('[role="grid"], [role="table"], [role="treegrid"]')) {
       if (grid.tagName === 'TABLE' || !ctx.visible(grid)) continue;
       const rows = [];
-      for (const r of grid.querySelectorAll('[role="row"]')) {
-        if (!ctx.visible(r) || r.querySelector('[role="columnheader"]')) continue;
-        rows.push({ row: r, cells: Array.from(r.querySelectorAll('[role="cell"], [role="gridcell"], [role="rowheader"]')), table: grid });
+      for (const r of ctx.find(grid, '[role="row"]')) {
+        if (!ctx.visible(r) || ctx.find(r, '[role="columnheader"]').length) continue;
+        rows.push({ row: r, cells: ctx.find(r, '[role="cell"], [role="gridcell"], [role="rowheader"]'), table: grid });
       }
       groups.push(rows);
     }
     // Row height, stacking and numeric rules are for data tables; a month grid is checked as body text.
-    const calendars = groups.filter(isCalendarGrid);
+    const calendars = groups.filter((g) => isCalendarGrid(ctx, g));
     if (calendars.length) ctx.metrics.calendarGrids = calendars.length;
     return groups.filter((g) => !calendars.includes(g)).flat();
   }
 
-  function headerCellsOf(table) {
+  function headerCellsOf(ctx, table) {
     if (table.tagName === 'TABLE') {
       const rows = table.tHead ? table.tHead.rows : [];
       return rows.length ? Array.from(rows[rows.length - 1].cells) : [];
     }
-    const hr = Array.from(table.querySelectorAll('[role="row"]')).find((r) => r.querySelector('[role="columnheader"]'));
-    return hr ? Array.from(hr.querySelectorAll('[role="columnheader"]')) : [];
+    const hr = ctx.find(table, '[role="row"]').find((r) => ctx.find(r, '[role="columnheader"]').length);
+    return hr ? ctx.find(hr, '[role="columnheader"]') : [];
   }
 
   // Adds the first column of each cell in the rows of a <thead>, <tbody> or <tfoot> to `starts`. A cell with a rowspan
@@ -971,8 +1050,8 @@
   }
 
   // The header of each column: the lowest header cell above it, or null where that one stands above several columns.
-  function columnHeaders(table, starts) {
-    if (table.tagName !== 'TABLE') return headerCellsOf(table);
+  function columnHeaders(ctx, table, starts) {
+    if (table.tagName !== 'TABLE') return headerCellsOf(ctx, table);
     const headers = [];
     for (const row of table.tHead ? table.tHead.rows : []) {
       for (const cell of row.cells) {
@@ -1007,42 +1086,42 @@
       cells.forEach((cell, i) => {
         // A cell across columns is a label when it starts the row. Later ones can hold a pager, a form or the details
         // of the row above.
-        if (totals && ((i === 0 && cell.colSpan > 1) || cell.querySelector('table, nav, button, input, select'))) return;
+        if (totals && ((i === 0 && cell.colSpan > 1) || ctx.find(cell, 'table, nav, button, input, select').length)) return;
         const start = table.tagName === 'TABLE' ? starts.get(cell) : i;
         if (start === undefined) return;
         const column = start + (cell.colSpan || 1) - 1; // a number across columns ends in the last of them
-        const text = (cell.innerText || '').trim();
+        const text = ctx.text(cell).trim();
         if (!stats.has(column)) stats.set(column, { numbers: [], totals: [], nonEmpty: 0 });
         const st = stats.get(column);
         if (!totals && text && text !== '—' && text !== '-') st.nonEmpty++;
         const line = cellLines(ctx, cell)[0];
         const first = line ? lineText(line) : '';
-        const langEl = cell.closest('[lang]');
+        const langEl = ctx.closest(cell, '[lang]');
         if (!isNumericText(first, langEl ? langEl.getAttribute('lang') : null)) return;
         const digits = line.boxes.find((b) => /\d/.test(b.node.nodeValue)) || line.boxes[0];
-        if (isSelectValue(cell, digits)) return;
+        if (isSelectValue(ctx, cell, digits)) return;
         const last = line.boxes.reduce((a, b) => (b.right > a.right ? b : a));
         const number = { cell, first, digits, totals, column: st, left: Math.min(...line.boxes.map((b) => b.left)), right: last.right };
         number.atCellEdge = last.right >= cellInnerRight(ctx, cell) - 2;
-        number.atBoxEdge = endWithIcon(ctx, cell, last.right) >= innerRightAt(ctx, cell, last.node.parentElement) - 2;
+        number.atBoxEdge = endWithIcon(ctx, cell, last.right) >= innerRightAt(ctx, cell, ctx.parent(last.node)) - 2;
         (totals ? st.totals : st.numbers).push(number);
         numbers.push(number);
       });
     }
     for (const [table, stats] of columns) {
-      const headers = columnHeaders(table, starts);
+      const headers = columnHeaders(ctx, table, starts);
       for (const [i, st] of stats) {
         const th = headers[i];
         // A number below a column of text counts its cells, as the people on a day in a shift roster. A right-aligned
         // header says that the column holds numbers, also when they stand in inputs.
-        st.counts = !st.numbers.length && !(th && (th.innerText || '').trim() && isRightAligned(ctx, th, true));
+        st.counts = !st.numbers.length && !(th && ctx.text(th).trim() && isRightAligned(ctx, th, true));
         st.edge = sharedRightEdge(st.numbers.length ? st.numbers : st.totals);
       }
     }
     numbers = numbers.filter((n) => !(n.totals && n.column.counts));
     for (const { cell, digits } of numbers) {
       total++;
-      const s = ctx.style(digits.node.parentElement);
+      const s = ctx.style(ctx.parent(digits.node));
       if (/tabular-nums/.test(s.fontVariantNumeric) || /tnum/.test(s.fontFeatureSettings) || isMono(familyOf(s))) continue;
       nonTabular++;
       report(ctx, 'tabular-nums', 'error', tabMsg, cell, s.fontVariantNumeric, 'tabular-nums');
@@ -1055,11 +1134,11 @@
       report(ctx, 'numeric-align', 'error', msg, cell, 'not right-aligned: ' + first, 'right-aligned');
     }
     for (const [table, stats] of columns) {
-      const headers = columnHeaders(table, starts);
+      const headers = columnHeaders(ctx, table, starts);
       for (const [i, st] of stats) {
         if (st.nonEmpty < 2 || st.numbers.length / st.nonEmpty < 0.6) continue;
         const th = headers[i];
-        if (!th || !(th.innerText || '').trim()) continue;
+        if (!th || !ctx.text(th).trim()) continue;
         // Over a shared edge the header ends there too, or at the cell edge that the badges or icons reach.
         const ends = (withGraphics) => (contentExtent(ctx, th, withGraphics) || { right: st.edge }).right;
         if (st.edge !== null && [true, false].some((g) => Math.abs(ends(g) - st.edge) <= 2)) continue;
@@ -1073,7 +1152,7 @@
   }
 
   function checkTablePlacement(ctx) {
-    const first = Array.from(ctx.doc.querySelectorAll('table, [role="grid"], [role="table"], [role="treegrid"]')).find((t) => ctx.visible(t));
+    const first = ctx.query('table, [role="grid"], [role="table"], [role="treegrid"]').find((t) => ctx.visible(t));
     if (!first) return;
     const top = first.getBoundingClientRect().top + ctx.win.scrollY;
     ctx.metrics.firstTableTop = Math.round(top);
@@ -1100,28 +1179,28 @@
     if (ctx.opts.pageType !== 'list') return;
     // The first table with rows: Element Plus, and Ant Design with a fixed header, draw the header as a table of its own.
     const withRows = new Set(ctx.rows().map((r) => r.table));
-    const table = Array.from(ctx.doc.querySelectorAll('table, [role="grid"], [role="table"], [role="treegrid"]')).find((t) => ctx.visible(t) && withRows.has(t));
+    const table = ctx.query('table, [role="grid"], [role="table"], [role="treegrid"]').find((t) => ctx.visible(t) && withRows.has(t));
     if (!table) return;
     // Only the table's own page area counts (not a site footer), and a pager in the table's <tfoot> counts (MUI's TableFooter).
-    const scope = table.closest('main, [role="main"]') || ctx.doc.body;
+    const scope = ctx.closest(table, 'main, [role="main"]') || ctx.doc.body;
     const tfoot = table.querySelector(':scope > tfoot');
-    const after = (el) => (!table.contains(el) || (tfoot && tfoot.contains(el))) && !el.contains(table) && table.compareDocumentPosition(el) & 4; // DOCUMENT_POSITION_FOLLOWING
-    const controls = Array.from(scope.querySelectorAll('button, a, [role="button"]')).filter((el) => ctx.visible(el) && after(el));
-    const nameOf = (el) => accessibleName(ctx, el) || el.innerText;
+    const after = (el) => (!ctx.contains(table, el) || (tfoot && ctx.contains(tfoot, el))) && !ctx.contains(el, table) && ctx.before(table, el);
+    const controls = ctx.find(scope, 'button, a, [role="button"]').filter((el) => ctx.visible(el) && after(el));
+    const nameOf = (el) => accessibleName(ctx, el) || ctx.text(el);
 
     const loadMore = controls.find((el) => isLoadMoreName(nameOf(el)));
     // Ant Design puts title="Next Page" on the <li> around the Next button; a list item inside the table's rows is not a pager.
     const itemTitle = (el) => {
-      const li = el.closest('li');
-      return li && scope.contains(li) && !li.closest('thead, tbody') ? li.getAttribute('title') : null;
+      const li = ctx.closest(el, 'li');
+      return li && ctx.contains(scope, li) && !ctx.closest(li, 'thead, tbody') ? li.getAttribute('title') : null;
     };
     let pager = controls.find((el) => isNextPageName(nameOf(el)) || isNextPageName(el.getAttribute('title')) || isNextPageName(itemTitle(el)) || (el.getAttribute('rel') || '').split(/\s+/).includes('next'));
     if (!pager) {
-      const numbered = controls.filter((el) => /^\d{1,4}$/.test((el.innerText || '').trim()));
-      pager = numbered.find((el) => numbered.some((o) => o !== el && o.parentElement === el.parentElement));
+      const numbered = controls.filter((el) => /^\d{1,4}$/.test(ctx.text(el).trim()));
+      pager = numbered.find((el) => numbered.some((o) => o !== el && ctx.parent(o) === ctx.parent(el)));
     }
     if (!pager) {
-      pager = Array.from(scope.querySelectorAll('[aria-label], [class]')).find(
+      pager = ctx.find(scope, '[aria-label], [class]').find(
         (el) => ctx.visible(el) && after(el) && /pagination|pager|phân trang/i.test((el.getAttribute('aria-label') || '') + ' ' + (el.getAttribute('class') || ''))
       );
     }
@@ -1133,26 +1212,27 @@
     if (pager) {
       // The pager's region: its highest ancestor that does not hold the table, plus what follows the table beside it.
       let parts;
-      if (tfoot && tfoot.contains(pager)) parts = [tfoot];
+      if (tfoot && ctx.contains(tfoot, pager)) parts = [tfoot];
       else {
         let top = pager;
-        while (top.parentElement && !top.parentElement.contains(table)) top = top.parentElement;
-        parts = Array.from(top.parentElement ? top.parentElement.children : [top]).filter((el) => el === top || (!el.contains(table) && after(el)));
+        while (ctx.parent(top) && !ctx.contains(ctx.parent(top), table)) top = ctx.parent(top);
+        const beside = ctx.parent(top) ? Array.from(renderedNodes(ctx.parent(top))).filter((n) => n.nodeType === 1) : [top];
+        parts = beside.filter((el) => el === top || (!ctx.contains(el, table) && after(el)));
       }
       // Only what is rendered counts: not hidden parts, and not script, style or template text.
       parts = parts.filter((el) => ctx.visible(el) && !/^(?:script|style|template)$/i.test(el.tagName));
-      const regionText = parts.map((el) => el.innerText || '').join('\n');
+      const regionText = parts.map((el) => ctx.text(el)).join('\n');
       if (!hasRangeOrTotal(regionText)) missing.push('no range or total');
       const sizeOptions = /^\d+(?:\s*\/\s*(?:page|trang))?$/i;
       const isSize = (el) => {
-        if (isPageSizeLabel(accessibleName(ctx, el)) || (el.parentElement && isPageSizeLabel(el.parentElement.innerText))) return true;
+        if (isPageSizeLabel(accessibleName(ctx, el)) || (ctx.parent(el) && isPageSizeLabel(ctx.text(ctx.parent(el))))) return true;
         const options = Array.from(el.querySelectorAll('option'));
         if (options.some((o) => isPageSizeLabel(o.textContent))) return true;
         return el.tagName === 'SELECT' && options.length > 0 && options.every((o) => sizeOptions.test(o.textContent.trim()));
       };
       // A transparent size control (Ant's combobox input) still shows its label in the region text.
       const sizeSel = 'select, [role="combobox"], [aria-haspopup="listbox"]';
-      const hasSize = isPageSizeText(regionText) || parts.some((part) => Array.from(part.querySelectorAll(sizeSel)).concat(part.matches(sizeSel) ? [part] : []).some((el) => ctx.visible(el) && isSize(el)));
+      const hasSize = isPageSizeText(regionText) || parts.some((part) => ctx.find(part, sizeSel).concat(part.matches(sizeSel) ? [part] : []).some((el) => ctx.visible(el) && isSize(el)));
       if (!hasSize) missing.push('no page size next to the pager');
     }
     if (!missing.length) return;
@@ -1170,9 +1250,9 @@
   // A row that holds a record. The empty row that keeps a virtualised list's scroll height does not, and neither does one
   // cell across the whole table: "No orders match these filters", a group heading, the details of the row above.
   function holdsRecord(ctx, { row, cells, table }) {
-    const lone = cells.length === 1 && (cells[0].colSpan > 1 || headerCellsOf(table).length > 1);
+    const lone = cells.length === 1 && (cells[0].colSpan > 1 || headerCellsOf(ctx, table).length > 1);
     if (lone && cells[0].getBoundingClientRect().width >= row.getBoundingClientRect().width * 0.9) return false;
-    return cells.some((c) => cellLines(ctx, c).length > 0 || Array.from(c.querySelectorAll('input, select, textarea, button, img, svg')).some((el) => ctx.visible(el)));
+    return cells.some((c) => cellLines(ctx, c).length > 0 || ctx.find(c, 'input, select, textarea, button, img, svg').some((el) => ctx.visible(el)));
   }
 
   // A narrow layout can turn a record into a card with its cells one below another.
@@ -1237,20 +1317,20 @@
   // parts. `self` is the control being named, which its label may wrap.
   function spokenText(ctx, root, self) {
     let text = '';
-    for (const n of root.childNodes) {
+    for (const n of renderedNodes(root)) {
       if (n.nodeType === 3 && ctx.style(root).visibility === 'visible') text += n.nodeValue;
       if (n.nodeType !== 1 || n === self || n.matches('[aria-hidden="true"], input, select, textarea, style, script, noscript, template, desc')) continue;
       const display = ctx.style(n).display;
       if (display === 'none') continue;
       const image = n.matches('img, svg, [role="img"]') ? (n.getAttribute('alt') ?? n.getAttribute('title')) : '';
       const part = (n.getAttribute('aria-label') || '').trim() || image || spokenText(ctx, n, self);
-      text += display === 'inline' && n.tagName !== 'BR' ? part : ' ' + part + ' ';
+      text += (display === 'inline' && n.tagName !== 'BR') || ctx.box(n) !== n ? part : ' ' + part + ' ';
     }
     return text;
   }
 
   function isRendered(ctx, el) {
-    for (let n = el; n; n = n.parentElement) if (ctx.style(n).display === 'none') return false;
+    for (let n = el; n; n = ctx.parent(n)) if (ctx.style(n).display === 'none') return false;
     return ctx.style(el).visibility === 'visible';
   }
 
@@ -1263,7 +1343,7 @@
     const text = (n) => (n.getAttribute('aria-label') || '').trim() || (isRendered(ctx, n) ? spokenText(ctx, n, el) : n.textContent);
     const ids = (el.getAttribute('aria-labelledby') || '').split(/\s+/).filter(Boolean);
     return (
-      cleanName(ids.map((id) => ctx.doc.getElementById(id)).filter(Boolean).map(text).join(' ')) ||
+      cleanName(ids.map((id) => el.getRootNode().getElementById(id)).filter(Boolean).map(text).join(' ')) ||
       cleanName(el.getAttribute('aria-label')) ||
       cleanName(Array.from(el.labels || []).filter((l) => isRendered(ctx, l)).map(text).join(' '))
     );
@@ -1287,7 +1367,7 @@
 
   function checkControlNames(ctx) {
     const sel = 'button, a[href], [role="button"], [role="menuitem"], [role="tab"], summary, input[type="button"], input[type="submit"]';
-    for (const el of ctx.doc.querySelectorAll(sel)) {
+    for (const el of ctx.query(sel)) {
       if (!ctx.visible(el) || el.matches(FIELDS)) continue; // a switch or combobox built on a button: field-name
       measured(ctx, 'icon-button-name', 1);
       if (accessibleName(ctx, el)) continue;
@@ -1318,7 +1398,10 @@
   // Links inside running text are exempt from WCAG 2.5.8.
   function isInlineLink(ctx, el) {
     if (el.tagName !== 'A' || ctx.style(el).display !== 'inline') return false;
-    return !!el.parentElement && ownText(el.parentElement).length > 0;
+    let around = ctx.parent(el);
+    // A link component stands in the text like the link in it.
+    while (around && ctx.shadow && !ownText(around) && (ctx.box(around) !== around || (around.shadowRoot && ctx.style(around).display === 'inline'))) around = ctx.parent(around);
+    return !!around && ownText(around).length > 0;
   }
 
   // As WCAG 2.5.8 says it: a 24px circle on the centre of a small target meets no other target, nor the circle of another
@@ -1332,7 +1415,7 @@
   }
 
   function checkTargetSize(ctx) {
-    const targets = Array.from(ctx.doc.querySelectorAll(TARGETS))
+    const targets = ctx.query(TARGETS)
       .filter((el) => ctx.visible(el) && !el.disabled && !isInlineLink(ctx, el) && !isClippedAway(ctx, el))
       .map((el) => {
         const box = targetRect(el);
@@ -1343,7 +1426,7 @@
     let small = 0;
     for (const t of targets) {
       if (!t.small) continue;
-      const crowded = targets.some((o) => o !== t && !o.el.contains(t.el) && !t.el.contains(o.el) && meetsCircle(t, o));
+      const crowded = targets.some((o) => o !== t && !ctx.contains(o.el, t.el) && !ctx.contains(t.el, o.el) && meetsCircle(t, o));
       if (!crowded) continue;
       small++;
       report(ctx, 'target-size', 'error', 'Pointer targets are at least 24×24px, or have 24px of clear space (WCAG 2.5.8)', t.el, Math.round(t.w) + '×' + Math.round(t.h) + 'px', '≥24×24px');
@@ -1352,18 +1435,18 @@
     measured(ctx, 'target-size', targets.length);
   }
 
-  function isDisabled(el) {
-    return !!el.closest('[disabled], [aria-disabled="true"], fieldset[disabled]');
+  function isDisabled(ctx, el) {
+    return !!ctx.closest(el, '[disabled], [aria-disabled="true"], fieldset[disabled]');
   }
 
   function checkContrast(ctx) {
     let checked = 0;
     let unknown = 0;
     for (const el of ctx.textEls) {
-      if (isDisabled(el) || el.closest('[aria-hidden="true"]')) continue;
+      if (isDisabled(ctx, el) || ctx.closest(el, '[aria-hidden="true"]')) continue;
       const s = ctx.style(el);
       let opacity = 1;
-      for (let n = el; n && n.nodeType === 1; n = n.parentElement) opacity *= parseFloat(ctx.style(n).opacity);
+      for (let n = el; n; n = ctx.parent(n)) opacity *= parseFloat(ctx.style(n).opacity);
       const base = ctx.toRgba(s.color);
       const fg = { r: base.r, g: base.g, b: base.b, a: base.a * opacity };
       const bg = effectiveBackground(ctx, el, fillsBehindText(ctx, el));
@@ -1387,8 +1470,8 @@
   // The element floats above the page, or is the first painted box inside a container that does: most toasts are a box in
   // a fixed corner. A container over most of the window is the page's own layout, unless clicks pass through it.
   function isOverlay(ctx, el) {
-    if (el.closest(OVERLAY)) return true;
-    for (let n = el; n && n !== ctx.doc.body; n = n.parentElement) {
+    if (ctx.closest(el, OVERLAY)) return true;
+    for (let n = el; n && n !== ctx.doc.body; n = ctx.parent(n)) {
       if (n !== el && paintsBox(ctx, n)) return false;
       const s = ctx.style(n);
       if (s.position !== 'fixed' && !(s.position === 'absolute' && (parseInt(s.zIndex, 10) || 0) > 0)) continue;
@@ -1402,7 +1485,7 @@
 
   // Pie and donut charts: a graphic with role="img", or a circle.
   function isChartShape(ctx, el, r) {
-    if (el.closest('[role="img"]')) return true;
+    if (ctx.closest(el, '[role="img"]')) return true;
     const radius = String(ctx.style(el).borderTopLeftRadius).trim().split(/\s+/)[0];
     return radius.endsWith('%') ? parseFloat(radius) >= 50 : px(radius) >= Math.min(r.width, r.height) / 2 - 0.5;
   }
@@ -1445,10 +1528,10 @@
         report(ctx, 'uppercase-text', 'warn', 'Use sentence case for labels, table headers and buttons — no ALL-CAPS text', el, ownText(el).slice(0, 30), 'sentence case');
       }
     }
-    for (const el of ctx.doc.querySelectorAll('nav a, nav button, button, a[href], [role="button"], [role="menuitem"], [role="tab"], h1, h2, h3')) {
+    for (const el of ctx.query('nav a, nav button, button, a[href], [role="button"], [role="menuitem"], [role="tab"], h1, h2, h3')) {
       if (!ctx.visible(el)) continue;
       measured(ctx, 'emoji-icon', 1);
-      const text = (el.innerText || '').replace(/[©®™]/g, '');
+      const text = ctx.text(el).replace(/[©®™]/g, '');
       if (EMOJI_RE.test(text)) {
         report(ctx, 'emoji-icon', 'error', 'Use icons from one icon set, never emoji, in navigation, buttons and headings', el, text.trim().slice(0, 30), 'icon component');
       }
@@ -1460,35 +1543,35 @@
 
   // Header actions: visible controls outside the title and outside navigation (breadcrumbs, tabs) that does not hold the title.
   function headerActions(ctx, container, h1) {
-    return Array.from(container.querySelectorAll('button, a[href], [role="button"]')).filter((b) => {
-      if (!ctx.visible(b) || b.matches(CHOICE) || (h1 && h1.contains(b))) return false;
-      const nav = b.closest('nav, [role="navigation"]');
-      return !nav || (!!h1 && nav.contains(h1));
+    return ctx.find(container, 'button, a[href], [role="button"]').filter((b) => {
+      if (!ctx.visible(b) || b.matches(CHOICE) || (h1 && ctx.contains(h1, b))) return false;
+      const nav = ctx.closest(b, 'nav, [role="navigation"]');
+      return !nav || (!!h1 && ctx.contains(nav, h1));
     });
   }
 
   // The page header is [data-page-header], or the nearest compact ancestor of the first h1 that holds actions.
   function pageHeader(ctx) {
-    const explicit = ctx.doc.querySelector('[data-page-header]');
+    const [explicit] = ctx.query('[data-page-header]');
     if (explicit && ctx.visible(explicit)) return explicit;
-    const h1 = Array.from(ctx.doc.querySelectorAll('h1')).find((h) => ctx.visible(h));
+    const h1 = ctx.query('h1').find((h) => ctx.visible(h));
     if (!h1) return null;
     let title = null;
-    for (let n = h1.parentElement, depth = 0; n && n !== ctx.doc.body && depth < 4; n = n.parentElement, depth++) {
+    for (let n = ctx.parent(h1), depth = 0; n && n !== ctx.doc.body && depth < 4; n = ctx.parent(n), depth++) {
       if (n.getBoundingClientRect().height > 240) break;
       const actions = headerActions(ctx, n, h1);
       if (!actions.length) continue;
       if (!title) {
         // A lone link before the title can be a way back. Keep this block as a fallback.
         if (actions.length !== 1 || !actions[0].matches('a[href]:not([role="button"])')) return n;
-        if (!(actions[0].compareDocumentPosition(h1) & 4)) return n; // DOCUMENT_POSITION_FOLLOWING
+        if (!ctx.before(actions[0], h1)) return n;
         title = n;
         continue;
       }
       // Look beside the title, without pulling in a toolbar below it.
       const row = title.getBoundingClientRect();
       if (actions.some((action) => {
-        if (title.contains(action)) return false;
+        if (ctx.contains(title, action)) return false;
         const rect = action.getBoundingClientRect();
         return rect.top < row.bottom && rect.bottom > row.top;
       })) return n;
@@ -1501,7 +1584,7 @@
     ctx.metrics.pageHeader = header ? selectorFor(header) : null;
     measured(ctx, 'single-primary-action', header ? 1 : 0);
     if (!header) return;
-    const h1 = Array.from(header.querySelectorAll('h1')).find((h) => ctx.visible(h)) || null;
+    const h1 = ctx.find(header, 'h1').find((h) => ctx.visible(h)) || null;
     const surface = effectiveBackground(ctx, header) || { r: 255, g: 255, b: 255, a: 1 };
     const filled = headerActions(ctx, header, h1).filter((b) => {
       const s = ctx.style(b);
@@ -1518,7 +1601,7 @@
   // An element with the hidden attribute that still renders: a display utility (`flex`, `grid`, `block`) declared after
   // `[hidden] { display: none }` wins at equal specificity, so closed dialogs, bulk bars and empty states show on load.
   function checkHiddenOverridden(ctx) {
-    const hidden = Array.from(ctx.doc.querySelectorAll('[hidden]')).filter((el) => el.getAttribute('hidden') !== 'until-found');
+    const hidden = ctx.query('[hidden]').filter((el) => el.getAttribute('hidden') !== 'until-found');
     measured(ctx, 'hidden-overridden', hidden.length);
     for (const el of hidden) {
       const display = ctx.style(el).display;
@@ -1533,7 +1616,7 @@
   // grows with its content (`<main class="overflow-y-auto">` in a `min-h-screen` shell, a table in `overflow-x-auto`)
   // the page scrolls instead, and the element scrolls away with the content. Only vertical stickiness is checked.
   function scrollParent(ctx, el) {
-    for (let n = el.parentElement; n && n !== ctx.doc.body && n !== ctx.doc.documentElement; n = n.parentElement) {
+    for (let n = ctx.parent(el); n && n !== ctx.doc.body && n !== ctx.doc.documentElement; n = ctx.parent(n)) {
       const s = ctx.style(n);
       if (/auto|scroll|hidden|overlay/.test(s.overflowX + ' ' + s.overflowY)) return n;
     }
@@ -1566,7 +1649,7 @@
       // A bottom bar matters when it starts below the visible area; a top header when the scroll can carry it away.
       const needed = bottomBar ? r.bottom > viewBottom + 1 : range > r.top - viewTop + 1;
       if (!needed) continue;
-      const actions = bottomBar && el.querySelector('button, [role="button"], a[href], input[type="submit"]');
+      const actions = bottomBar && ctx.find(el, 'button, [role="button"], a[href], input[type="submit"]').length;
       report(
         ctx,
         'sticky-inert',
@@ -1589,8 +1672,8 @@
     const type = ctx.opts.pageType;
     let n = 0;
     for (const el of ctx.all) {
-      if (!el.matches(FIELD_SELECTOR) || el.closest('table, [role="grid"], [role="toolbar"], [role="search"], nav')) continue;
-      if (type ? !LABEL_PAGE_TYPES.includes(type) : !el.closest('form')) continue;
+      if (!el.matches(FIELD_SELECTOR) || ctx.closest(el, 'table, [role="grid"], [role="toolbar"], [role="search"], nav')) continue;
+      if (type ? !LABEL_PAGE_TYPES.includes(type) : !ctx.closest(el, 'form')) continue;
       const label = (el.labels ? Array.from(el.labels) : []).find((l) => !l.contains(el) && ctx.visible(l) && !isClippedAway(ctx, l));
       if (!label) continue;
       n++;
@@ -1613,10 +1696,10 @@
   // box over a transparent or clipped native checkbox, which still counts, and keep copies under aria-hidden, which do not.
   function checkFieldNames(ctx) {
     let n = 0;
-    for (const el of ctx.doc.querySelectorAll(FIELDS)) {
-      const parts = [el, ...el.querySelectorAll(FIELDS)]; // a role="combobox" wrapper and its <input> are one control
-      if (el.closest('[aria-hidden="true"]') || el.parentElement.closest(FIELD_ROLES) || parts.some(hasPlaceholder)) continue;
-      const drawn = /^(?:checkbox|radio)$/.test(el.type) && isRendered(ctx, el) && ctx.visible(el.parentElement) && !isClippedAway(ctx, el.parentElement);
+    for (const el of ctx.query(FIELDS)) {
+      const parts = [el, ...ctx.find(el, FIELDS)]; // a role="combobox" wrapper and its <input> are one control
+      if (ctx.closest(el, '[aria-hidden="true"]') || ctx.closest(ctx.parent(el), FIELD_ROLES) || parts.some(hasPlaceholder)) continue;
+      const drawn = /^(?:checkbox|radio)$/.test(el.type) && isRendered(ctx, el) && ctx.visible(ctx.box(ctx.parent(el))) && !isClippedAway(ctx, ctx.box(ctx.parent(el)));
       if (!drawn && (!ctx.visible(el) || isClippedAway(ctx, el))) continue;
       n++;
       if (parts.some((part) => accessibleName(ctx, part))) continue;
@@ -1646,12 +1729,12 @@
     let n = 0;
     for (const el of ctx.all) {
       // Read-only and disabled fields are not typed into, so their type changes nothing.
-      if (el.tagName !== 'INPUT' || el.readOnly || el.disabled || el.closest('[role="search"]')) continue;
+      if (el.tagName !== 'INPUT' || el.readOnly || el.disabled || ctx.closest(el, '[role="search"]')) continue;
       const type = (el.getAttribute('type') || 'text').toLowerCase();
       if (!['text', 'email', 'tel'].includes(type)) continue;
-      const label = Array.from(el.labels || []).flatMap((l) => [l, ...l.querySelectorAll('*')]).map((n) => ownText(n));
+      const label = Array.from(el.labels || []).flatMap((l) => [l, ...ctx.find(l, '*')]).map((n) => ownText(n));
       const hints = [...label, el.getAttribute('aria-label'), el.getAttribute('autocomplete'), el.name, el.id];
-      const lang = el.closest('[lang]');
+      const lang = ctx.closest(el, '[lang]');
       const want = contactKind(hints.find((hint) => CONTACT_HINT.test(hint || '')), lang && lang.getAttribute('lang'));
       if (!want) continue;
       n++;
@@ -1665,16 +1748,16 @@
   // Contact values in the content are links: an email address as mailto:, a phone number as tel:. Only text that is
   // entirely one address or number counts, and navigation, menus and the app header (the signed-in user) are skipped.
   function checkContactLinks(ctx) {
-    const main = ctx.doc.querySelector('main, [role="main"]');
+    const [main] = ctx.query('main, [role="main"]');
     let n = 0;
     for (const el of ctx.textEls) {
-      if (main ? !main.contains(el) : el.closest('nav, aside, [role="banner"], [role="navigation"], [role="menu"]')) continue;
-      if (el.closest('input, textarea, select, option, code, pre, [contenteditable="true"]')) continue;
+      if (main ? !ctx.contains(main, el) : ctx.closest(el, 'nav, aside, [role="banner"], [role="navigation"], [role="menu"]')) continue;
+      if (ctx.closest(el, 'input, textarea, select, option, code, pre, [contenteditable="true"]')) continue;
       const text = ownText(el);
       const kind = looksLikeEmail(text) ? 'email' : looksLikePhone(text) ? 'phone' : null;
       if (!kind) continue;
       n++;
-      if (el.closest(kind === 'email' ? 'a[href^="mailto:"]' : 'a[href^="tel:"]')) continue;
+      if (ctx.closest(el, kind === 'email' ? 'a[href^="mailto:"]' : 'a[href^="tel:"]')) continue;
       report(ctx, 'contact-link', 'warn', 'Email addresses and phone numbers are links: `mailto:` and `tel:` (the tel: href in international form)', el, kind + ' as plain text', kind === 'email' ? 'a mailto: link' : 'a tel: link');
     }
     measured(ctx, 'contact-link', n);
@@ -1685,15 +1768,15 @@
   // with column headers or form controls is not a label–value table.
   function checkRowHeaders(ctx) {
     let n = 0;
-    for (const table of ctx.doc.querySelectorAll('table')) {
-      if (!ctx.visible(table) || table.closest('[role="presentation"], [role="none"], [role="grid"]')) continue;
-      if (table.querySelector('thead th, input, select, textarea, button')) continue;
+    for (const table of ctx.query('table')) {
+      if (!ctx.visible(table) || ctx.closest(table, '[role="presentation"], [role="none"], [role="grid"]')) continue;
+      if (ctx.find(table, 'thead th, input, select, textarea, button').length) continue;
       const rows = Array.from(table.rows).filter((r) => r.closest('table') === table && ctx.visible(r));
       if (rows.length < 2) continue;
       const first = Array.from(rows[0].cells);
       if (first.length > 1 && first.every((c) => c.tagName === 'TH')) continue;
       const label = (c) => {
-        const t = (c.innerText || '').trim();
+        const t = ctx.text(c).trim();
         return t.length > 0 && !isNumericText(t);
       };
       const pairs = rows.filter((r) => r.cells.length === 2 && label(r.cells[0]));
@@ -1716,9 +1799,9 @@
 
   function checkSlotNames(ctx) {
     const byText = new Map();
-    for (const el of ctx.doc.querySelectorAll('button, a[href], [role="button"], [role="gridcell"][tabindex]')) {
+    for (const el of ctx.query('button, a[href], [role="button"], [role="gridcell"][tabindex]')) {
       if (!ctx.visible(el)) continue;
-      const text = (el.innerText || '').replace(/\s+/g, ' ').trim();
+      const text = ctx.text(el).replace(/\s+/g, ' ').trim();
       if (!FREE_SLOT.test(text)) continue;
       const key = text.toLowerCase();
       if (!byText.has(key)) byText.set(key, []);
@@ -1737,11 +1820,48 @@
     measured(ctx, 'slot-name', n);
   }
 
-  const CHECKS = [checkTypography, checkRadius, checkTables, checkRowHeaders, checkPagination, checkControlNames, checkSlotNames, checkTargetSize, checkContrast, checkDecoration, checkPrimaryActions, checkHiddenOverridden, checkSticky, checkLabelPosition, checkFieldNames, checkPlaceholderLabels, checkInputTypes, checkContactLinks];
+  // What the audit cannot look into: iframes, and elements that may keep their content in a closed shadow root. A page
+  // cannot tell a closed root from none, so a custom element counts when it takes up space and nothing in it can be read.
+  function findNotAudited(ctx) {
+    const list = [];
+    for (const el of ctx.elements) {
+      const frame = el.matches('iframe, frame');
+      if (!frame && !(el.localName.includes('-') && el.matches(':defined') && !el.shadowRoot)) continue;
+      const { width, height } = el.getBoundingClientRect();
+      if (width <= 200 || height <= 200 || !ctx.visible(el)) continue;
+      if (!frame && (ownText(el) || ctx.find(el, '*').some((n) => ctx.visible(n)))) continue;
+      const item = { selector: selectorFor(el), width: Math.round(width), height: Math.round(height), reason: frame ? 'iframe' : 'closed shadow root' };
+      if (frame) item.url = frameUrl(el);
+      item.message = notAuditedText(item);
+      list.push(item);
+    }
+    ctx.metrics.notAudited = list;
+  }
+
+  // Why a part of the page is not in the score, and what to do about it.
+  function notAuditedText({ selector, width, height, url }) {
+    const place = selector + ' (' + width + '×' + height + 'px)';
+    return url === undefined
+      ? 'Nothing in ' + place + ' could be read, as in a closed shadow root, so the score leaves it out: check it by eye'
+      : 'The iframe ' + place + ' shows ' + url + ', which the score leaves out: ' + (/^(?:https?|file):/.test(url) ? 'audit that address too' : 'check it by eye');
+  }
+
+  // The address an iframe shows now, or the one it was given when it belongs to another site.
+  function frameUrl(el) {
+    try {
+      const { href } = el.contentWindow.location;
+      if (href !== 'about:blank') return href;
+    } catch (e) {
+      // Another origin.
+    }
+    return el.src || 'about:blank';
+  }
+
+  const CHECKS = [checkTypography, checkRadius, checkTables, checkRowHeaders, checkPagination, checkControlNames, checkSlotNames, checkTargetSize, checkContrast, checkDecoration, checkPrimaryActions, checkHiddenOverridden, checkSticky, checkLabelPosition, checkFieldNames, checkPlaceholderLabels, checkInputTypes, checkContactLinks, findNotAudited];
 
   // ------------------------------------------------------------------ entry point
 
-  function summarize(score, violations, skippedRules) {
+  function summarize(score, violations, skippedRules, notAudited) {
     const lines = [violations.length ? 'Score ' + score + '/100 — ' + violations.length + ' rule(s) violated:'
       : 'Score 100/100 — no measurable violations. Still walk the manual checklist in SKILL.md.'];
     for (const v of violations) {
@@ -1749,6 +1869,7 @@
       const where = ex ? ' — e.g. ' + (ex.selector || 'page') + ': ' + ex.actual + ' (expected ' + ex.expected + ')' : '';
       lines.push((v.severity === 'error' ? '✗ ' : '! ') + v.rule + ' ×' + v.count + ': ' + v.message + where);
     }
+    for (const part of notAudited) lines.push('! Not audited: ' + part.message);
     if (skippedRules.length) lines.push('Skipped desktop-density rules: ' + skippedRules.join(', '));
     return lines.join('\n');
   }
@@ -1771,7 +1892,7 @@
       score,
       metrics: ctx.metrics,
       violations,
-      summary: summarize(score, violations, ctx.skippedRules),
+      summary: summarize(score, violations, ctx.skippedRules, ctx.metrics.notAudited),
     };
   }
 

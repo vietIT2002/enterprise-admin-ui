@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- Web components with nothing to report. Each one is right only as it is rendered: the button's text is white in the
+     page and stands on the dark button of the root, the link component stands inside a sentence, the field takes its name
+     from an element of its own root, and the numbers of the table end below their header. -->
+<meta name="audit-page-type" content="detail">
+<meta name="audit-expect" content="">
+<title>Order SO-1043</title>
+<style>
+  html { font: 14px/20px system-ui, sans-serif; color: #0f172a; background: #fff; }
+  body { margin: 0; }
+  main { padding: 16px 24px; }
+  h1 { font-size: 20px; line-height: 28px; margin: 0 0 16px; }
+  ui-button { color: #fff; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Order SO-1043</h1>
+  <p>The courier left a note, see <ui-link>the note</ui-link> or <ui-link>the photo</ui-link> before you call.</p>
+  <ui-button>Send the invoice</ui-button>
+  <ui-button><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10" stroke="currentColor"></path></svg><span>Print</span></ui-button>
+  <ui-field></ui-field>
+  <ui-lines></ui-lines>
+</main>
+<script>
+  const define = (name, html) => customElements.define(name, class extends HTMLElement {
+    constructor() { super(); this.attachShadow({ mode: 'open' }).innerHTML = html; }
+  });
+  define('ui-button', '<style>button { font: inherit; color: inherit; height: 32px; padding: 0 12px; border: 0; border-radius: 4px; background: #1d4ed8; }</style><button><slot></slot></button>');
+  define('ui-link', '<style>a { color: #1d4ed8; }</style><a href="#note"><slot></slot></a>');
+  define('ui-field', '<style>div { margin: 16px 0 4px; } input { font: inherit; width: 240px; height: 32px; box-sizing: border-box; border: 1px solid #64748b; border-radius: 4px; }</style><div id="name">Reference</div><input aria-labelledby="name">');
+  define('ui-lines', `<style>table { width: 480px; margin-top: 16px; border-collapse: collapse; font-variant-numeric: tabular-nums; } th, td { height: 40px; padding: 0 12px; text-align: left; } .n { text-align: right; }</style>
+    <table><thead><tr><th>Product</th><th class="n">Amount</th></tr></thead>
+    <tbody><tr><td>Paper A4</td><td class="n">1,250.00</td></tr><tr><td>Ink</td><td class="n">82.50</td></tr></tbody></table>`);
+</script>
+</body>
+</html>

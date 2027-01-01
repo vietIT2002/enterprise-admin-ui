@@ -504,6 +504,68 @@ test('input-type asks for email or tel only where the field holds one', async ()
   assert.equal(result.metrics.applicable['input-type'], 6);
 });
 
+// A custom element with this HTML in its shadow root.
+const component = (name, html, mode = 'open') => `<script>customElements.define('${name}', class extends HTMLElement { constructor() { super(); this.attachShadow({ mode: '${mode}' }).innerHTML = ${JSON.stringify(html).replaceAll('</', '<\\/')}; } })</script>`;
+
+test('open shadow roots: the text, controls and fields in them are measured, and a selector names the host', async () => {
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  try {
+    await page.goto(pathToFileURL(fixtures.find((f) => f.file === 'web-components.html').path).href);
+    await page.addScriptTag({ path: AUDIT });
+    const result = await page.evaluate(() => enterpriseAdminAudit({ pageType: 'detail' }));
+    const selector = (rule) => result.violations.find((v) => v.rule === rule).examples.map((e) => e.selector);
+    assert.deepEqual(selector('text-contrast'), ['body > order-page >>> main > p.pale:nth-of-type(2)']);
+    assert.deepEqual(selector('icon-button-name'), ['body > order-page >>> main > icon-button >>> button']);
+    assert.deepEqual(result.metrics.notAudited, []);
+  } finally {
+    await page.close();
+  }
+});
+
+test('open shadow roots: a slotted text is judged on the box of its slot, and what no slot takes is not judged', async () => {
+  const result = await auditHtml(
+    '<p>Ready to review the orders of this week.</p><ui-chip><span id="dark">Overdue</span></ui-chip><ui-chip id="plain">Late</ui-chip><ui-empty><span id="unslotted" style="color:#eee">Hidden</span></ui-empty>',
+    null, component('ui-chip', '<div style="background:#1e293b;padding:8px"><slot></slot></div>') + component('ui-empty', '<p>No orders match these filters.</p>'));
+  assert.deepEqual(found(result, 'text-contrast'), ['span#dark', 'slot']);
+});
+
+test('open shadow roots: fields, small targets and misaligned numbers in them are reported', async () => {
+  const result = await auditHtml('<p>Ready to review the orders of this week.</p><ui-filter></ui-filter><ui-tools></ui-tools><ui-lines></ui-lines>', null,
+    component('ui-filter', '<style>input{height:32px}</style><input id="bare"><div id="l">Customer</div><input id="named" aria-labelledby="l"><label>Region <input id="wrapped"></label>') +
+    component('ui-tools', '<style>button{width:16px;height:16px;padding:0;border:0}</style><button id="a" aria-label="Edit"></button><button id="b" aria-label="Copy"></button>') +
+    component('ui-lines', '<style>td,th{height:40px;width:200px;text-align:left;font-variant-numeric:tabular-nums}</style><table><thead><tr><th>Product</th><th>Amount</th></tr></thead><tbody><tr><td>Paper</td><td id="n1">1,250.00</td></tr><tr><td>Ink</td><td id="n2">82.50</td></tr></tbody></table>'));
+  assert.deepEqual(found(result, 'field-name'), ['ui-filter >>> input#bare']);
+  assert.deepEqual(found(result, 'target-size'), ['button#a', 'button#b'].map((s) => 'ui-tools >>> ' + s));
+  assert.deepEqual(found(result, 'numeric-align'), ['ui-lines >>> td#n1', 'ui-lines >>> td#n2', 'th:nth-of-type(2)']);
+});
+
+test('notAudited lists each visible iframe over 200×200px with its address, also in a shadow root', async () => {
+  const frame = (id, width, height, more = '') => `<iframe id="${id}" ${more} style="width:${width}px;height:${height}px;border:0;display:block"></iframe>`;
+  const result = await auditHtml(
+    '<p>Ready to review the orders of this week.</p>' +
+      frame('at', 200, 300) + frame('low', 300, 200) + frame('over', 201, 201, 'src="about:blank#orders"') + frame('inline', 400, 300, 'srcdoc="<p style=font-size:9px>Orders</p>"') +
+      frame('gone', 400, 300, 'hidden') + `<div style="visibility:hidden">${frame('unseen', 400, 300)}</div><ui-portal></ui-portal>`,
+    null, '<style>[hidden]{display:none!important}</style>' + component('ui-portal', frame('inner', 640, 480, 'src="data:text/html,<p>Invoices</p>"')));
+  assert.deepEqual(result.metrics.notAudited.map(({ selector, width, height, reason }) => [selector.split(/ > (?!>)|>>> /).pop(), width, height, reason]), [
+    ['iframe#over', 201, 201, 'iframe'],
+    ['iframe#inline', 400, 300, 'iframe'],
+    ['iframe#inner', 640, 480, 'iframe'],
+  ]);
+  assert.equal(result.metrics.notAudited[0].url, 'about:blank#orders');
+  assert.equal(result.score, 100, 'the score does not change');
+  assert.match(result.summary, /^! Not audited: .*iframe#over.*about:blank#orders/m);
+});
+
+test('notAudited lists a large component in which nothing can be read, as with a closed shadow root', async () => {
+  const size = 'style="display:block;width:400px;height:300px"';
+  const result = await auditHtml(
+    `<p>Ready to review the orders of this week.</p><ui-closed id="closed" ${size}></ui-closed><ui-closed id="small" style="display:block;width:400px;height:40px"></ui-closed>` +
+      `<ui-open id="open" ${size}></ui-open><ui-light id="light" ${size}>Orders of this week</ui-light><ui-later id="undefined" ${size}></ui-later>`,
+    null, component('ui-closed', '<p style="font-size:9px">Orders</p>', 'closed') + component('ui-open', '<p>Orders of this week</p>') + "<script>customElements.define('ui-light', class extends HTMLElement {})</script>");
+  assert.deepEqual(result.metrics.notAudited.map((n) => [n.selector, n.reason, 'url' in n]), [['ui-closed#closed', 'closed shadow root', false]]);
+  assert.match(result.summary, /^! Not audited: .*ui-closed#closed/m);
+});
+
 test('the sample report in docs/audit.md is what the audit says about that page', async () => {
   const doc = readFileSync(fileURLToPath(new URL('../docs/audit.md', import.meta.url)), 'utf8').replace(/\r\n?/g, '\n');
   const [, name, sample] = doc.match(/```text\n\$ node \S+audit-cli\.mjs \S+ --type form\n(\S+)  \(pageType: form\)\n([\s\S]*?)\n```/);

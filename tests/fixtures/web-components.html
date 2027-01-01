@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- An order page built with web components: what it shows is in open shadow roots, one of them inside another. The
+     10px text, the pale grey and the icon button without a name are all in there. -->
+<meta name="audit-page-type" content="detail">
+<meta name="audit-expect" content="font-size-base icon-button-name text-contrast">
+<title>Order SO-1043</title>
+<style>
+  html { font: 14px/20px system-ui, sans-serif; color: #0f172a; background: #fff; }
+  body { margin: 0; }
+</style>
+</head>
+<body>
+<order-page></order-page>
+<script>
+  const define = (name, html) => customElements.define(name, class extends HTMLElement {
+    constructor() { super(); this.attachShadow({ mode: 'open' }).innerHTML = html; }
+  });
+  define('icon-button', `<style>button { width: 32px; height: 32px; border: 1px solid #cbd5e1; border-radius: 4px; background: #fff; }</style>
+    <button><svg width="16" height="16" viewBox="0 0 16 16"><path d="M3 4h10M4 4l1 10h6l1-10" fill="none" stroke="currentColor"></path></svg></button>`);
+  define('order-page', `<style>main { padding: 16px 24px; } h1 { font-size: 20px; line-height: 28px; margin: 0 0 16px; } .note { font-size: 10px; } .pale { color: #cbd5e1; }</style>
+    <main>
+      <h1>Order SO-1043</h1>
+      <p class="note">Paid on 4 November 2026 and waiting for the courier, who comes each day at four in the afternoon.</p>
+      <p class="pale">Ordered by phone</p>
+      <icon-button></icon-button>
+    </main>`);
+</script>
+</body>
+</html>
