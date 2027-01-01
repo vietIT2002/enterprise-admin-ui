@@ -175,7 +175,7 @@ export const matches = (text: string, query: string) => foldVi(text).includes(fo
 
 One market per file, in `references/locales/`: number, money and date formats, time zone, phone and tax numbers, sorting and search. Open only the project's own, such as `references/locales/de-DE.md`.
 
-There are files for `vi-VN`, `en-GB`, `en-IN`, `de-DE`, `fr-FR`, `tr-TR`, `pt-BR`, `zh-CN`, `ja-JP`, `ko-KR`.
+There are files for `vi-VN`, `en-GB`, `en-IN`, `de-DE`, `fr-FR`, `tr-TR`, `pt-BR`, `zh-CN`, `ja-JP`, `ko-KR`, `th-TH`.
 
 ## Code: formatters
 

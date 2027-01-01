@@ -261,7 +261,7 @@ Open the files your task needs, one file per call; several calls can run at once
 | `references/navigation-layout.md` | app shell, sidebar, page header, breadcrumbs, settings navigation |
 | `references/icons.md` | which controls carry an icon, the icon for each action, icon fonts |
 | `references/tokens.md` | applying tokens in shadcn, Tailwind v3/v4 or plain CSS; changing the accent |
-| `references/data-formatting.md` and `references/locales/<locale>.md` | numbers, money, dates, time zones, empty values; the second file is for the project's market: `de-DE`, `en-GB`, `en-IN`, `fr-FR`, `ja-JP`, `ko-KR`, `pt-BR`, `tr-TR`, `vi-VN`, `zh-CN` |
+| `references/data-formatting.md` and `references/locales/<locale>.md` | numbers, money, dates, time zones, empty values; the second file is for the project's market: `de-DE`, `en-GB`, `en-IN`, `fr-FR`, `ja-JP`, `ko-KR`, `pt-BR`, `th-TH`, `tr-TR`, `vi-VN`, `zh-CN` |
 | `references/bulk-import-export.md` | select-all-matching, partial failures, CSV import, export |
 | `references/accessibility.md` | WCAG 2.2 AA checklist: keyboard, focus, names, live regions, targets |
 | `references/anti-patterns.md` | template tells with the fix for each; reviewing AI-built screens |

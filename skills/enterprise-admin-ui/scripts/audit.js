@@ -108,9 +108,9 @@
   // Currency: symbol or code before (USD 1,250.00, $151,000, R$ 1.250,40, ₩1,250, ￥1,250, ₺1.250,40)
   // or after (1.250.000 VNĐ, 1.250,00 €, 1,250원, 1,250円, 1.250,40 BRL), any case.
   // Percent sign: after (12.5%, 12,5 %) or before, as Turkish writes it (%12,5, +%3,6).
-  const CURRENCY_CODE = 'VN\\u0110|VND|USD|EUR|GBP|CNY|BRL|KRW|JPY|TRY|INR';
-  const CURRENCY_PREFIX = 'R\\$|US\\$|[$\\u20ac\\u00a3\\u00a5\\uffe5\\u20ab\\u20a9\\u20ba\\u20b9]';
-  const CURRENCY_SUFFIX = 'R\\$|US\\$|[$\\u20ac\\u00a3\\u00a5\\uffe5\\u20ab\\u0111\\u0110\\u20a9\\u20ba\\u20b9\\uc6d0\\u5186]';
+  const CURRENCY_CODE = 'VN\\u0110|VND|USD|EUR|GBP|CNY|BRL|KRW|JPY|TRY|INR|THB';
+  const CURRENCY_PREFIX = 'R\\$|US\\$|[$\\u20ac\\u00a3\\u00a5\\uffe5\\u20ab\\u20a9\\u20ba\\u20b9\\u0e3f]';
+  const CURRENCY_SUFFIX = 'R\\$|US\\$|[$\\u20ac\\u00a3\\u00a5\\uffe5\\u20ab\\u0111\\u0110\\u20a9\\u20ba\\u20b9\\u0e3f\\uc6d0\\u5186]';
   const NUMERIC_RE = new RegExp(
     `^[+\\-\\u2212(]?\\s*(?:(?:${CURRENCY_CODE})\\s?|(?:${CURRENCY_PREFIX})\\s?|%\\s?)?` +
       '(?:\\d{1,3}([., ])\\d{3}(?:\\1\\d{3})*(?:[.,]\\d+)?|[1-9]\\d?(?:,\\d{2})*,\\d{3}(?:\\.\\d+)?|[1-9]\\d*(?:[.,]\\d+)?|0(?:[.,]\\d+)?)' +

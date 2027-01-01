@@ -31,10 +31,10 @@ test('isNumericText: amounts, percents, counts and signed values', () => {
 });
 
 test('isNumericText: locale currency symbols, suffixes and ISO codes before and after the amount', () => {
-  for (const text of ['R$ 1.250,40', '-R$ 1.250,40', '₩1,250', '￥1,250', '1,250원', '1,250円', '₺1.234.567,50', '₹12,50,000.40', '1.250,00 US$']) {
+  for (const text of ['R$ 1.250,40', '-R$ 1.250,40', '₩1,250', '￥1,250', '1,250원', '1,250円', '₺1.234.567,50', '₹12,50,000.40', '1.250,00 US$', '฿1,250.40', '-฿1,250.40', '1,250.40 ฿']) {
     assert.equal(t.isNumericText(text), true, text);
   }
-  for (const code of ['VND', 'USD', 'EUR', 'GBP', 'CNY', 'BRL', 'KRW', 'JPY', 'TRY', 'INR']) {
+  for (const code of ['VND', 'USD', 'EUR', 'GBP', 'CNY', 'BRL', 'KRW', 'JPY', 'TRY', 'INR', 'THB']) {
     assert.equal(t.isNumericText(`${code} 1,250.40`), true, `${code} before`);
     assert.equal(t.isNumericText(`1,250.40 ${code}`), true, `${code} after`);
     assert.equal(t.isNumericText(`${code.toLowerCase()} 1.250,40`), true, `${code} lowercase before`);
@@ -75,7 +75,7 @@ test('isNumericText: a percent sign before the number, as tr-TR writes it, or af
 });
 
 test('isNumericText: IDs, codes, phone numbers, dates and text are not numbers', () => {
-  for (const text of ['', '—', '0123', 'DH-1043', 'INV-2026-0187', '04/11/2026', '2026-11-04', '15:58', '0903 123 456', '+84903123456', 'Paid', '1.250.000 ₫ (đã trả)', 'x'.repeat(33)]) {
+  for (const text of ['', '—', '0123', 'DH-1043', 'INV-2026-0187', '04/11/2026', '2026-11-04', '15:58', '0903 123 456', '+84903123456', 'THB', '฿', 'THB-1043', '+66810000000', '0123456789012', 'Paid', '1.250.000 ₫ (đã trả)', 'x'.repeat(33)]) {
     assert.equal(t.isNumericText(text), false, text);
   }
 });
