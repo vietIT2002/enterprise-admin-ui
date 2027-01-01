@@ -82,7 +82,7 @@
       </div>
       <div class="flex shrink-0 items-center gap-2">
         <button type="button" id="btn-print" class="inline-flex h-8 items-center gap-1.5 rounded border border-slate-300 bg-white px-3 hover:bg-slate-50"><svg class="size-4 shrink-0" aria-hidden="true"><use href="#i-printer"/></svg>Print</button>
-        <button type="button" id="btn-ship" class="inline-flex h-8 items-center gap-1.5 rounded bg-blue-700 px-3 font-medium text-white hover:bg-blue-800"><svg class="size-4 shrink-0" aria-hidden="true"><use href="#i-truck"/></svg>Ship order</button>
+        <button type="button" id="btn-ship" data-when="Pending" class="inline-flex h-8 items-center gap-1.5 rounded bg-blue-700 px-3 font-medium text-white hover:bg-blue-800"><svg class="size-4 shrink-0" aria-hidden="true"><use href="#i-truck"/></svg>Ship order</button>
         <button type="button" id="btn-more" aria-haspopup="menu" aria-expanded="false" aria-label="More actions for SO-1043" title="More actions for SO-1043" class="inline-flex h-8 w-8 items-center justify-center rounded border border-slate-300 bg-white hover:bg-slate-50"><svg class="size-4 shrink-0" aria-hidden="true"><use href="#i-ellipsis"/></svg></button>
       </div>
     </header>
@@ -181,7 +181,7 @@
 
 <div id="menu" role="menu" hidden class="fixed z-20 w-44 rounded-md border border-slate-200 bg-white py-1 shadow-md">
   <button type="button" role="menuitem" tabindex="-1" data-act="duplicate" class="flex h-8 w-full items-center gap-2 px-3 text-left hover:bg-slate-100"><svg class="size-4 shrink-0" aria-hidden="true"><use href="#i-copy-plus"/></svg>Duplicate</button>
-  <button type="button" role="menuitem" tabindex="-1" data-act="cancel" class="flex h-8 w-full items-center gap-2 px-3 text-left text-red-700 hover:bg-slate-100"><svg class="size-4 shrink-0" aria-hidden="true"><use href="#i-ban"/></svg>Cancel order</button>
+  <button type="button" role="menuitem" tabindex="-1" data-act="cancel" data-when="Pending" class="flex h-8 w-full items-center gap-2 px-3 text-left text-red-700 hover:bg-slate-100"><svg class="size-4 shrink-0" aria-hidden="true"><use href="#i-ban"/></svg>Cancel order</button>
 </div>
 
 <div id="backdrop" hidden class="fixed inset-0 z-30 bg-slate-900/40"></div>
@@ -211,7 +211,7 @@
   function daysFromToday(numberOfDays, hours = 0, mins = 0){
     return new Date(today.getFullYear(), today.getMonth(), today.getDate() + numberOfDays, hours, mins);
   }
-  const order = { date: daysFromToday(-2, 9, 12), due: daysFromToday(28), vatRate: 0.1 };
+  const order = { status: 'Pending', date: daysFromToday(-2, 9, 12), due: daysFromToday(28), vatRate: 0.1 };
   
   let lines = [
     { product: 'Steel shelf 120 cm', code: 'SH-120', qty: 12, price: 89.5 },
@@ -223,6 +223,8 @@
     { at: daysFromToday(-2, 9, 20).toISOString(), who: 'Le Thu Ha', what: 'sent the order confirmation to binh@minhphat.example' },
     { at: daysFromToday(-2, 9, 12).toISOString(), who: 'Nguyen Van Binh', what: 'placed the order online' },
   ];
+
+  const TONE = { Draft: 'bg-slate-100 text-slate-700', Pending: 'bg-blue-50 text-blue-800', Shipped: 'bg-blue-50 text-blue-800', Delivered: 'bg-green-50 text-green-800', Cancelled: 'bg-red-50 text-red-800' };
 
   const $ = (id) => document.getElementById(id);
   // Every value from the URL or from data goes through esc() on its way into HTML, so it shows as text and never runs.
@@ -282,11 +284,23 @@
     show('activity', activity.length ? 'ready' : 'empty');
   }
 
+  // The only place that changes the status: the badge and the actions change with it. data-when on a button lists the
+  // statuses, separated by spaces, in which its action makes sense. A button without it is always there.
+  function setStatus(status) {
+    order.status = status;
+    $('status').textContent = status;
+    $('status').className = `inline-flex h-6 items-center whitespace-nowrap rounded-full px-2 text-xs font-medium ${TONE[status]}`;
+    const focused = document.activeElement;
+    document.querySelectorAll('[data-when]').forEach((b) => (b.hidden = !b.dataset.when.split(' ').includes(status)));
+    if (focused.hidden) $('btn-more').focus();
+  }
+
   $('btn-print').addEventListener('click', () => window.print());
-  $('btn-ship').addEventListener('click', () => { $('status').textContent = 'Shipped'; toast('Order SO-1043 marked as shipped.'); });
+  $('btn-ship').addEventListener('click', () => { setStatus('Shipped'); toast('Order SO-1043 marked as shipped.'); });
   // The menu (references/accessibility.md): arrows, Home and End move, Escape returns to the button; Tab, a click outside and scrolling close it.
   const menu = $('menu');
   let menuFor, menuTop;
+  const menuItems = () => [...menu.children].filter((item) => !item.hidden);
   const topOf = (id) => $(id)?.getBoundingClientRect().top;
   function openMenu(button) {
     closeMenu();
@@ -298,7 +312,7 @@
     const b = button.getBoundingClientRect(), below = b.bottom + 4;
     menu.style.top = (below + menu.offsetHeight <= innerHeight ? below : Math.max(4, b.top - 4 - menu.offsetHeight)) + 'px';
     menu.style.left = Math.max(4, Math.min(b.right, innerWidth - 4) - menu.offsetWidth) + 'px';
-    menu.firstElementChild.focus();
+    menuItems()[0].focus();
   }
   function closeMenu(back) {
     if (menu.hidden) return;
@@ -307,7 +321,7 @@
     if (back) $(menuFor)?.focus({ preventScroll: true });
   }
   menu.addEventListener('keydown', (e) => {
-    const items = [...menu.children], i = items.indexOf(document.activeElement);
+    const items = menuItems(), i = items.indexOf(document.activeElement);
     const to = { ArrowDown: i + 1, ArrowUp: i - 1, Home: 0, End: -1 }[e.key];
     if (to !== undefined) { e.preventDefault(); items.at(to % items.length).focus(); }
     if (e.key === 'Tab' || e.key === 'Escape') { e.stopPropagation(); closeMenu(true); }
@@ -328,7 +342,7 @@
     if (e.key === 'Tab') { e.preventDefault(); $(e.target.id === 'confirm-ok' ? 'confirm-cancel' : 'confirm-ok').focus(); }
   });
   $('confirm-cancel').addEventListener('click', closeConfirm);
-  $('confirm-ok').addEventListener('click', () => { $('status').textContent = 'Cancelled'; $('status').className = 'inline-flex h-6 items-center whitespace-nowrap rounded-full bg-red-50 px-2 text-xs font-medium text-red-800'; closeConfirm(); toast('Order SO-1043 cancelled.'); });
+  $('confirm-ok').addEventListener('click', () => { setStatus('Cancelled'); closeConfirm(); toast('Order SO-1043 cancelled.'); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('confirm').hidden) closeConfirm(); });
   document.querySelectorAll('.retry').forEach((b) => b.addEventListener('click', () => { location.search = ''; }));
 
@@ -337,6 +351,7 @@
   $('sidebar').addEventListener('click', (e) => { if (e.target.closest('a')) $('sidebar').hidePopover(); });
 
   if (forced === 'empty') { lines = []; activity.length = 0; }
+  setStatus(order.status);
   render();
   if (forced === 'loading' || forced === 'error') { show('lines', forced); show('activity', forced); }
   show('page', forced === 'not-found' || forced === 'no-permission' ? forced : 'ready');

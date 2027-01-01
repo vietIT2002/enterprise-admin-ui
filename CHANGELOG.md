@@ -34,6 +34,7 @@ All notable changes to this project are documented here. The format follows [Kee
 - The board example uses theme colours, so its column titles are readable in dark mode (#137).
 - `audit.js` 0.10.0: `pagination` checks the pager of a table that draws its header as a table of its own, as Element Plus does, and Ant Design with `scroll={{ y }}` or `sticky`. It looked only at the header, which has no rows (#225).
 - `audit.js` 0.10.0: `tabular-nums` accepts numbers in a monospace font, where every digit already has the same width (#213).
+- `detail.html` offers only the actions that fit the status of the order. A cancelled order could still be shipped, a shipped order could be shipped again, and the badge kept the red of "Cancelled". One function, `setStatus`, now changes the status, the badge and the actions (#237).
 
 ### Docs
 

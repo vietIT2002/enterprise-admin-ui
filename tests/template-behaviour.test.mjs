@@ -359,7 +359,8 @@ test('list: the menu of the last row stays inside the window', async () => {
 
 const TOASTS = {
   list: (page) => page.click('#btn-export'),
-  detail: (page) => page.click('#btn-ship'),
+  // With the keyboard: a toast that is still shown lies over the first item of the menu.
+  detail: async (page) => { await page.press('#btn-more', 'Enter'); await press(page, 'Enter'); },
   form: async (page) => { await fillOrder(page); await page.click('#save'); await page.clock.runFor(700); },
 };
 for (const name of ALL) {
@@ -599,6 +600,65 @@ test('form: the sticky bar never covers the focused control', async () => {
 });
 
 // Detail
+
+// What the page offers now: the badge, the buttons in the header and the items of the menu.
+async function offers(page) {
+  const badge = page.locator('#status');
+  await page.click('#btn-more');
+  const menu = await page.locator('#menu').getByRole('menuitem').allInnerTexts();
+  await press(page, 'Escape');
+  return {
+    status: await badge.innerText(),
+    tone: (await badge.getAttribute('class')).split(' ').filter((c) => /^(bg|text)-[a-z]+-\d+$/.test(c)).join(' '),
+    header: (await page.locator('header').getByRole('button').allInnerTexts()).map((t) => t.trim()).filter(Boolean),
+    menu: menu.map((t) => t.trim()),
+  };
+}
+
+test('detail: the badge and the actions follow the status of the order', async () => {
+  let tones;
+  await open('list', {}, async (page) => { tones = await page.evaluate(() => TONE); });
+  const pending = { status: 'Pending', tone: tones.Pending, header: ['Print', 'Ship order'], menu: ['Duplicate', 'Cancel order'] };
+  const closed = (status) => ({ status, tone: tones[status], header: ['Print'], menu: ['Duplicate'] });
+
+  await open('detail', {}, async (page) => {
+    assert.deepEqual(await page.evaluate(() => TONE), tones, 'a status has the same colour in the list and on the page');
+    assert.deepEqual(await offers(page), pending);
+    await page.locator('#btn-ship').focus();
+    await press(page, 'Enter');
+    assert.equal(await focused(page), 'btn-more', 'focus moves on when Ship order goes away');
+    assert.deepEqual(await offers(page), closed('Shipped'));
+  });
+
+  await open('detail', {}, async (page) => {
+    await page.click('#btn-more');
+    await page.click('[data-act=cancel]');
+    await page.click('#confirm-cancel');
+    assert.deepEqual(await offers(page), pending, 'Keep order changes nothing');
+    await page.click('#btn-more');
+    await page.click('[data-act=cancel]');
+    await page.click('#confirm-ok');
+    assert.equal(await focused(page), 'btn-more');
+    assert.deepEqual(await offers(page), closed('Cancelled'));
+
+    // A copy of the page with one more item: the keys go past the item that is not shown.
+    await page.evaluate(() => {
+      const item = document.querySelector('[data-act=duplicate]').cloneNode(true);
+      item.dataset.act = 'archive';
+      document.getElementById('menu').append(item);
+    });
+    const act = () => page.evaluate(() => document.activeElement.dataset.act);
+    await page.press('#btn-more', 'Enter');
+    for (const [key, to] of [['ArrowDown', 'archive'], ['ArrowDown', 'duplicate'], ['ArrowUp', 'archive']]) {
+      await press(page, key);
+      assert.equal(await act(), to, key);
+    }
+    await press(page, 'Escape');
+    await page.evaluate(() => { document.querySelector('[data-act=duplicate]').hidden = true; });
+    await page.press('#btn-more', 'Enter');
+    assert.equal(await act(), 'archive', 'the menu opens on the first item that is shown');
+  });
+});
 
 test('detail: an order that does not exist, one without access, and an error each say what to do', async () => {
   for (const [state, message, action] of [['not-found', /Order SO-1043 does not exist/, null], ['no-permission', /You don't have access to order SO-1043 Ask an administrator/, null], ['error', /could not be loaded/, 'Retry']]) {
