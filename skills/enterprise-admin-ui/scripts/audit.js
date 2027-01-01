@@ -46,6 +46,7 @@
     'single-primary-action',
     'hidden-overridden',
     'sticky-inert',
+    'page-overflow',
     'label-beside-field',
     'field-name',
     'placeholder-label',
@@ -1579,6 +1580,47 @@
     }
   }
 
+  // The boxes of the text written directly in `el`: a long link can run out of a paragraph that itself fits.
+  function ownTextRects(ctx, el) {
+    return Array.from(el.childNodes).filter((n) => n.nodeType === 3 && n.nodeValue.trim()).flatMap((n) => {
+      const range = ctx.doc.createRange();
+      range.selectNodeContents(n);
+      return Array.from(range.getClientRects());
+    });
+  }
+
+  // The page scrolls sideways. Elements that are not visible count too, because they widen the page as well.
+  function checkPageOverflow(ctx) {
+    measured(ctx, 'page-overflow', 1);
+    const { doc, win } = ctx;
+    const page = doc.scrollingElement || doc.documentElement;
+    const width = page.clientWidth;
+    if (!doc.body || page.scrollWidth - width <= 1) return;
+    // The window takes `overflow` from <html>, or from <body> when <html> sets none.
+    const overflow = [doc.documentElement, doc.body].map((el) => ctx.style(el).overflowX).find((v) => v !== 'visible');
+    if (/hidden|clip/.test(overflow)) return;
+    const rtl = ctx.style(doc.body).direction === 'rtl';
+    const past = (r) => (r.right > r.left ? (rtl ? -(r.left + win.scrollX) : r.right + win.scrollX - width) : 0);
+    const message = 'The page does not scroll sideways (WCAG 1.4.10): a wide table scrolls inside its own container (overflow-x-auto), and everything else fits the window';
+    let done = null; // an element whose content needs no look of its own
+    for (const el of doc.querySelectorAll('body, body *')) {
+      if (done && done.contains(el)) continue;
+      const { position } = ctx.style(el);
+      if (position === 'fixed') {
+        done = el; // it stays in the window, so the page does not grow with it
+        continue;
+      }
+      const box = el.getBoundingClientRect();
+      const rects = [el === doc.body ? box : clippedRect(ctx, el.parentElement, position, box), ...ownTextRects(ctx, el).map((r) => clippedRect(ctx, el, 'static', r))];
+      const most = Math.max(...rects.map(past));
+      if (most <= 1) continue;
+      done = el;
+      report(ctx, 'page-overflow', 'error', message, el, Math.round(most) + 'px past the ' + (rtl ? 'left' : 'right') + ' edge', 'inside the ' + width + 'px window');
+    }
+    // A pseudo-element can widen the page too, and its box cannot be read.
+    if (!ctx.byRule['page-overflow']) report(ctx, 'page-overflow', 'error', message, null, page.scrollWidth + 'px wide', 'at most ' + width + 'px');
+  }
+
   const FIELD_SELECTOR = 'input:not([type]), input[type="text"], input[type="email"], input[type="tel"], input[type="number"], input[type="date"], input[type="password"], input[type="url"], input[type="time"], input[type="datetime-local"], select, textarea';
   const LABEL_PAGE_TYPES = ['form', 'settings', 'wizard'];
 
@@ -1737,7 +1779,7 @@
     measured(ctx, 'slot-name', n);
   }
 
-  const CHECKS = [checkTypography, checkRadius, checkTables, checkRowHeaders, checkPagination, checkControlNames, checkSlotNames, checkTargetSize, checkContrast, checkDecoration, checkPrimaryActions, checkHiddenOverridden, checkSticky, checkLabelPosition, checkFieldNames, checkPlaceholderLabels, checkInputTypes, checkContactLinks];
+  const CHECKS = [checkTypography, checkRadius, checkTables, checkRowHeaders, checkPagination, checkControlNames, checkSlotNames, checkTargetSize, checkContrast, checkDecoration, checkPrimaryActions, checkHiddenOverridden, checkSticky, checkPageOverflow, checkLabelPosition, checkFieldNames, checkPlaceholderLabels, checkInputTypes, checkContactLinks];
 
   // ------------------------------------------------------------------ entry point
 

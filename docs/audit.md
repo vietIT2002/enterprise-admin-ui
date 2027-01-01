@@ -174,7 +174,7 @@ The skill asks your agent to run `audit-cli.mjs` before it hands a page back. He
 
 ## Rules
 
-The audit has 27 rules. ✗ marks an error and ! a warning. A rule applies to every page type unless its entry says otherwise. All of them look only at what is rendered: a closed dialog, a hidden tab or a menu that is not open is not judged, so audit an address that opens it.
+The audit has 28 rules. ✗ marks an error and ! a warning. A rule applies to every page type unless its entry says otherwise. All of them look only at what is rendered: a closed dialog, a hidden tab or a menu that is not open is not judged, so audit an address that opens it.
 
 A rule can be wrong about your page. If so, please [report it](https://github.com/vietIT2002/enterprise-admin-ui/issues/new?template=false-positive.yml).
 
@@ -251,6 +251,9 @@ A rule can be wrong about your page. If so, please [report it](https://github.co
 
 #### sticky-inert
 ✗ or ! A sticky header or bar really sticks. When a wrapper around it has `overflow-auto` but grows with its content, the page scrolls instead, and the bar scrolls away. Let the page scroll, or give the wrapper a fixed height. It is an error for a bar at the bottom that holds buttons, because Save is then out of sight, and a warning otherwise. Only vertical sticking is checked.
+
+#### page-overflow
+✗ The page does not scroll sideways, at any width, so that nobody has to scroll in two directions to read it ([WCAG 1.4.10](https://www.w3.org/WAI/WCAG22/Understanding/reflow.html)). A wide table scrolls inside its own container with `overflow-x-auto`, and a flex or grid item around it needs `min-w-0`. The report names the outermost elements that reach past the edge, or only the page when it is a `::before` or `::after`. Run it at `--viewport 390x844` and `--viewport 320x180` too. Content that is cut off by `overflow-x: hidden` on the page, and a shell whose `main` scrolls sideways in the place of the page, are not found.
 
 #### radius-scale
 ✗ or ! No corner is rounder than 8 px (error), and the page uses at most 3 different radii (warning). Use 4 px for controls, 6 px for cards and 8 px for dialogs. Pills and circles are not counted.

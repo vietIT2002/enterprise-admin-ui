@@ -7,6 +7,7 @@ All notable changes to this project are documented here. The format follows [Kee
 ### Added
 
 - A target of the audit can be a folder: `audit-cli.mjs pages --type list` audits every HTML file in it and its subfolders, also with `--states`, `--checks` and `--consistency`. PowerShell and cmd do not expand `pages/*.html`, so on Windows every page had to be typed out (#206).
+- Audit rule `page-overflow` (error, 28 rules now). It reports a page that scrolls sideways at the audited size and names the elements that reach past the edge, so a page that had 100 can lose points, above all with `--viewport 390x844`. A wide table in its own scrolling container is fine (#196).
 
 ### Changed
 

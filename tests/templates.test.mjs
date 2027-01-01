@@ -53,6 +53,11 @@ for (const file of templateFiles()) {
       const result = await page.evaluate((type) => enterpriseAdminAudit({ pageType: type }), TYPES[name] || null);
       const errors = result.violations.filter((v) => v.severity === 'error').map((v) => v.rule);
       assert.deepEqual(errors, [], result.summary);
+      for (const width of [320, 390, 768]) {
+        await page.setViewportSize({ width, height: 844 });
+        const { violations } = await page.evaluate(() => enterpriseAdminAudit());
+        assert.deepEqual(violations.find((v) => v.rule === 'page-overflow'), undefined, `${width}px`);
+      }
     } finally {
       await page.close();
     }

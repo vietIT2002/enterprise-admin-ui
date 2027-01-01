@@ -518,3 +518,43 @@ test('the sample report in docs/audit.md is what the audit says about that page'
     await page.close();
   }
 });
+
+// The issue's page: `main` is wider than a phone, and so are the heading and the paragraph in it.
+const PHONE = { width: 390, height: 844 };
+const WIDE_TABLE = `<table style="width:1100px"><tr>${'<td>Paper</td>'.repeat(8)}</tr></table>`;
+const overflowOf = (result) => result.violations.find((v) => v.rule === 'page-overflow');
+
+test('page-overflow reports a page that scrolls sideways, and names only the outermost element', async () => {
+  for (const viewport of [PHONE, { width: 320, height: 180 }]) {
+    const violation = overflowOf(await auditHtml('<h1>Orders</h1><p>96 orders, updated 16:30</p>', null, '<style>main{min-width:1100px}</style>', viewport));
+    assert.equal(violation.severity, 'error');
+    assert.equal(violation.count, 1);
+    assert.deepEqual(violation.examples, [{ selector: 'body > main', actual: `${1108 - viewport.width}px past the right edge`, expected: `inside the ${viewport.width}px window` }]);
+  }
+});
+
+test('page-overflow names what reaches past the edge: a table, a text without a box of its own, a page set from right to left', async () => {
+  const at = async (main, head) => found(await auditHtml(main, null, head, PHONE), 'page-overflow');
+  assert.deepEqual(await at(`<div>${WIDE_TABLE}</div><p>Notes</p>`), ['table']);
+  assert.deepEqual(await at(`<p id="link">https://example.com/${'orders'.repeat(20)}</p>`), ['p#link']);
+  assert.deepEqual(await at(`<div id="rtl">${WIDE_TABLE}</div>`, '<style>body{direction:rtl}</style>'), ['table']);
+  // Left of a page that reads from left to right there is nothing to scroll to, and a fixed box does not widen the page.
+  assert.deepEqual(await at(`<a href="#main" style="position:absolute;left:-999px">Skip</a><div style="position:fixed;left:0;width:900px"><p>Saved</p></div>${WIDE_TABLE}`), ['table']);
+  // A pseudo-element cannot be named: the page is reported without an element.
+  const line = overflowOf(await auditHtml('<h1>Orders</h1>', null, '<style>h1::after{content:"";display:block;width:900px;height:2px}</style>', PHONE));
+  assert.deepEqual(line.examples, [{ selector: null, actual: '908px wide', expected: 'at most 390px' }]);
+});
+
+test('page-overflow leaves out what scrolls in its own container, is cut off, or is fixed', async () => {
+  for (const [main, head] of [
+    [`<div style="overflow-x:auto">${WIDE_TABLE}</div>`],
+    [`<p style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${'Long note '.repeat(40)}</p>`],
+    ['<div style="position:fixed;left:0;width:900px">Saved</div>'],
+    [WIDE_TABLE, '<style>body{overflow-x:hidden}</style>'],
+    [WIDE_TABLE, '<style>html{overflow-x:clip}</style>'],
+  ]) {
+    const result = await auditHtml(main, null, head, PHONE);
+    assert.equal(overflowOf(result), undefined, main + head + result.summary);
+    assert.equal(result.metrics.applicable['page-overflow'], 1);
+  }
+});
